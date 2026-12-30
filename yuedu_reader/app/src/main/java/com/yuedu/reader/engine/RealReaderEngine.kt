@@ -41,7 +41,7 @@ internal class AndroidTextShaper : TextShaper {
     @Volatile
     private var activeFontPath: String? = null
 
-    fun setFont(fontKey: String, fontFilePath: String?) {
+    override fun setFont(fontKey: String, fontFilePath: String?) {
         activeFontKey = fontKey
         activeFontPath = fontFilePath
     }

@@ -38,6 +38,7 @@ data class FontMetricsPx(
  * on JVM tests, implemented with deterministic metrics.
  */
 interface TextShaper {
+    fun setFont(fontKey: String, fontFilePath: String?) = Unit
     fun measureText(text: String, fontSizePx: Float, bold: Boolean, italic: Boolean, monospace: Boolean, letterSpacingPx: Float): Float
     fun measureCharWidths(text: String, fontSizePx: Float, bold: Boolean, italic: Boolean, monospace: Boolean, letterSpacingPx: Float): FloatArray
     fun fontMetrics(fontSizePx: Float, bold: Boolean, italic: Boolean, monospace: Boolean): FontMetricsPx
