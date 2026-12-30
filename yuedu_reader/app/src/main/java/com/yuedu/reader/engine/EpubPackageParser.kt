@@ -1217,7 +1217,7 @@ private fun normalizeWithSpans(raw: String, spans: List<InlineSpan>): Pair<Strin
     return finalText to mappedSpans
 }
 
-private val DOCTYPE_REGEX = Regex("(?is)<!DOCTYPE\s+[^\]>]+(?:\[[^\]]*\])?\s*>")
+private val DOCTYPE_REGEX = Regex("""(?is)<!DOCTYPE\s+[^\]>]+(?:\[[^\]]*\])?\s*>""")
 private val HTML_ENTITY_NUMERIC_MAP = mapOf(
     "nbsp" to "&#160;",
     "ensp" to "&#8194;",
