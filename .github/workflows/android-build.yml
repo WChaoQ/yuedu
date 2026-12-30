@@ -1,0 +1,91 @@
+name: Android build
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+    paths:
+      - "yuedu_reader/**"
+      - ".github/workflows/android-build.yml"
+  pull_request:
+    paths:
+      - "yuedu_reader/**"
+      - ".github/workflows/android-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        # actions/checkout@v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Set up JDK 17
+        # actions/setup-java@v4.6.0
+        uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        # android-actions/setup-android@v3.2.1
+        uses: android-actions/setup-android@0848a8e3640a957249621a9f19300f6c5368416c
+        with:
+          packages: platform-tools
+
+      - name: Install Android 16 SDK
+        run: sdkmanager "platforms;android-36"
+
+      - name: Set up Gradle
+        # gradle/actions/setup-gradle@v4.2.2
+        uses: gradle/actions/setup-gradle@af1da67850ed9a4ced357b9c43b5e1102a743a77
+        with:
+          gradle-version: "9.9.4"
+
+      - name: Run unit tests, lint, and build debug APK
+        run: |
+          if [ -x yuedu_reader/gradlew ]; then
+            ./yuedu_reader/gradlew -p yuedu_reader testDebugUnitTest lintDebug assembleDebug
+          else
+            gradle -p yuedu_reader testDebugUnitTest lintDebug assembleDebug
+          fi
+
+      - name: Upload debug APK artifact
+        # actions/upload-artifact@v4.6.0
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08
+        with:
+          name: yuedu-debug-apk
+          path: yuedu_reader/app/build/outputs/apk/debug/*.apk
+
+  release:
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        # actions/checkout@v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Download debug APK artifact
+        # actions/download-artifact@v4.1.8
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16
+        with:
+          name: yuedu-debug-apk
+          path: release-files
+
+      - name: Publish tagged release
+        # softprops/action-gh-release@v2.2.1
+        uses: softprops/action-gh-release@c95fe1489396fe8a9eb87c0abf8aa1b2ef2a41da
+        with:
+          name: Yuedu Reader ${{ github.ref_name }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: release-files/*.apk
