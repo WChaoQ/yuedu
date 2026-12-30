@@ -798,9 +798,15 @@ private object NavParser {
 }
 
 private object NcxParser {
-    private data class Frame(var title: String = "", var src: String = "")
+    private data class Frame(
+        var title: String = "",
+        var src: String = "",
+        val entryIndex: Int
+    )
 
     fun parse(xml: String): List<Pair<String, String>> {
+        // Reserve each entry when its navPoint starts. Appending on the closing tag
+        // reverses parent/child order because nested navPoints close first.
         val entries = mutableListOf<Pair<String, String>>()
         val handler = object : DefaultHandler() {
             private val stack = ArrayDeque<Frame>()
@@ -811,7 +817,11 @@ private object NcxParser {
             override fun startElement(u: String?, localName: String?, qName: String?, attrs: Attributes?) {
                 val name = (localName.takeUnless { it.isNullOrEmpty() } ?: qName ?: "").lowercase(Locale.ROOT)
                 when (name) {
-                    "navpoint" -> stack.addLast(Frame())
+                    "navpoint" -> {
+                        val index = entries.size
+                        entries += "" to ""
+                        stack.addLast(Frame(entryIndex = index))
+                    }
                     "navlabel" -> inNavLabel = true
                     "text" -> if (inNavLabel) {
                         inText = true
@@ -841,13 +851,15 @@ private object NcxParser {
                     "navlabel" -> inNavLabel = false
                     "navpoint" -> if (stack.isNotEmpty()) {
                         val frame = stack.removeLast()
-                        if (frame.title.isNotEmpty()) entries += frame.src to frame.title
+                        if (frame.title.isNotEmpty()) {
+                            entries[frame.entryIndex] = frame.src to frame.title
+                        }
                     }
                 }
             }
         }
         parseXmlSafe(xml, handler)
-        return entries
+        return entries.filter { it.second.isNotEmpty() }
     }
 }
 
