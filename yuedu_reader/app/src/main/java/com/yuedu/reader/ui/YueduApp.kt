@@ -85,6 +85,8 @@ import com.yuedu.reader.ui.theme.variant
 fun YueduApp(vm: ReaderViewModel = viewModel()) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val shareQuoteLabel = stringResource(R.string.share_quote)
+    val translateLabel = stringResource(R.string.translate)
 
     // System SAF file picker — zero broad storage permissions required
     val epubPickerLauncher = rememberLauncherForActivityResult(
@@ -104,7 +106,7 @@ fun YueduApp(vm: ReaderViewModel = viewModel()) {
         }
     }
 
-    val actions = remember(vm, context, epubPickerLauncher, fontPickerLauncher) {
+    val actions = remember(vm, context, epubPickerLauncher, fontPickerLauncher, shareQuoteLabel, translateLabel) {
         ReaderActions { action ->
             when (action) {
                 ReaderAction.RequestImport -> {
@@ -120,7 +122,7 @@ fun YueduApp(vm: ReaderViewModel = viewModel()) {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, quote)
                         }
-                        val chooser = Intent.createChooser(sendIntent, context.getString(R.string.share_quote))
+                        val chooser = Intent.createChooser(sendIntent, shareQuoteLabel)
                         runCatching { context.startActivity(chooser) }
                             .onFailure { vm.dispatch(ReaderAction.ShowSnackbar(textRes = R.string.snackbar_share_unavailable)) }
                         vm.dispatch(ReaderAction.ClearSentenceSelection)
@@ -143,9 +145,9 @@ fun YueduApp(vm: ReaderViewModel = viewModel()) {
                             }
                             val launched = runCatching {
                                 if (processIntent.resolveActivity(context.packageManager) != null) {
-                                    context.startActivity(Intent.createChooser(processIntent, context.getString(R.string.translate)))
+                                    context.startActivity(Intent.createChooser(processIntent, translateLabel))
                                 } else {
-                                    context.startActivity(Intent.createChooser(fallbackIntent, context.getString(R.string.translate)))
+                                    context.startActivity(Intent.createChooser(fallbackIntent, translateLabel))
                                 }
                             }.isSuccess
                             if (launched) {
