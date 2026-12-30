@@ -35,8 +35,8 @@ jobs:
           java-version: "17"
 
       - name: Set up Android SDK
-        # android-actions/setup-android@v3.2.1
-        uses: android-actions/setup-android@0848a8e3640a957249621a9f19300f6c5368416c
+        # android-actions/setup-android@v3
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: platform-tools
 
@@ -44,8 +44,8 @@ jobs:
         run: sdkmanager "platforms;android-36"
 
       - name: Set up Gradle
-        # gradle/actions/setup-gradle@v4.2.2
-        uses: gradle/actions/setup-gradle@af1da67850ed9a4ced357b9c43b5e1102a743a77
+        # gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947
         with:
           gradle-version: "9.9.4"
 
