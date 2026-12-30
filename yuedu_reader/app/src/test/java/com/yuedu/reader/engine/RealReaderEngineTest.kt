@@ -16,7 +16,7 @@ class RealReaderEngineTest {
     fun opensSpineTextAndSentencesFromARealEpub() = runBlocking {
         val file = createEpub()
         try {
-            val result = RealReaderEngine().open(file)
+            val result = RealReaderEngine { JvmFallbackTextShaper() }.open(file)
             assertTrue(result is OpenResult.Success)
             val success = result as OpenResult.Success
             val session = success.session
@@ -88,7 +88,7 @@ class RealReaderEngineTest {
 </EncryptedData></encryption>"""
         val file = createEpub(mapOf("META-INF/encryption.xml" to encXml))
         try {
-            val result = RealReaderEngine().open(file)
+            val result = RealReaderEngine { JvmFallbackTextShaper() }.open(file)
             assertTrue(result is OpenResult.DrmProtected)
         } finally {
             file.delete()
@@ -103,7 +103,7 @@ class RealReaderEngineTest {
 </EncryptedData></encryption>"""
         val file = createEpub(mapOf("META-INF/encryption.xml" to encXml))
         try {
-            val result = RealReaderEngine().open(file)
+            val result = RealReaderEngine { JvmFallbackTextShaper() }.open(file)
             assertTrue(result is OpenResult.Success)
             (result as OpenResult.Success).session.close()
         } finally {

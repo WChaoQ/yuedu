@@ -142,7 +142,9 @@ internal class AndroidTextShaper : TextShaper {
  * - Paginates lazily (current chapter +/- 1) on a session-owned coroutine scope.
  * - Emits immutable [ReaderRenderState] display lists consumed by [ReaderPageView].
  */
-class RealReaderEngine : ReaderEngine, BookSessionFactory {
+class RealReaderEngine(
+    private val textShaperFactory: () -> TextShaper = { AndroidTextShaper() }
+) : ReaderEngine, BookSessionFactory {
     private val sessions = ConcurrentHashMap<String, RealBookSession>()
 
     override suspend fun open(bookFile: File, canonicalBookId: String?): OpenResult =
@@ -153,7 +155,7 @@ class RealReaderEngine : ReaderEngine, BookSessionFactory {
                 is EpubPackageParser.ParseResult.Success -> {
                     val bookId = canonicalBookId?.takeIf(String::isNotBlank)
                         ?: ImportHashHelper.sha256(bookFile)
-                    val session = RealBookSession(bookId, bookFile, result.book)
+                    val session = RealBookSession(bookId, bookFile, result.book, textShaperFactory())
                     sessions[bookId] = session
                     OpenResult.Success(session, result.book.metadata)
                 }
@@ -201,13 +203,13 @@ object ReaderThemePalette {
 private class RealBookSession(
     override val bookId: String,
     private val bookFile: File,
-    private val book: EpubBookData
+    private val book: EpubBookData,
+    private val shaper: TextShaper
 ) : BookSession {
     @Volatile
     private var closed = false
 
     private val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val shaper = AndroidTextShaper()
     private val layoutEngine = EpubLayoutEngine(shaper)
 
     override val toc: List<TocItem> = book.toc
