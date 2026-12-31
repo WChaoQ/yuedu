@@ -192,17 +192,7 @@ object EpubPackageParser {
 
                 val (coverPath, coverBytes) = findCover(archive, entryMap, opf, opfBase)
 
-                // Collect global CSS stylesheets from manifest
-                val globalCssSources = mutableListOf<String>()
-                opf.manifest.values
-                    .filter {
-                        it.mediaType.equals("text/css", ignoreCase = true) ||
-                            it.href.endsWith(".css", ignoreCase = true)
-                    }
-                    .forEach { cssItem ->
-                        val cssPath = resolveEntryPath(opfBase, cssItem.href)
-                        readTextEntry(archive, entryMap, cssPath)?.let(globalCssSources::add)
-                    }
+                // Chapter-scoped CSS only: each chapter loads its own <link>, <style>, and @import sheets in order.
 
                 // Collect embedded TTF/OTF font entries (with IDPF/Adobe de-obfuscation)
                 val fontEntries = mutableMapOf<String, ByteArray>()
@@ -242,7 +232,7 @@ object EpubPackageParser {
                 val pendingBlankSpinePaths = mutableListOf<String>()
                 val cssTextCache = HashMap<String, String>()
                 val cssSheetCache = HashMap<String, CssStylesheet>()
-                val baseStylesheet = CssStylesheet.parse(globalCssSources)
+                val baseStylesheet = CssStylesheet()
 
                 opf.spine.forEach { itemId ->
                     val item = opf.manifest[itemId] ?: return@forEach
@@ -410,12 +400,16 @@ object EpubPackageParser {
         val tocEntries: List<EpubTocEntry>,
         val toc: List<TocItem>,
         val imageEntries: Map<String, String>,
-        private val baseStylesheet: CssStylesheet
+        private val baseStylesheet: CssStylesheet,
+        val fontEntryPaths: Map<String, String> = emptyMap(),
+        private val obfuscatedFonts: Map<String, String> = emptyMap(),
+        private val bookIdentifier: String? = null
     ) : AutoCloseable {
         private val zipLock = Any()
         private val cssTextCache = HashMap<String, String>()
         private val cssSheetCache = HashMap<String, CssStylesheet>()
         private val parsedChapters = HashMap<Int, EpubChapter>()
+        private val fontBytesCache = HashMap<String, ByteArray>()
         @Volatile
         private var closed = false
 
@@ -472,6 +466,28 @@ object EpubPackageParser {
             }
         }
 
+        /** Loads and de-obfuscates an embedded @font-face font on demand (cached per session). */
+        fun readFontBytes(pathOrName: String, maxBytes: Int = 20 * 1024 * 1024): ByteArray? {
+            if (closed) return null
+            val resolvedPath = fontEntryPaths[pathOrName]
+                ?: fontEntryPaths[normalizeZipKey(pathOrName)]
+                ?: fontEntryPaths[pathOrName.substringAfterLast('/')]
+                ?: return null
+            synchronized(zipLock) {
+                if (closed) return null
+                fontBytesCache[resolvedPath]?.let { return it }
+                val rawBytes = readBytesEntry(archive, entryMap, resolvedPath, maxBytes) ?: return null
+                val alg = obfuscatedFonts[normalizeZipKey(resolvedPath)]
+                val finalBytes = when (alg) {
+                    IDPF_OBFUSCATION -> deobfuscateIdpf(rawBytes, bookIdentifier)
+                    ADOBE_OBFUSCATION -> deobfuscateAdobe(rawBytes, bookIdentifier)
+                    else -> rawBytes
+                }
+                fontBytesCache[resolvedPath] = finalBytes
+                return finalBytes
+            }
+        }
+
         override fun close() {
             synchronized(zipLock) {
                 if (closed) return
@@ -479,6 +495,7 @@ object EpubPackageParser {
                 parsedChapters.clear()
                 cssTextCache.clear()
                 cssSheetCache.clear()
+                fontBytesCache.clear()
                 runCatching { archive.close() }
             }
         }
@@ -539,6 +556,7 @@ object EpubPackageParser {
                 archive.close()
                 return LazyOpenResult.DrmProtected("该 EPUB 受 DRM 保护")
             }
+            val obfuscatedFonts = mutableMapOf<String, String>()
             readTextEntry(archive, entryMap, "META-INF/encryption.xml")?.let { encXml ->
                 for (item in EncryptionParser.parse(encXml)) {
                     val isFontObf = item.algorithm == IDPF_OBFUSCATION || item.algorithm == ADOBE_OBFUSCATION
@@ -546,6 +564,7 @@ object EpubPackageParser {
                         archive.close()
                         return LazyOpenResult.DrmProtected("该 EPUB 内容已加密，受 DRM 保护")
                     }
+                    obfuscatedFonts[normalizeZipKey(item.uri)] = item.algorithm
                 }
             }
             val container = readTextEntry(archive, entryMap, "META-INF/container.xml") ?: run {
@@ -587,18 +606,25 @@ object EpubPackageParser {
                 return LazyOpenResult.Corrupt("EPUB 没有可读正文")
             }
 
-            // Collect global CSS once
-            val globalCssSources = mutableListOf<String>()
+            // Chapter-scoped CSS only: do not merge all manifest CSS globally.
+            val baseStylesheet = CssStylesheet()
+
+            // Index embedded TTF/OTF fonts for lazy on-demand de-obfuscation
+            val fontEntryPaths = mutableMapOf<String, String>()
             opf.manifest.values
-                .filter {
-                    it.mediaType.equals("text/css", ignoreCase = true) ||
-                        it.href.endsWith(".css", ignoreCase = true)
+                .filter { item ->
+                    val lower = item.href.lowercase(Locale.ROOT)
+                    lower.endsWith(".ttf") || lower.endsWith(".otf") ||
+                        item.mediaType.contains("font-sfnt", ignoreCase = true) ||
+                        item.mediaType.contains("truetype", ignoreCase = true) ||
+                        item.mediaType.contains("opentype", ignoreCase = true)
                 }
-                .forEach { cssItem ->
-                    val cssPath = resolveEntryPath(opfBase, cssItem.href)
-                    readTextEntry(archive, entryMap, cssPath)?.let(globalCssSources::add)
+                .forEach { fontItem ->
+                    val resolved = resolveEntryPath(opfBase, fontItem.href)
+                    fontEntryPaths[resolved] = resolved
+                    fontEntryPaths[normalizeZipKey(resolved)] = resolved
+                    fontEntryPaths[fontItem.href.substringAfterLast('/')] = resolved
                 }
-            val baseStylesheet = CssStylesheet.parse(globalCssSources)
 
             // Image entry lookup map
             val imageEntries = mutableMapOf<String, String>()
@@ -667,7 +693,10 @@ object EpubPackageParser {
                     tocEntries = tocEntries,
                     toc = tocItems,
                     imageEntries = imageEntries,
-                    baseStylesheet = baseStylesheet
+                    baseStylesheet = baseStylesheet,
+                    fontEntryPaths = fontEntryPaths,
+                    obfuscatedFonts = obfuscatedFonts,
+                    bookIdentifier = opf.identifier
                 )
             )
         } catch (_: Exception) {
@@ -1233,27 +1262,52 @@ private object ChapterXhtmlParser {
         cssSheetCache: MutableMap<String, CssStylesheet> = HashMap(),
         resolveImagePath: (String) -> String?
     ): ExtractedChapterContent {
-        // Collect per-chapter <link rel="stylesheet"> and <style> blocks (with caching)
+        // Collect per-chapter <link rel="stylesheet">, <style>, and @import sheets in document order
         var mergedCss = stylesheet
-        Regex("<link[^>]+href\\s*=\\s*['\"]([^'\"]+\\.css)['\"][^>]*>", RegexOption.IGNORE_CASE)
-            .findAll(xhtml).forEach { match ->
-                val href = match.groupValues[1]
-                val cacheKey = EpubPackageParser.resolveEntryPath(chapterBase, href)
-                val sheet = cssSheetCache.getOrPut(cacheKey) {
-                    val cssText = readCss(href)
-                    if (!cssText.isNullOrBlank()) CssStylesheet.parse(listOf(cssText))
-                    else CssStylesheet()
+        val visitedCss = HashSet<String>()
+        fun loadSheetWithImports(href: String, baseDir: String): CssStylesheet {
+            val resolvedPath = EpubPackageParser.resolveEntryPath(baseDir, href)
+            if (!visitedCss.add(resolvedPath)) return CssStylesheet()
+            val sheet = cssSheetCache.getOrPut(resolvedPath) {
+                val cssText = readCss(resolvedPath) ?: readCss(href)
+                if (!cssText.isNullOrBlank()) CssStylesheet.parse(listOf(cssText))
+                else CssStylesheet()
+            }
+            if (sheet.imports.isEmpty()) return sheet
+            var combined = CssStylesheet()
+            val sheetDir = resolvedPath.substringBeforeLast('/', "")
+            for (imp in sheet.imports) {
+                val imported = loadSheetWithImports(imp, sheetDir)
+                if (imported.rules.isNotEmpty() || imported.fontFaces.isNotEmpty()) {
+                    combined = combined.mergedWith(imported)
                 }
+            }
+            return combined.mergedWith(sheet)
+        }
+
+        val headTagRegex = Regex("(?is)<link\\b[^>]+href\\s*=\\s*['\"]([^'\"]+\\.css)['\"][^>]*>|<style\\b[^>]*>(.*?)</style>")
+        headTagRegex.findAll(xhtml).forEach { match ->
+            val linkHref = match.groupValues[1]
+            if (linkHref.isNotEmpty()) {
+                val sheet = loadSheetWithImports(linkHref, chapterBase)
                 if (sheet.rules.isNotEmpty() || sheet.fontFaces.isNotEmpty()) {
                     mergedCss = mergedCss.mergedWith(sheet)
                 }
+            } else {
+                val styleBody = match.groupValues[2]
+                if (styleBody.isNotBlank()) {
+                    val inlineSheet = CssStylesheet.parse(listOf(styleBody))
+                    for (imp in inlineSheet.imports) {
+                        val imported = loadSheetWithImports(imp, chapterBase)
+                        if (imported.rules.isNotEmpty() || imported.fontFaces.isNotEmpty()) {
+                            mergedCss = mergedCss.mergedWith(imported)
+                        }
+                    }
+                    if (inlineSheet.rules.isNotEmpty() || inlineSheet.fontFaces.isNotEmpty()) {
+                        mergedCss = mergedCss.mergedWith(inlineSheet)
+                    }
+                }
             }
-        val inlineStyles = mutableListOf<String>()
-        Regex("(?is)<style[^>]*>(.*?)</style>").findAll(xhtml).forEach { match ->
-            inlineStyles += match.groupValues[1]
-        }
-        if (inlineStyles.isNotEmpty()) {
-            mergedCss = mergedCss.mergedWith(CssStylesheet.parse(inlineStyles))
         }
 
         // Pre-extract <title> from <head> as fallback
@@ -1359,6 +1413,8 @@ private object ChapterXhtmlParser {
         private val activeSpans = mutableListOf<InlineSpan>()
         private val openSpanStack = ArrayDeque<OpenSpan>()
         private val listCounters = ArrayDeque<Int?>() // null = ul, int = ol counter
+        private var pendingListMarker: Pair<String, Int>? = null
+        private var liDepth = 0
 
         // Table state machine (stacked so nested tables & cells never clobber each other)
         private val tableStack = ArrayDeque<TableBuilder>()
@@ -1437,7 +1493,7 @@ private object ChapterXhtmlParser {
             val isFirstChild = siblings.isEmpty()
             val isFirstOfType = siblings.none { it.tag == name }
             val prevSibling = siblings.lastOrNull()
-            val prevSiblings = if (siblings.isEmpty()) emptyList() else siblings.toList()
+            val siblingIndex = siblings.size
 
             val node = CssStylesheet.ElementNode(
                 tag = name,
@@ -1448,7 +1504,8 @@ private object ChapterXhtmlParser {
                 isFirstChild = isFirstChild,
                 isFirstOfType = isFirstOfType,
                 prevSibling = prevSibling,
-                prevSiblings = prevSiblings
+                siblingsList = siblings,
+                siblingIndex = siblingIndex
             )
             siblings += node
             elementStack += node
@@ -1576,12 +1633,19 @@ private object ChapterXhtmlParser {
                         val pl = resolvedDecls["padding-left"]?.let(CssStylesheet::parseEm)?.coerceIn(0f, 2f) ?: 0f
                         wrapperIndentStack.addLast(ml + pl)
                     }
-                    if (name == "li" && listCounters.isNotEmpty()) {
-                        val top = listCounters.last()
-                        if (top != null) {
-                            listCounters.removeLast()
-                            listCounters.addLast(top + 1)
+                    if (name == "li") {
+                        liDepth++
+                        if (listCounters.isNotEmpty()) {
+                            val top = listCounters.last()
+                            if (top != null) {
+                                listCounters.removeLast()
+                                listCounters.addLast(top + 1)
+                            }
                         }
+                        val depth = (listCounters.size - 1).coerceAtLeast(0)
+                        val counter = listCounters.lastOrNull()
+                        val marker = formatListMarker(counter, resolvedDecls["list-style-type"], depth)
+                        pendingListMarker = marker to depth
                     }
                     activeBlockTag = name
                     val htmlAlign = parseHtmlAlign(attrs?.getValue("align"))
@@ -1592,11 +1656,17 @@ private object ChapterXhtmlParser {
                             else -> b
                         }
                     }
-                    activeBlockStyle = stylesheet.applyToBlockStyle(base, resolvedDecls)
+                    val ownDecls = stylesheet.resolveAuthorOwnDeclarations(elementStack)
+                    val cascadeDecls = if (name in HEADING_TAGS && "font-size" !in ownDecls) {
+                        resolvedDecls.filterKeys { it != "font-size" }
+                    } else {
+                        resolvedDecls
+                    }
+                    activeBlockStyle = stylesheet.applyToBlockStyle(base, cascadeDecls)
                         .let { st ->
                             val extraIndent = if (name in WRAPPER_TAGS) 0f else currentWrapperIndent()
                             st.copy(
-                                marginLeftEm = (st.marginLeftEm + extraIndent).coerceIn(0f, 6f),
+                                marginLeftEm = (st.marginLeftEm + extraIndent).coerceIn(-3f, 6f),
                                 quoteDepth = if (name == "blockquote") blockquoteDepth else maxOf(st.quoteDepth, blockquoteDepth)
                             )
                         }
@@ -1764,6 +1834,10 @@ private object ChapterXhtmlParser {
                 }
                 in BLOCK_TAGS -> {
                     flushBlock()
+                    if (name == "li") {
+                        if (liDepth > 0) liDepth--
+                        pendingListMarker = null
+                    }
                     if (name == "blockquote" && blockquoteDepth > 0) blockquoteDepth--
                     if (name == "center" && centerDepth > 0) centerDepth--
                     if (name in WRAPPER_TAGS && wrapperIndentStack.isNotEmpty()) wrapperIndentStack.removeLast()
@@ -1844,10 +1918,11 @@ private object ChapterXhtmlParser {
                     tag == "blockquote" || activeBlockStyle.quoteDepth > 0 -> {
                         EpubBlock.BlockQuote(blockId, text, spans, activeBlockStyle, anchors, charOffset)
                     }
-                    tag == "li" -> {
-                        val depth = (listCounters.size - 1).coerceAtLeast(0)
-                        val counter = listCounters.lastOrNull()
-                        val marker = formatListMarker(counter, activeBlockStyle.listStyleType, depth)
+                    tag == "li" || pendingListMarker != null -> {
+                        val markerPair = pendingListMarker
+                        pendingListMarker = null
+                        val depth = markerPair?.second ?: (listCounters.size - 1).coerceAtLeast(0)
+                        val marker = markerPair?.first ?: formatListMarker(listCounters.lastOrNull(), activeBlockStyle.listStyleType, depth)
                         EpubBlock.ListItem(blockId, marker, text, spans, depth, activeBlockStyle, anchors, charOffset)
                     }
                     tag == "pre" -> {

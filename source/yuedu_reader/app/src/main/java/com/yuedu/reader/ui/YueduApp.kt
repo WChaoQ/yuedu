@@ -346,7 +346,6 @@ private fun ReaderDestination(
         }
 
         Screen.READING -> ReaderScreen(state, actions, readerSession, isWide)
-        Screen.CONTENTS -> ContentsScreen(state, actions)
         Screen.NOTES -> NotesScreen(state, actions, isWide)
         Screen.NOTE_EDIT -> NoteEditScreen(state, actions)
         Screen.SETTINGS -> SettingsScreen(state, actions)

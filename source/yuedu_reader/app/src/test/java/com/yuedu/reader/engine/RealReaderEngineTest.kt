@@ -499,6 +499,124 @@ class RealReaderEngineTest {
         }
     }
 
+    @Test
+    fun codePointIndexRoundTripsSurrogatePairsInLogTime() {
+        val text = "甲😀乙𠀀丙🚀丁"
+        val index = CodePointIndex(text)
+        assertEquals(7, index.totalCodePoints)
+        assertEquals('甲', text[index.codePointToUtf16(0)])
+        assertEquals('乙', text[index.codePointToUtf16(2)])
+        assertEquals('丙', text[index.codePointToUtf16(4)])
+        assertEquals('丁', text[index.codePointToUtf16(6)])
+        assertEquals(4, index.utf16ToCodePoint(index.codePointToUtf16(4)))
+        assertEquals(7, index.utf16ToCodePoint(text.length))
+    }
+
+    @Test
+    fun readerPaletteResolvesSystemDarkAndPreservesReadableColors() {
+        assertEquals(3, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 0, isSystemDark = true))
+        assertEquals(0, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 0, isSystemDark = false))
+        assertEquals(0, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 1, isSystemDark = true))
+        assertEquals(3, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 2, isSystemDark = false))
+
+        // White text on dark background already passes 4.5:1 and must be preserved verbatim
+        val white = 0xFFFFFFFFL
+        val darkBg = 0xFF121212L
+        assertEquals(white, ReaderPalette.adaptForContrast(white, 0xFFE3E3E3L, darkBg))
+
+        // Dark gray text on dark background is adjusted until contrast >= 4.5:1
+        val adjusted = ReaderPalette.adaptForContrast(0xFF222222L, 0xFFE3E3E3L, darkBg)
+        val ratio = ReaderPalette.contrastRatio(
+            ReaderPalette.relativeLuminance(adjusted),
+            ReaderPalette.relativeLuminance(darkBg)
+        )
+        assertTrue("Expected adjusted contrast >= 4.5, got $ratio", ratio >= 4.5)
+    }
+
+    @Test
+    fun cssLexerHandlesCharsetImportsMediaAndDropsUnsupportedPseudoClasses() {
+        val css = """
+            @charset "utf-8";
+            @import url("sub.css");
+            @media print { p { color: #00ff00; } }
+            p:hover { color: #ff0000; }
+            p.lead::first-line { font-weight: bold; }
+            p.ok { color: #123456; }
+        """
+        val sheet = CssStylesheet.parse(listOf(css))
+        assertEquals(listOf("sub.css"), sheet.imports)
+        assertTrue("Print-only rule should be skipped", sheet.rules.none { r -> r.declarations.any { it.value.equals("#00ff00", true) } })
+        assertTrue("Unsupported :hover selector should be dropped", sheet.rules.none { r -> r.declarations.any { it.value.equals("#ff0000", true) } })
+        assertTrue("Unsupported ::first-line selector should be dropped", sheet.rules.none { r -> r.declarations.any { it.property == "font-weight" } })
+        assertTrue("Valid rule should be preserved", sheet.rules.any { r -> r.declarations.any { it.value == "#123456" } })
+    }
+
+    @Test
+    fun listItemContainingParagraphPreservesListMarker() {
+        val chapter1 = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>列表</title></head>
+<body><ul><li><p>第一项内容</p><p>第一项续段</p></li></ul></body></html>"""
+        val file = createEpub(chapter1Override = chapter1)
+        try {
+            val parsed = EpubPackageParser.parse(file)
+            assertTrue(parsed is EpubPackageParser.ParseResult.Success)
+            val ch = (parsed as EpubPackageParser.ParseResult.Success).book.chapters.first()
+            val listItem = ch.blocks.filterIsInstance<EpubBlock.ListItem>().firstOrNull()
+            assertNotNull("Expected first li>p to emit EpubBlock.ListItem", listItem)
+            assertTrue(listItem!!.marker.isNotBlank())
+            assertTrue(listItem.text.contains("第一项内容"))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun headingKeepsDefaultScaleWhenBodySetsFontSize() {
+        val css = "body { font-size: 16px; }"
+        val opf = """<?xml version="1.0"?>
+<package><metadata><dc:title xmlns:dc="http://purl.org/dc/elements/1.1/">标题层级</dc:title></metadata>
+<manifest>
+<item id="css" href="style.css" media-type="text/css"/>
+<item id="c1" href="chapter1.xhtml" media-type="application/xhtml+xml"/>
+</manifest>
+<spine><itemref idref="c1"/></spine></package>"""
+        val chapter1 = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><title>标题</title><link rel="stylesheet" href="style.css"/></head>
+<body><h1>大标题</h1><p>正文内容</p></body></html>"""
+        val file = createEpub(
+            extraEntries = mapOf("OEBPS/style.css" to css),
+            chapter1Override = chapter1,
+            opfOverride = opf
+        )
+        try {
+            val parsed = EpubPackageParser.parse(file)
+            assertTrue(parsed is EpubPackageParser.ParseResult.Success)
+            val ch = (parsed as EpubPackageParser.ParseResult.Success).book.chapters.first()
+            val heading = ch.blocks.filterIsInstance<EpubBlock.Heading>().first()
+            assertTrue("Expected h1 to stay larger than body text, got scale=${heading.style.fontSizeScale}",
+                heading.style.fontSizeScale > 1.2f)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun suspendingGoToReturnsNavResultArrived() = runBlocking {
+        val file = createEpub()
+        try {
+            val result = RealReaderEngine { JvmFallbackTextShaper() }.open(file)
+            assertTrue(result is OpenResult.Success)
+            val session = (result as OpenResult.Success).session
+            val nav = session.goTo(Locator("chapter-1", 0, 0f))
+            assertTrue(nav is NavResult.Arrived)
+            assertEquals("chapter-1", (nav as NavResult.Arrived).position.locator.chapterId)
+            session.close()
+        } finally {
+            file.delete()
+        }
+    }
+
     private fun createEpub(
         extraEntries: Map<String, String> = emptyMap(),
         chapter1Override: String? = null,

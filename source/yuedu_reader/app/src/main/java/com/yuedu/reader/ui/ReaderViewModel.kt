@@ -95,11 +95,12 @@ class ReaderViewModel @JvmOverloads constructor(
 
     private var chapterIndex = 0
     private var currentTocFragment = ""
+    private var currentCharOffset = 0
     private var pageIndex = 0
     private var controlsVisible = false
     private var contentsVisible = false
-    private var pendingTocClose = false
-    private var tocCloseFallbackJob: Job? = null
+    private var isNavigatingToToc = false
+    private var tocNavigationJob: Job? = null
     private var lastIsWide = false
     private var isOpeningBook = false
     private var showOpeningIndicator = false
@@ -113,6 +114,7 @@ class ReaderViewModel @JvmOverloads constructor(
     private var fontSizeSp = 18
     private var lineHeightRatio = 1.9f
     private var isVerticalScroll = false
+    private var useBookStyles = true
     private var isDualPage = false
 
     private var hasAccount = false
@@ -202,6 +204,7 @@ class ReaderViewModel @JvmOverloads constructor(
                 fontSizeSp = persisted.fontSizeSp.coerceIn(14, 26)
                 lineHeightRatio = persisted.lineHeightRatio.coerceIn(1.4f, 2.4f)
                 isVerticalScroll = persisted.isVerticalScroll
+                useBookStyles = persisted.useBookStyles
                 translateToolIndex = persisted.translateToolIndex
                 darkModeIndex = persisted.darkModeIndex
                 switches = persisted.switches
@@ -275,13 +278,12 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     private fun expandActiveTocAncestors() {
-        val toc = readerSession?.toc.orEmpty()
+        val toc = readerSession?.tocState?.value ?: readerSession?.toc.orEmpty()
         if (toc.isEmpty()) return
         val activeIdx = toc.indexOfLast { item ->
-            item.index == chapterIndex &&
-                (currentTocFragment.isBlank() || item.fragment == currentTocFragment)
-        }.takeIf { it >= 0 }
-            ?: toc.indexOfLast { it.index <= chapterIndex }.coerceAtLeast(0)
+            item.index < chapterIndex ||
+                (item.index == chapterIndex && item.charOffset <= currentCharOffset)
+        }.coerceAtLeast(0)
         var targetLevel = toc[activeIdx].level
         for (i in activeIdx - 1 downTo 0) {
             if (toc[i].level < targetLevel) {
@@ -351,6 +353,7 @@ class ReaderViewModel @JvmOverloads constructor(
             fontSizeSp = fontSizeSp,
             lineHeightRatio = lineHeightRatio,
             isVerticalScroll = isVerticalScroll,
+            useBookStyles = useBookStyles,
             translateToolIndex = translateToolIndex,
             darkModeIndex = darkModeIndex,
             switches = switches,
@@ -422,42 +425,31 @@ class ReaderViewModel @JvmOverloads constructor(
                 if (action.index in collapsedTocRows) collapsedTocRows.remove(action.index)
                 else collapsedTocRows.add(action.index)
             }
-            ReaderAction.CloseContentsAfterJump -> {
-                tocCloseFallbackJob?.cancel()
-                tocCloseFallbackJob = null
-                pendingTocClose = false
-                contentsVisible = false
-                if (screen == Screen.CONTENTS) {
-                    if (backStack.isNotEmpty()) backStack.removeAt(backStack.lastIndex)
-                    screen = Screen.READING
-                }
-            }
             is ReaderAction.SelectTocItem -> {
-                val item = readerSession?.toc?.getOrNull(action.index)
+                val session = readerSession
+                val tocList = session?.tocState?.value ?: session?.toc.orEmpty()
+                val item = tocList.getOrNull(action.index)
                 controlsVisible = false
-                if (item != null && readerSession != null) {
-                    pendingTocClose = true
-                    readerSession?.goToTocItem(item)
-                    tocCloseFallbackJob?.cancel()
-                    tocCloseFallbackJob = viewModelScope.launch {
-                        delay(500)
-                        if (pendingTocClose) {
-                            pendingTocClose = false
-                            contentsVisible = false
-                            if (screen == Screen.CONTENTS) {
-                                if (backStack.isNotEmpty()) backStack.removeAt(backStack.lastIndex)
-                                screen = Screen.READING
+                if (item != null && session != null) {
+                    tocNavigationJob?.cancel()
+                    isNavigatingToToc = true
+                    tocNavigationJob = viewModelScope.launch {
+                        val navResult = session.goToTocItemSuspending(item)
+                        isNavigatingToToc = false
+                        when (navResult) {
+                            is com.yuedu.reader.engine.NavResult.Arrived -> {
+                                contentsVisible = false
                             }
-                            publishUiState()
+                            is com.yuedu.reader.engine.NavResult.Failed -> {
+                                contentsVisible = false
+                                showSnack(navResult.reason)
+                            }
                         }
+                        publishUiState()
                     }
                 } else {
-                    pendingTocClose = false
+                    isNavigatingToToc = false
                     contentsVisible = false
-                    if (screen == Screen.CONTENTS) {
-                        if (backStack.isNotEmpty()) backStack.removeAt(backStack.lastIndex)
-                        screen = Screen.READING
-                    }
                 }
             }
             is ReaderAction.SetReaderTheme -> {
@@ -483,6 +475,11 @@ class ReaderViewModel @JvmOverloads constructor(
             }
             is ReaderAction.SetVerticalScroll -> {
                 isVerticalScroll = action.enabled
+                applyReaderPreferences()
+                schedulePersist()
+            }
+            is ReaderAction.SetUseBookStyles -> {
+                useBookStyles = action.enabled
                 applyReaderPreferences()
                 schedulePersist()
             }
@@ -652,8 +649,10 @@ class ReaderViewModel @JvmOverloads constructor(
         }
         sessionPositionJob = viewModelScope.launch {
             session.position.collect { position ->
+                val chapterChanged = chapterIndex != position.chapterIndex
                 chapterIndex = position.chapterIndex
                 currentTocFragment = position.locator.fragment
+                currentCharOffset = position.locator.charOffset
                 pageIndex = position.currentPage
                 if (position.isUserNavigation) {
                     bookLocators[bookId] = position.locator
@@ -668,12 +667,18 @@ class ReaderViewModel @JvmOverloads constructor(
                             pct > 0 -> BookReadingStatus.IN_PROGRESS
                             else -> existing.status
                         }
-                        books[idx] = existing.copy(progressPct = pct, status = newStatus, updatedAt = now)
+                        if (existing.progressPct != pct || existing.status != newStatus) {
+                            books[idx] = existing.copy(progressPct = pct, status = newStatus, updatedAt = now)
+                        }
                     }
                     schedulePersist()
                     scheduleAutoSync()
                 }
-                publishUiState()
+                // Only rebuild full ReaderUiState when chapter changes or TOC/controls are visible;
+                // high-frequency vertical scroll offsets are read directly from session.position.
+                if (chapterChanged || contentsVisible || controlsVisible) {
+                    publishUiState()
+                }
             }
         }
         sessionSelectionJob = viewModelScope.launch {
@@ -717,7 +722,8 @@ class ReaderViewModel @JvmOverloads constructor(
             longPressSelect = switches.longPressSelect,
             fontKey = fontKey,
             fontFilePath = fontPath,
-            themeIndex = effectiveThemeIndex
+            themeIndex = effectiveThemeIndex,
+            useBookStyles = useBookStyles
         )
     }
 
@@ -746,7 +752,7 @@ class ReaderViewModel @JvmOverloads constructor(
         }
         val notesState = if (filteredNotes.isEmpty()) UiContentState.Empty else UiContentState.Content(filteredNotes)
         val currentPosition = readerSession?.position?.value
-        val toc = readerSession?.toc.orEmpty()
+        val toc = readerSession?.tocState?.value ?: readerSession?.toc.orEmpty()
         val tocRows = mutableListOf<TocRow>()
         var skipBelowLevel = -1
         toc.forEachIndexed { i, item ->
@@ -780,10 +786,11 @@ class ReaderViewModel @JvmOverloads constructor(
             editNote = editNote,
             chapterIndex = chapterIndex,
             currentTocFragment = currentTocFragment,
+            currentCharOffset = currentCharOffset,
             pageIndex = pageIndex,
             controlsVisible = controlsVisible,
             contentsVisible = contentsVisible,
-            pendingTocClose = pendingTocClose,
+            isNavigatingToToc = isNavigatingToToc,
             isOpeningBook = isOpeningBook,
             showOpeningIndicator = showOpeningIndicator,
             openingStageText = openingStageText,
@@ -793,6 +800,7 @@ class ReaderViewModel @JvmOverloads constructor(
             fontSizeSp = fontSizeSp,
             lineHeightRatio = lineHeightRatio,
             isVerticalScroll = isVerticalScroll,
+            useBookStyles = useBookStyles,
             hasAccount = hasAccount,
             provider = SyncProvider.WEBDAV,
             syncStatus = syncStatus,
@@ -1457,6 +1465,7 @@ class ReaderViewModel @JvmOverloads constructor(
 
     override fun onCleared() {
         cancelOpeningBook()
+        tocNavigationJob?.cancel()
         persistJob?.cancel()
         autoSyncJob?.cancel()
         syncJob?.cancel()

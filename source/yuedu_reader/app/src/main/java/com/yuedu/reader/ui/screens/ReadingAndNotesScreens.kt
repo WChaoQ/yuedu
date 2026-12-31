@@ -28,6 +28,11 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -114,6 +119,7 @@ import com.yuedu.reader.R
 import com.yuedu.reader.data.OverlayState
 import com.yuedu.reader.data.Screen
 import com.yuedu.reader.engine.BookSession
+import com.yuedu.reader.engine.ReaderPalette
 import com.yuedu.reader.ui.ReaderAction
 import com.yuedu.reader.ui.ReaderActions
 import com.yuedu.reader.ui.ReaderUiState
@@ -151,13 +157,10 @@ fun ReaderScreen(
     // Intercept back inside ReaderScreen (deeper than NavDisplay) so predictive back
     // from TOC/controls/selection previews the reading screen instead of BookDetailScreen.
     val contentsBackProgress = remember { Animatable(0f) }
+    val contentsBackResetScope = rememberCoroutineScope()
     var contentsBackSwipeEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
-
-    LaunchedEffect(uiState.contentsVisible) {
-        if (!uiState.contentsVisible) {
-            contentsBackProgress.snapTo(0f)
-        }
-    }
+    // contentsBackProgress resets inside ContentsScreen's DisposableEffect.onDispose
+    // so the exit animation never snaps back to scale 1f before leaving composition.
 
     PredictiveBackHandler(enabled = uiState.contentsVisible && uiState.overlay == null) { progressFlow ->
         try {
@@ -178,9 +181,14 @@ fun ReaderScreen(
         actions.dispatch(ReaderAction.Back)
     }
 
-    // Compute effective theme index ONCE and pass it to BOTH background and reader engine!
-    val dark = uiState.darkModeIndex == 2
-    val effectiveThemeIndex = if (dark && uiState.readerThemeIndex == 0) 3 else uiState.readerThemeIndex
+    // Single authoritative source for effective theme (handles follow-system dark mode too).
+    val systemDark = isSystemInDarkTheme()
+    val effectiveThemeIndex = ReaderPalette.resolveEffectiveThemeIndex(
+        readerThemeIndex = uiState.readerThemeIndex,
+        darkModeSetting = uiState.darkModeIndex,
+        isSystemDark = systemDark
+    )
+    val palette = ReaderPalette.forIndex(effectiveThemeIndex)
     val rt = uiState.readerThemes.getOrElse(effectiveThemeIndex) { uiState.readerThemes.first() }
 
     LaunchedEffect(effectiveThemeIndex) {
@@ -248,10 +256,9 @@ fun ReaderScreen(
                         session = session,
                         isWide = isWide,
                         controlsVisible = uiState.controlsVisible,
-                        pendingTocClose = uiState.pendingTocClose,
+                        palette = palette,
                         modifier = Modifier.fillMaxSize(),
                         onSelectionAnchorChanged = { selectionAnchor = it },
-                        onJumpCompleted = { actions.dispatch(ReaderAction.CloseContentsAfterJump) },
                         onCenterTap = { actions.dispatch(ReaderAction.ToggleReaderControls) }
                     )
                 }
@@ -334,6 +341,11 @@ fun ReaderScreen(
                 scaleOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs), targetScale = 0.96f),
             modifier = Modifier.fillMaxSize()
         ) {
+            DisposableEffect(Unit) {
+                onDispose {
+                    contentsBackResetScope.launch { contentsBackProgress.snapTo(0f) }
+                }
+            }
             ContentsScreen(
                 uiState = uiState,
                 actions = actions,
@@ -450,10 +462,9 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 fun ContentsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val activeOriginalIdx = uiState.tocItems.indexOfLast { item ->
-        item.index == uiState.chapterIndex &&
-            (uiState.currentTocFragment.isBlank() || item.fragment == uiState.currentTocFragment)
-    }.takeIf { it >= 0 }
-        ?: uiState.tocItems.indexOfLast { it.index <= uiState.chapterIndex }.coerceAtLeast(0)
+        item.index < uiState.chapterIndex ||
+            (item.index == uiState.chapterIndex && item.charOffset <= uiState.currentCharOffset)
+    }.coerceAtLeast(0)
     val rows = uiState.tocRows
     val activeRowIdx = rows.indexOfFirst { it.originalIndex == activeOriginalIdx }
     val listState = rememberLazyListState()
@@ -464,7 +475,13 @@ fun ContentsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Mod
         }
     }
 
-    Column(modifier.fillMaxSize().background(c.bg)) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(c.bg)
+            // Consume all pointer events on blank areas so taps never turn the page underneath.
+            .pointerInput(Unit) { detectTapGestures { } }
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -477,6 +494,13 @@ fun ContentsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Mod
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = c.on)
             }
             Text(uiState.currentBook?.title.orEmpty(), fontSize = 22.sp, color = c.on, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (uiState.isNavigatingToToc) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = c.pri,
+                trackColor = c.sc
+            )
         }
         LazyColumn(
             state = listState,

@@ -47,6 +47,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -186,6 +187,24 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                             }
                         }
                     )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { actions.dispatch(ReaderAction.SetUseBookStyles(!uiState.useBookStyles)) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.reader_use_book_styles), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.on)
+                            Text(stringResource(R.string.reader_use_book_styles_desc), fontSize = 12.sp, color = c.variant)
+                        }
+                        Switch(
+                            checked = uiState.useBookStyles,
+                            onCheckedChange = { actions.dispatch(ReaderAction.SetUseBookStyles(it)) }
+                        )
+                    }
                 }
             }
         }

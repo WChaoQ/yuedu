@@ -2,21 +2,22 @@ package com.yuedu.reader.engine
 
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.pow
 
 /**
  * Lightweight, fault-tolerant CSS subset parser tailored for EPUB 2/3 reflowable books.
  *
- * Designed to preserve the original book's layout (margins, paddings, indents including
- * negative hanging indents, auto-centered blocks, widths, per-side borders & styles,
+ * Designed to preserve the original book's layout (margins including negative hanging
+ * margins, paddings, indents, auto-centered blocks, widths, per-side borders & styles,
  * border-radius, alignment, line-height, letter-spacing, page breaks, list styles,
- * text-transform, small-caps, sibling/attribute/:first-child selectors, specificity +
- * `!important`, inheritance, `@media screen`/`@media print`, `@font-face`, colors)
- * while allowing the reader's chosen typeface to override body font-family.
+ * text-transform, small-caps, sibling/attribute/:first-child/:last-child/:nth-child/:not
+ * selectors, specificity + `!important`, inheritance, `@charset`, `@import`,
+ * `@media screen`/`@media print`, `@font-face`, colors) while letting the reader's chosen
+ * typeface override body font-family unless explicitly monospace.
  */
 class CssStylesheet(
     val rules: List<CssRule> = emptyList(),
-    val fontFaces: List<FontFaceRule> = emptyList()
+    val fontFaces: List<FontFaceRule> = emptyList(),
+    val imports: List<String> = emptyList()
 ) {
     private val rulesById: Map<String, List<CssRule>>
     private val rulesByClass: Map<String, List<CssRule>>
@@ -68,7 +69,7 @@ class CssStylesheet(
 
     data class AttrMatcher(
         val name: String,
-        val operator: String, // "", "=", "~=", "|="
+        val operator: String, // "", "=", "~=", "|=", "^=", "$=", "*="
         val value: String? = null
     ) {
         fun matches(element: ElementNode): Boolean {
@@ -78,7 +79,46 @@ class CssStylesheet(
                 "=" -> actual.equals(value, ignoreCase = true)
                 "~=" -> actual.split(Regex("\\s+")).any { it.equals(value, ignoreCase = true) }
                 "|=" -> actual.equals(value, ignoreCase = true) || actual.startsWith("$value-", ignoreCase = true)
+                "^=" -> value.isNotEmpty() && actual.startsWith(value, ignoreCase = true)
+                "$=" -> value.isNotEmpty() && actual.endsWith(value, ignoreCase = true)
+                "*=" -> value.isNotEmpty() && actual.contains(value, ignoreCase = true)
                 else -> false
+            }
+        }
+    }
+
+    data class NthPattern(val step: Int, val offset: Int) {
+        fun matches(oneBasedIndex: Int): Boolean {
+            if (oneBasedIndex <= 0) return false
+            if (step == 0) return oneBasedIndex == offset
+            val diff = oneBasedIndex - offset
+            return diff % step == 0 && (diff / step) >= 0
+        }
+
+        companion object {
+            fun parse(raw: String): NthPattern? {
+                val s = raw.trim().lowercase(Locale.ROOT).replace(" ", "")
+                return when (s) {
+                    "odd" -> NthPattern(2, 1)
+                    "even" -> NthPattern(2, 0)
+                    else -> {
+                        val nIdx = s.indexOf('n')
+                        if (nIdx < 0) {
+                            val b = s.toIntOrNull() ?: return null
+                            NthPattern(0, b)
+                        } else {
+                            val aPart = s.substring(0, nIdx)
+                            val bPart = s.substring(nIdx + 1)
+                            val a = when (aPart) {
+                                "", "+" -> 1
+                                "-" -> -1
+                                else -> aPart.toIntOrNull() ?: return null
+                            }
+                            val b = if (bPart.isEmpty()) 0 else bPart.toIntOrNull() ?: return null
+                            NthPattern(a, b)
+                        }
+                    }
+                }
             }
         }
     }
@@ -89,7 +129,13 @@ class CssStylesheet(
         val classes: List<String> = emptyList(),
         val attrs: List<AttrMatcher> = emptyList(),
         val firstChild: Boolean = false,
-        val firstOfType: Boolean = false
+        val lastChild: Boolean = false,
+        val firstOfType: Boolean = false,
+        val lastOfType: Boolean = false,
+        val onlyChild: Boolean = false,
+        val onlyOfType: Boolean = false,
+        val nthChild: List<NthPattern> = emptyList(),
+        val notSelectors: List<SimpleSelector> = emptyList()
     ) {
         fun matches(element: ElementNode): Boolean {
             if (tag != null && tag != "*" && !tag.equals(element.tag, ignoreCase = true)) return false
@@ -98,13 +144,24 @@ class CssStylesheet(
                 return false
             }
             if (attrs.isNotEmpty() && !attrs.all { it.matches(element) }) return false
+            if (onlyChild && !(element.isFirstChild && element.isLastChild)) return false
             if (firstChild && !element.isFirstChild) return false
+            if (lastChild && !element.isLastChild) return false
+            if (onlyOfType && !(element.isFirstOfType && element.isLastOfType)) return false
             if (firstOfType && !element.isFirstOfType) return false
+            if (lastOfType && !element.isLastOfType) return false
+            if (nthChild.isNotEmpty() && !nthChild.all { it.matches(element.childIndex1Based) }) return false
+            if (notSelectors.isNotEmpty() && notSelectors.any { it.matches(element) }) return false
             return true
         }
     }
 
-    data class ElementNode(
+    /**
+     * DOM node used during CSS selector matching.
+     * Supports a shared parent-owned [siblingsList] + [siblingIndex] so the XHTML parser
+     * never has to copy `siblings.toList()` (O(n²)) for each element.
+     */
+    class ElementNode(
         val tag: String,
         val id: String? = null,
         val classes: Set<String> = emptySet(),
@@ -113,20 +170,60 @@ class CssStylesheet(
         val isFirstChild: Boolean = false,
         val isFirstOfType: Boolean = false,
         val prevSibling: ElementNode? = null,
-        val prevSiblings: List<ElementNode> = emptyList()
-    )
+        prevSiblings: List<ElementNode> = emptyList(),
+        internal val siblingsList: List<ElementNode>? = null,
+        internal val siblingIndex: Int = -1
+    ) {
+        private val legacyPrevSiblings: List<ElementNode> = prevSiblings
+
+        /** Cached own + inherited declarations resolved during tree walk. */
+        internal var cachedOwnDeclarations: Map<String, String>? = null
+        internal var cachedInheritedDeclarations: Map<String, String>? = null
+        internal var cachedFontScale: Float = 1f
+
+        val childIndex1Based: Int
+            get() = when {
+                siblingIndex >= 0 -> siblingIndex + 1
+                legacyPrevSiblings.isNotEmpty() -> legacyPrevSiblings.size + 1
+                prevSibling != null -> 2
+                else -> 1
+            }
+
+        val isLastChild: Boolean
+            get() = siblingsList?.let { siblingIndex == it.lastIndex } ?: false
+
+        val isLastOfType: Boolean
+            get() {
+                val list = siblingsList ?: return false
+                if (siblingIndex < 0) return false
+                for (i in (siblingIndex + 1) until list.size) {
+                    if (list[i].tag.equals(tag, ignoreCase = true)) return false
+                }
+                return true
+            }
+
+        fun previousSiblingAtOrBefore(): List<ElementNode> {
+            val list = siblingsList
+            if (list != null && siblingIndex > 0) {
+                return list.subList(0, siblingIndex)
+            }
+            return legacyPrevSiblings
+        }
+    }
 
     /**
      * Resolves cascaded declarations for the element stack (root -> leaf),
-     * propagating CSS inherited properties down from ancestor elements and
-     * compounding relative `font-size` values along the stack.
+     * caching resolved style on each node so ancestor styles are not recomputed repeatedly.
      */
     fun resolveDeclarations(stack: List<ElementNode>): Map<String, String> {
         if (stack.isEmpty()) return emptyMap()
         var inherited = emptyMap<String, String>()
         var currentFontScale = 1f
         for (i in stack.indices) {
-            val own = resolveOwnDeclarations(stack.subList(0, i + 1))
+            val node = stack[i]
+            val own = node.cachedOwnDeclarations ?: resolveOwnDeclarations(stack.subList(0, i + 1)).also {
+                node.cachedOwnDeclarations = it
+            }
             val merged = LinkedHashMap<String, String>()
             inherited.forEach { (k, v) -> if (k in INHERITED_PROPS) merged[k] = v }
             merged.putAll(own)
@@ -136,10 +233,25 @@ class CssStylesheet(
                     merged["font-size"] = "${currentFontScale}rem"
                 }
             }
+            node.cachedFontScale = currentFontScale
+            node.cachedInheritedDeclarations = merged.filterKeys { it in INHERITED_PROPS }
             if (i == stack.lastIndex) return merged
-            inherited = merged.filterKeys { it in INHERITED_PROPS }
+            inherited = node.cachedInheritedDeclarations ?: emptyMap()
         }
         return inherited
+    }
+
+    /**
+     * Resolves ONLY the author declarations that directly match the leaf element in [stack],
+     * without copying inherited `body` declarations (so `body { font-size: 1em }` never
+     * overrides `h1`–`h6` default heading scales during cascade).
+     */
+    fun resolveAuthorOwnDeclarations(stack: List<ElementNode>): Map<String, String> {
+        if (stack.isEmpty()) return emptyMap()
+        val leaf = stack.last()
+        return leaf.cachedOwnDeclarations ?: resolveOwnDeclarations(stack).also {
+            leaf.cachedOwnDeclarations = it
+        }
     }
 
     /** Resolves declarations matching ONLY the leaf element in [stack], honoring `!important` across rules. */
@@ -188,9 +300,22 @@ class CssStylesheet(
     }
 
     /** Applies resolved CSS declarations onto a base [BlockStyle]. */
-    fun applyToBlockStyle(base: BlockStyle, declarations: Map<String, String>): BlockStyle {
+    fun applyToBlockStyle(
+        base: BlockStyle,
+        declarations: Map<String, String>,
+        bookTitle: String = "",
+        chapterName: String = ""
+    ): BlockStyle {
         if (declarations.isEmpty()) return base
         var style = base
+
+        for (prop in declarations.keys) {
+            if (prop !in SUPPORTED_PROPS && prop !in IGNORED_QUIET_PROPS && bookTitle.isNotEmpty()) {
+                if (reportedUnsupportedProps.add(prop)) {
+                    EpubDiagnostics.record(bookTitle, chapterName, "Unsupported CSS property: $prop")
+                }
+            }
+        }
 
         declarations["font-size"]?.let { value ->
             parseScale(value, base.fontSizeScale)?.let { scale ->
@@ -274,29 +399,29 @@ class CssStylesheet(
                 val bottomRaw = if (parts.size >= 3) parts[2] else parts[0]
                 val leftRaw = if (parts.size >= 4) parts[3] else rightRaw
                 style = style.copy(
-                    marginTopEm = parseEm(topRaw)?.coerceIn(0f, 5f) ?: style.marginTopEm,
-                    marginRightEm = parseEm(rightRaw)?.coerceIn(0f, 6f) ?: style.marginRightEm,
-                    marginBottomEm = parseEm(bottomRaw)?.coerceIn(0f, 5f) ?: style.marginBottomEm,
-                    marginLeftEm = parseEm(leftRaw)?.coerceIn(0f, 6f) ?: style.marginLeftEm,
+                    marginTopEm = parseEm(topRaw)?.coerceIn(-2f, 5f) ?: style.marginTopEm,
+                    marginRightEm = parseEm(rightRaw)?.coerceIn(-3f, 6f) ?: style.marginRightEm,
+                    marginBottomEm = parseEm(bottomRaw)?.coerceIn(-2f, 5f) ?: style.marginBottomEm,
+                    marginLeftEm = parseEm(leftRaw)?.coerceIn(-3f, 6f) ?: style.marginLeftEm,
                     marginRightAuto = rightRaw.equals("auto", ignoreCase = true),
                     marginLeftAuto = leftRaw.equals("auto", ignoreCase = true)
                 )
             }
         }
-        declarations["margin-top"]?.let { parseEm(it)?.let { v -> style = style.copy(marginTopEm = v.coerceIn(0f, 5f)) } }
-        declarations["margin-bottom"]?.let { parseEm(it)?.let { v -> style = style.copy(marginBottomEm = v.coerceIn(0f, 5f)) } }
+        declarations["margin-top"]?.let { parseEm(it)?.let { v -> style = style.copy(marginTopEm = v.coerceIn(-2f, 5f)) } }
+        declarations["margin-bottom"]?.let { parseEm(it)?.let { v -> style = style.copy(marginBottomEm = v.coerceIn(-2f, 5f)) } }
         declarations["margin-left"]?.let { value ->
             if (value.trim().equals("auto", ignoreCase = true)) {
                 style = style.copy(marginLeftAuto = true, marginLeftEm = 0f)
             } else {
-                parseEm(value)?.let { v -> style = style.copy(marginLeftEm = v.coerceIn(0f, 6f), marginLeftAuto = false) }
+                parseEm(value)?.let { v -> style = style.copy(marginLeftEm = v.coerceIn(-3f, 6f), marginLeftAuto = false) }
             }
         }
         declarations["margin-right"]?.let { value ->
             if (value.trim().equals("auto", ignoreCase = true)) {
                 style = style.copy(marginRightAuto = true, marginRightEm = 0f)
             } else {
-                parseEm(value)?.let { v -> style = style.copy(marginRightEm = v.coerceIn(0f, 6f), marginRightAuto = false) }
+                parseEm(value)?.let { v -> style = style.copy(marginRightEm = v.coerceIn(-3f, 6f), marginRightAuto = false) }
             }
         }
         declarations["padding"]?.let { value ->
@@ -420,10 +545,10 @@ class CssStylesheet(
     }
 
     fun mergedWith(extra: CssStylesheet): CssStylesheet {
-        if (extra.rules.isEmpty() && extra.fontFaces.isEmpty()) return this
+        if (extra.rules.isEmpty() && extra.fontFaces.isEmpty() && extra.imports.isEmpty()) return this
         val offset = rules.size
         val shifted = extra.rules.map { it.copy(order = it.order + offset) }
-        return CssStylesheet(rules + shifted, fontFaces + extra.fontFaces)
+        return CssStylesheet(rules + shifted, fontFaces + extra.fontFaces, imports + extra.imports)
     }
 
     private fun matchesSelector(selector: CssSelector, stack: List<ElementNode>): Boolean {
@@ -446,7 +571,8 @@ class CssStylesheet(
                     currentNode = prev
                 }
                 CssSelector.Combinator.GENERAL_SIBLING -> {
-                    val match = currentNode.prevSiblings.asReversed().firstOrNull { simple.matches(it) } ?: return false
+                    val match = currentNode.previousSiblingAtOrBefore().asReversed().firstOrNull { simple.matches(it) }
+                        ?: return false
                     currentNode = match
                 }
                 CssSelector.Combinator.CHILD -> {
@@ -481,13 +607,33 @@ class CssStylesheet(
     )
 
     companion object {
-        private val COMMENT_REGEX = Regex("/\\*.*?\\*/", setOf(RegexOption.DOT_MATCHES_ALL))
-        private val BLOCK_REGEX = Regex("([^{}]+)\\{([^{}]*)\\}")
         private val URL_REGEX = Regex("url\\(\\s*['\"]?([^'\")]+)['\"]?\\s*\\)", RegexOption.IGNORE_CASE)
-        private val ATTR_REGEX = Regex("\\[\\s*([^\\]=~|\\s]+)\\s*(?:(=|~=|\\|=)\\s*['\"]?([^\\]'\"]*)['\"]?)?\\s*]")
+        private val IMPORT_URL_REGEX = Regex("^(?:url\\(\\s*['\"]?([^'\")]+)['\"]?\\s*\\)|['\"]([^'\"]+)['\"])", RegexOption.IGNORE_CASE)
+        private val ATTR_REGEX = Regex("\\[\\s*([^\\]=~|^$*\\s]+)\\s*(?:(=|~=|\\|=|\\^=|\\$=|\\*=)\\s*['\"]?([^\\]'\"]*)['\"]?)?\\s*]")
         private val LIST_STYLE_TYPES = setOf(
             "none", "disc", "circle", "square", "decimal", "decimal-leading-zero",
             "lower-alpha", "upper-alpha", "lower-latin", "upper-latin", "lower-roman", "upper-roman"
+        )
+        private val reportedUnsupportedProps = HashSet<String>()
+
+        private val SUPPORTED_PROPS: Set<String> = setOf(
+            "font-size", "font-weight", "font-style", "font-variant", "font-family",
+            "text-align", "text-indent", "text-decoration", "text-transform",
+            "line-height", "letter-spacing", "opacity", "width", "max-width",
+            "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
+            "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
+            "color", "background-color", "background",
+            "border", "border-top", "border-right", "border-bottom", "border-left",
+            "border-width", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
+            "border-color", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
+            "border-style", "border-radius", "list-style-type", "list-style",
+            "page-break-before", "break-before", "page-break-after", "break-after",
+            "display", "visibility", "vertical-align", "white-space", "font"
+        )
+
+        private val IGNORED_QUIET_PROPS: Set<String> = setOf(
+            "orphans", "widows", "page-break-inside", "break-inside",
+            "box-sizing", "word-wrap", "overflow-wrap", "hyphens", "-webkit-hyphens"
         )
 
         val INHERITED_PROPS: Set<String> = setOf(
@@ -562,56 +708,147 @@ class CssStylesheet(
         }
 
         /**
-         * Preprocesses `@media` blocks: drops `@media print` completely and unwraps
-         * `@media screen` / `@media all` blocks so inner rules are parsed normally.
+         * Strips CSS comments while preserving quoted string contents verbatim.
          */
-        private fun preprocessMediaBlocks(css: String): String {
+        private fun stripCommentsPreservingStrings(css: String): String {
             val out = StringBuilder(css.length)
             var i = 0
             val len = css.length
+            var quote = '\u0000'
             while (i < len) {
-                val atIdx = css.indexOf("@media", i, ignoreCase = true)
-                if (atIdx < 0) {
-                    out.append(css, i, len)
-                    break
+                val ch = css[i]
+                if (quote != '\u0000') {
+                    out.append(ch)
+                    if (ch == '\\' && i + 1 < len) {
+                        out.append(css[++i])
+                    } else if (ch == quote) {
+                        quote = '\u0000'
+                    }
+                    i++
+                    continue
                 }
-                out.append(css, i, atIdx)
-                val openBrace = css.indexOf('{', atIdx)
-                if (openBrace < 0) {
-                    out.append(css, atIdx, len)
-                    break
+                if (ch == '\'' || ch == '"') {
+                    quote = ch
+                    out.append(ch)
+                    i++
+                    continue
                 }
-                val query = css.substring(atIdx + 6, openBrace).trim().lowercase(Locale.ROOT)
-                var depth = 1
-                var j = openBrace + 1
-                while (j < len && depth > 0) {
-                    if (css[j] == '{') depth++
-                    else if (css[j] == '}') depth--
-                    j++
+                if (ch == '/' && i + 1 < len && css[i + 1] == '*') {
+                    i += 2
+                    while (i + 1 < len && !(css[i] == '*' && css[i + 1] == '/')) i++
+                    i = if (i + 1 < len) i + 2 else len
+                    out.append(' ')
+                    continue
                 }
-                val inner = css.substring(openBrace + 1, (j - 1).coerceAtLeast(openBrace + 1))
-                val isPrintOnly = query.contains("print") && !query.contains("screen") && !query.contains("all")
-                if (!isPrintOnly) {
-                    out.append(inner).append('\n')
-                }
-                i = j
+                out.append(ch)
+                i++
             }
             return out.toString()
         }
 
-        fun parse(cssSources: List<String>): CssStylesheet {
-            val rules = mutableListOf<CssRule>()
-            val fontFaces = mutableListOf<FontFaceRule>()
-            var order = 0
+        /**
+         * Recursive state-machine stylesheet parser handling:
+         * - `@charset`, `@namespace`, `@import` (terminated by `;`, never glued to the next rule)
+         * - `@media` (dropping print-only, recursing into screen/all)
+         * - `@font-face`
+         * - Regular selector blocks with balanced braces and quoted strings
+         */
+        private fun parseStylesheetText(
+            css: String,
+            rules: MutableList<CssRule>,
+            fontFaces: MutableList<FontFaceRule>,
+            imports: MutableList<String>,
+            orderRef: IntArray
+        ) {
+            var i = 0
+            val len = css.length
+            while (i < len) {
+                while (i < len && css[i].isWhitespace()) i++
+                if (i >= len) break
 
-            for (raw in cssSources) {
-                val clean = preprocessMediaBlocks(raw.replace(COMMENT_REGEX, " "))
-                for (match in BLOCK_REGEX.findAll(clean)) {
-                    val prelude = match.groupValues[1].trim()
-                    val body = match.groupValues[2].trim()
-                    if (prelude.isEmpty() || body.isEmpty()) continue
+                if (css[i] == ';') {
+                    i++
+                    continue
+                }
 
-                    if (prelude.equals("@font-face", ignoreCase = true)) {
+                // Scan prelude up to '{' or ';' (respecting strings)
+                val preludeStart = i
+                var quote = '\u0000'
+                var terminator = '\u0000'
+                while (i < len) {
+                    val ch = css[i]
+                    if (quote != '\u0000') {
+                        if (ch == '\\' && i + 1 < len) { i += 2; continue }
+                        if (ch == quote) quote = '\u0000'
+                        i++
+                        continue
+                    }
+                    if (ch == '\'' || ch == '"') {
+                        quote = ch
+                        i++
+                        continue
+                    }
+                    if (ch == '{' || ch == ';') {
+                        terminator = ch
+                        break
+                    }
+                    i++
+                }
+                val prelude = css.substring(preludeStart, i).trim()
+                if (terminator == ';') {
+                    i++
+                    if (prelude.startsWith("@import", ignoreCase = true)) {
+                        val rest = prelude.substring(7).trim()
+                        val m = IMPORT_URL_REGEX.find(rest)
+                        val href = (m?.groupValues?.getOrNull(1)?.takeIf { it.isNotEmpty() }
+                            ?: m?.groupValues?.getOrNull(2).orEmpty()).trim()
+                        if (href.isNotEmpty()) {
+                            imports += href
+                        }
+                    }
+                    // @charset, @namespace, etc. are cleanly consumed up to ';'
+                    continue
+                }
+                if (terminator != '{') break
+
+                // Scan balanced block body
+                val bodyStart = i + 1
+                var depth = 1
+                i = bodyStart
+                quote = '\u0000'
+                while (i < len && depth > 0) {
+                    val ch = css[i]
+                    if (quote != '\u0000') {
+                        if (ch == '\\' && i + 1 < len) { i += 2; continue }
+                        if (ch == quote) quote = '\u0000'
+                        i++
+                        continue
+                    }
+                    if (ch == '\'' || ch == '"') {
+                        quote = ch
+                        i++
+                        continue
+                    }
+                    if (ch == '{') depth++
+                    else if (ch == '}') depth--
+                    i++
+                }
+                val bodyEnd = (i - 1).coerceAtLeast(bodyStart)
+                val body = css.substring(bodyStart, bodyEnd).trim()
+                if (prelude.isEmpty() || body.isEmpty()) continue
+
+                when {
+                    prelude.startsWith("@media", ignoreCase = true) -> {
+                        val query = prelude.substring(6).trim().lowercase(Locale.ROOT)
+                        val isPrintOnly = query.contains("print") && !query.contains("screen") && !query.contains("all")
+                        if (!isPrintOnly) {
+                            parseStylesheetText(body, rules, fontFaces, imports, orderRef)
+                        }
+                    }
+                    prelude.startsWith("@supports", ignoreCase = true) -> {
+                        parseStylesheetText(body, rules, fontFaces, imports, orderRef)
+                    }
+                    prelude.equals("@font-face", ignoreCase = true) -> {
                         val decls = parseDeclarations(body)
                         val family = decls["font-family"]?.trim('\'', '"', ' ').orEmpty()
                         val srcRaw = decls["src"].orEmpty()
@@ -624,27 +861,81 @@ class CssStylesheet(
                                 style = decls["font-style"] ?: "normal"
                             )
                         }
-                        continue
                     }
-                    if (prelude.startsWith("@")) continue
-
-                    val (declarations, importantProps) = parseDeclarationsWithImportance(body)
-                    if (declarations.isEmpty()) continue
-
-                    prelude.split(',').forEach { part ->
-                        parseSelector(part.trim())?.let { selector ->
-                            rules += CssRule(selector, declarations, order++, importantProps)
+                    prelude.startsWith("@") -> {
+                        // Skip unknown at-rules cleanly (@page, @keyframes, etc.)
+                    }
+                    else -> {
+                        val (declarations, importantProps) = parseDeclarationsWithImportance(body)
+                        if (declarations.isEmpty()) continue
+                        splitTopLevel(prelude, ',').forEach { part ->
+                            parseSelector(part.trim())?.let { selector ->
+                                rules += CssRule(selector, declarations, orderRef[0]++, importantProps)
+                            }
                         }
                     }
                 }
             }
-            return CssStylesheet(rules, fontFaces)
+        }
+
+        private fun splitTopLevel(input: String, delimiter: Char): List<String> {
+            val out = mutableListOf<String>()
+            val buf = StringBuilder()
+            var paren = 0
+            var bracket = 0
+            var quote = '\u0000'
+            var i = 0
+            while (i < input.length) {
+                val ch = input[i]
+                if (quote != '\u0000') {
+                    buf.append(ch)
+                    if (ch == '\\' && i + 1 < input.length) {
+                        buf.append(input[++i])
+                    } else if (ch == quote) {
+                        quote = '\u0000'
+                    }
+                    i++
+                    continue
+                }
+                when (ch) {
+                    '\'', '"' -> { quote = ch; buf.append(ch) }
+                    '(' -> { paren++; buf.append(ch) }
+                    ')' -> { if (paren > 0) paren--; buf.append(ch) }
+                    '[' -> { bracket++; buf.append(ch) }
+                    ']' -> { if (bracket > 0) bracket--; buf.append(ch) }
+                    delimiter -> {
+                        if (paren == 0 && bracket == 0) {
+                            out += buf.toString()
+                            buf.clear()
+                        } else {
+                            buf.append(ch)
+                        }
+                    }
+                    else -> buf.append(ch)
+                }
+                i++
+            }
+            if (buf.isNotEmpty()) out += buf.toString()
+            return out
+        }
+
+        fun parse(cssSources: List<String>): CssStylesheet {
+            val rules = mutableListOf<CssRule>()
+            val fontFaces = mutableListOf<FontFaceRule>()
+            val imports = mutableListOf<String>()
+            val orderRef = intArrayOf(0)
+
+            for (raw in cssSources) {
+                val clean = stripCommentsPreservingStrings(raw)
+                parseStylesheetText(clean, rules, fontFaces, imports, orderRef)
+            }
+            return CssStylesheet(rules, fontFaces, imports)
         }
 
         fun parseDeclarationsWithImportance(body: String): Pair<Map<String, String>, Set<String>> {
             val map = linkedMapOf<String, String>()
             val importantProps = HashSet<String>()
-            body.split(';').forEach { entry ->
+            splitTopLevel(body, ';').forEach { entry ->
                 val colon = entry.indexOf(':')
                 if (colon <= 0) return@forEach
                 val prop = entry.substring(0, colon).trim().lowercase(Locale.ROOT)
@@ -693,12 +984,24 @@ class CssStylesheet(
                 segments += comb to simple
                 pendingCombinator = CssSelector.Combinator.NONE
 
-                if (simple.id != null) specificity += 100
-                specificity += (simple.classes.size + simple.attrs.size) * 10
-                if (simple.firstChild || simple.firstOfType) specificity += 10
-                if (simple.tag != null && simple.tag != "*") specificity += 1
+                specificity += computeSpecificity(simple)
             }
             return if (segments.isNotEmpty()) CssSelector(raw, segments, specificity) else null
+        }
+
+        private fun computeSpecificity(simple: SimpleSelector): Int {
+            var s = 0
+            if (simple.id != null) s += 100
+            s += (simple.classes.size + simple.attrs.size) * 10
+            if (simple.firstChild || simple.lastChild || simple.firstOfType || simple.lastOfType || simple.onlyChild || simple.onlyOfType) {
+                s += 10
+            }
+            s += simple.nthChild.size * 10
+            for (notSel in simple.notSelectors) {
+                s += computeSpecificity(notSel)
+            }
+            if (simple.tag != null && simple.tag != "*") s += 1
+            return s
         }
 
         /** Splits a selector string on whitespace outside `[...]` and `(...)`. */
@@ -726,7 +1029,13 @@ class CssStylesheet(
         private fun parseSimpleSelector(rawToken: String): SimpleSelector? {
             var token = rawToken
             var firstChild = false
+            var lastChild = false
             var firstOfType = false
+            var lastOfType = false
+            var onlyChild = false
+            var onlyOfType = false
+            val nthChild = mutableListOf<NthPattern>()
+            val notSelectors = mutableListOf<SimpleSelector>()
             val attrs = mutableListOf<AttrMatcher>()
 
             // Extract attribute selectors before parsing tag/class/id
@@ -740,16 +1049,39 @@ class CssStylesheet(
                 ""
             }
 
-            // Detect structural pseudo-classes and drop unsupported non-layout pseudo-elements
-            val pseudoRegex = Regex("::?([a-zA-Z-]+)(?:\\([^)]*\\))?")
+            // Parse pseudo-classes and pseudo-elements.
+            // Any unsupported pseudo-class or pseudo-element (e.g. ::first-letter, :hover, ::before)
+            // drops the entire selector instead of silently matching the base element.
+            val pseudoRegex = Regex("(::?)([a-zA-Z-]+)(?:\\(([^)]*)\\))?")
+            var hasUnsupportedPseudo = false
             token = pseudoRegex.replace(token) { m ->
-                when (m.groupValues[1].lowercase(Locale.ROOT)) {
-                    "first-child", "only-child" -> firstChild = true
-                    "first-of-type" -> firstOfType = true
-                    else -> Unit
+                val colons = m.groupValues[1]
+                val name = m.groupValues[2].lowercase(Locale.ROOT)
+                val arg = m.groupValues[3].trim()
+                if (colons == "::") {
+                    hasUnsupportedPseudo = true
+                } else {
+                    when (name) {
+                        "first-child" -> firstChild = true
+                        "last-child" -> lastChild = true
+                        "only-child" -> onlyChild = true
+                        "first-of-type" -> firstOfType = true
+                        "last-of-type" -> lastOfType = true
+                        "only-of-type" -> onlyOfType = true
+                        "nth-child" -> {
+                            val pat = NthPattern.parse(arg)
+                            if (pat != null) nthChild += pat else hasUnsupportedPseudo = true
+                        }
+                        "not" -> {
+                            val inner = parseSimpleSelector(arg)
+                            if (inner != null) notSelectors += inner else hasUnsupportedPseudo = true
+                        }
+                        else -> hasUnsupportedPseudo = true
+                    }
                 }
                 ""
             }
+            if (hasUnsupportedPseudo) return null
 
             var tag: String? = null
             var id: String? = null
@@ -779,8 +1111,24 @@ class CssStylesheet(
                     }
                 }
             }
-            return if (tag != null || id != null || classes.isNotEmpty() || attrs.isNotEmpty() || firstChild || firstOfType) {
-                SimpleSelector(tag, id, classes, attrs, firstChild, firstOfType)
+            val hasAnyConstraint = tag != null || id != null || classes.isNotEmpty() || attrs.isNotEmpty() ||
+                firstChild || lastChild || firstOfType || lastOfType || onlyChild || onlyOfType ||
+                nthChild.isNotEmpty() || notSelectors.isNotEmpty()
+            return if (hasAnyConstraint) {
+                SimpleSelector(
+                    tag = tag,
+                    id = id,
+                    classes = classes,
+                    attrs = attrs,
+                    firstChild = firstChild,
+                    lastChild = lastChild,
+                    firstOfType = firstOfType,
+                    lastOfType = lastOfType,
+                    onlyChild = onlyChild,
+                    onlyOfType = onlyOfType,
+                    nthChild = nthChild,
+                    notSelectors = notSelectors
+                )
             } else null
         }
 
@@ -944,56 +1292,12 @@ class CssStylesheet(
         }
 
         /**
-         * Adjusts a book text color for the active reading theme:
-         * - Neutral/grayscale colors yield to the theme foreground color.
-         * - Chromatic colors are kept if contrast is sufficient, otherwise shifted to remain readable.
+         * Delegates contrast adjustment to [ReaderPalette.adaptForContrast] so all color
+         * adaptation shares a single implementation and contrast threshold (4.5:1).
          */
         fun adaptColorForTheme(bookColorArgb: Long?, themeFgArgb: Long, themeBgArgb: Long): Long? {
             if (bookColorArgb == null) return null
-            val a = (bookColorArgb shr 24) and 0xFF
-            val r = ((bookColorArgb shr 16) and 0xFF).toInt()
-            val g = ((bookColorArgb shr 8) and 0xFF).toInt()
-            val b = (bookColorArgb and 0xFF).toInt()
-            val saturation = maxOf(abs(r - g), abs(g - b), abs(r - b))
-            if (saturation < 28) return themeFgArgb
-
-            val bgLum = relativeLuminance(themeBgArgb)
-            val fgLum = relativeLuminance(bookColorArgb)
-            val ratio = contrastRatio(fgLum, bgLum)
-            if (ratio >= 4.5) return bookColorArgb
-
-            val targetR = ((themeFgArgb shr 16) and 0xFF).toInt()
-            val targetG = ((themeFgArgb shr 8) and 0xFF).toInt()
-            val targetB = (themeFgArgb and 0xFF).toInt()
-            var mix = 0.25f
-            while (mix <= 1.0f) {
-                val nr = (r + (targetR - r) * mix).toInt().coerceIn(0, 255)
-                val ng = (g + (targetG - g) * mix).toInt().coerceIn(0, 255)
-                val nb = (b + (targetB - b) * mix).toInt().coerceIn(0, 255)
-                val candidate = (a shl 24) or (nr.toLong() shl 16) or (ng.toLong() shl 8) or nb.toLong()
-                if (contrastRatio(relativeLuminance(candidate), bgLum) >= 4.5) {
-                    return candidate
-                }
-                mix += 0.15f
-            }
-            return themeFgArgb
-        }
-
-        private fun relativeLuminance(argb: Long): Double {
-            fun ch(c: Int): Double {
-                val s = c / 255.0
-                return if (s <= 0.03928) s / 12.92 else ((s + 0.055) / 1.055).pow(2.4)
-            }
-            val r = ((argb shr 16) and 0xFF).toInt()
-            val g = ((argb shr 8) and 0xFF).toInt()
-            val b = (argb and 0xFF).toInt()
-            return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
-        }
-
-        private fun contrastRatio(l1: Double, l2: Double): Double {
-            val lighter = maxOf(l1, l2)
-            val darker = minOf(l1, l2)
-            return (lighter + 0.05) / (darker + 0.05)
+            return ReaderPalette.adaptForContrast(bookColorArgb, themeFgArgb, themeBgArgb)
         }
 
         private val NAMED_COLORS = mapOf(

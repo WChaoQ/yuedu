@@ -49,7 +49,6 @@ sealed interface ReaderAction {
 
     data object ToggleReaderControls : ReaderAction
     data object OpenContents : ReaderAction
-    data object CloseContentsAfterJump : ReaderAction
     data object ClearSentenceSelection : ReaderAction
     data class SetDualPage(val enabled: Boolean) : ReaderAction
     data class SyncEffectiveTheme(val effectiveThemeIndex: Int) : ReaderAction
@@ -64,6 +63,7 @@ sealed interface ReaderAction {
     data class SetFontSize(val size: Int) : ReaderAction
     data class SetLineHeight(val ratio: Float) : ReaderAction
     data class SetVerticalScroll(val enabled: Boolean) : ReaderAction
+    data class SetUseBookStyles(val enabled: Boolean) : ReaderAction
 
     data object OpenNoteSearch : ReaderAction
     data object CloseNoteSearch : ReaderAction

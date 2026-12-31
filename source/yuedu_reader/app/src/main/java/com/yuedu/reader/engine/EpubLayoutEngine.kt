@@ -113,10 +113,12 @@ data class ConstraintSpace(
     val density: Float,
     val fontSizePx: Float,
     val lineHeightMultiplier: Float,
-    val themeFgArgb: Long,
-    val themeBgArgb: Long,
+    val themeFgArgb: Long = 0xFF1F1F1FL,
+    val themeBgArgb: Long = 0xFFFFFFFFL,
     val orphans: Int = 2,
-    val widows: Int = 2
+    val widows: Int = 2,
+    val ignoreBreaksAndOrphans: Boolean = false,
+    val useBookStyles: Boolean = true
 ) {
     val isInfiniteHeight: Boolean get() = heightPx.isInfinite()
 }
@@ -134,7 +136,8 @@ sealed interface DrawItem {
     data class Background(
         override val rect: FloatRect,
         val colorArgb: Long,
-        val cornerRadiusPx: Float = 0f
+        val cornerRadiusPx: Float = 0f,
+        val ink: InkColor = InkColor.Book(colorArgb)
     ) : DrawItem
 
     data class Border(
@@ -142,7 +145,8 @@ sealed interface DrawItem {
         val colorArgb: Long,
         val strokeWidthPx: Float,
         val borderStyle: BorderStyle = BorderStyle.SOLID,
-        val cornerRadiusPx: Float = 0f
+        val cornerRadiusPx: Float = 0f,
+        val ink: InkColor = InkColor.Role(ColorRole.RULE)
     ) : DrawItem
 
     data class TextItem(
@@ -166,7 +170,9 @@ sealed interface DrawItem {
         val isCompressedEndPunct: Boolean = false,
         val isJustified: Boolean = false,
         val smallCaps: Boolean = false,
-        val textTransform: String? = null
+        val textTransform: String? = null,
+        val ink: InkColor = InkColor.Role(ColorRole.TEXT),
+        val alpha: Float = 1f
     ) : DrawItem {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
@@ -195,7 +201,8 @@ sealed interface DrawItem {
     data class Decoration(
         override val rect: FloatRect,
         val colorArgb: Long,
-        val strokeWidthPx: Float
+        val strokeWidthPx: Float,
+        val ink: InkColor = InkColor.Role(ColorRole.RULE)
     ) : DrawItem
 }
 
@@ -270,8 +277,9 @@ class EpubLayoutEngine(
         chapterIndex: Int,
         blocks: List<EpubBlock>,
         space: ConstraintSpace,
-        resume: BreakToken? = null
-    ): PageFragmentResult = layoutInternal(chapterIndex, blocks, space, resume, lineCache = null, startLineIdx = 0)
+        resume: BreakToken? = null,
+        shouldCancel: () -> Boolean = { false }
+    ): PageFragmentResult = layoutInternal(chapterIndex, blocks, space, resume, lineCache = null, startLineIdx = 0, shouldCancel = shouldCancel)
 
     private fun layoutInternal(
         chapterIndex: Int,
@@ -279,7 +287,8 @@ class EpubLayoutEngine(
         space: ConstraintSpace,
         resume: BreakToken?,
         lineCache: HashMap<Int, List<MeasuredLine>>?,
-        startLineIdx: Int
+        startLineIdx: Int,
+        shouldCancel: () -> Boolean = { false }
     ): PageFragmentResult {
         if (blocks.isEmpty()) {
             return PageFragmentResult(emptyList(), 0, 0, 0f, null)
@@ -296,12 +305,22 @@ class EpubLayoutEngine(
         val isDarkBg = isDarkColor(space.themeBgArgb)
 
         for (bIdx in startBlock until blocks.size) {
+            if (shouldCancel()) break
             val block = blocks[bIdx]
-            val style = block.style
+            val style = if (space.useBookStyles) block.style else block.style.copy(
+                colorArgb = null,
+                backgroundColorArgb = null,
+                borderStyle = BorderStyle.NONE,
+                borderWidthEm = 0f,
+                borderTopWidthEm = 0f,
+                borderRightWidthEm = 0f,
+                borderBottomWidthEm = 0f,
+                borderLeftWidthEm = 0f
+            )
             val isResumedBlock = (bIdx == startBlock && startChar > 0)
 
-            // 1. Forced page break before block
-            if (!isResumedBlock && style.pageBreakBefore && items.isNotEmpty() && !space.isInfiniteHeight) {
+            // 1. Forced page break before block (ignored in vertical slice mode)
+            if (!space.ignoreBreaksAndOrphans && !isResumedBlock && style.pageBreakBefore && items.isNotEmpty() && !space.isInfiniteHeight) {
                 nextToken = BreakToken(bIdx, 0)
                 break
             }
@@ -335,15 +354,15 @@ class EpubLayoutEngine(
                     items += DrawItem.Decoration(
                         rect = FloatRect(leftMargin, ruleY, space.widthPx - rightMargin, ruleY + ruleH),
                         colorArgb = applyAlpha(space.themeFgArgb, 0.22f),
-                        strokeWidthPx = ruleH
+                        strokeWidthPx = ruleH,
+                        ink = InkColor.Role(ColorRole.RULE)
                     )
                     y += totalH
                     prevMarginBottom = marginBottom
                 }
 
                 is EpubBlock.ImageBlock -> {
-                    val availW = (space.widthPx - leftMargin - rightMargin).coerceAtLeast(40f)
-                    val targetW = (availW * (block.widthRatio ?: 1f)).coerceIn(48f * space.density, availW)
+                    val availW = (space.widthPx - leftMargin - rightMargin).coerceAtLeast(1f)
                     val intrinsic = imageSizeProvider?.invoke(block.entryPath)
                     val aspect = when {
                         intrinsic != null && intrinsic.first > 0 && intrinsic.second > 0 ->
@@ -351,12 +370,26 @@ class EpubLayoutEngine(
                         block.aspectHint != null && block.aspectHint > 0f -> block.aspectHint
                         else -> null
                     }
-                    val maxImgH = (space.heightPx.takeIf { it.isFinite() } ?: (480f * space.density)) * 0.8f
+                    // No artificial 48dp/64dp minimum floor: preserve small ornaments/icons, scale down only to fit viewport.
+                    var targetW = if (block.widthRatio != null) {
+                        (availW * block.widthRatio).coerceIn(1f, availW)
+                    } else if (intrinsic != null && intrinsic.first > 0) {
+                        (intrinsic.first * space.density).coerceIn(1f, availW)
+                    } else {
+                        availW
+                    }
+                    val maxImgH = (space.heightPx.takeIf { it.isFinite() } ?: (480f * space.density)) * 0.85f
                     val imgH = if (aspect != null) {
-                        (targetW / aspect).coerceIn(64f * space.density, maxImgH.coerceAtLeast(120f * space.density))
+                        val naturalH = targetW / aspect
+                        if (naturalH > maxImgH && maxImgH > 0f) {
+                            targetW = (maxImgH * aspect).coerceIn(1f, availW)
+                            maxImgH
+                        } else {
+                            naturalH.coerceAtLeast(1f)
+                        }
                     } else {
                         (space.heightPx.takeIf { it.isFinite() } ?: (360f * space.density))
-                            .let { (it * 0.45f).coerceIn(120f * space.density, 360f * space.density) }
+                            .let { (it * 0.45f).coerceIn(1f, 360f * space.density) }
                     }
                     val totalH = collapsedTop + imgH
                     if (!space.isInfiniteHeight && items.isNotEmpty() && y + totalH > space.heightPx) {
@@ -368,7 +401,7 @@ class EpubLayoutEngine(
                         TextAlignMode.END -> space.widthPx - rightMargin - targetW
                         else -> leftMargin
                     }
-                    val imgRight = (imgLeft + targetW).coerceAtLeast(imgLeft + 40f)
+                    val imgRight = (imgLeft + targetW).coerceAtLeast(imgLeft + 1f)
                     items += DrawItem.ImageItem(
                         rect = FloatRect(imgLeft, y + collapsedTop, imgRight, y + totalH),
                         entryPath = block.entryPath,
@@ -538,7 +571,7 @@ class EpubLayoutEngine(
                                     fontSizePx = cellFontPx,
                                     lineHeightMultiplier = 1.45f
                                 )
-                                val subFrag = layoutInternal(chapterIndex, cell.blocks, subSpace, null, null, 0)
+                                val subFrag = layoutInternal(chapterIndex, cell.blocks, subSpace, null, null, 0, shouldCancel)
                                 cellSubFragments += subFrag
                                 cellLinesList.add(emptyList())
                                 val subH = (subFrag.usedHeightPx + cellPadV * 2f).coerceAtLeast(cellLineH + cellPadV * 2f)
@@ -581,7 +614,8 @@ class EpubLayoutEngine(
                         if (bg != null) {
                             items += DrawItem.Background(
                                 rect = FloatRect(leftMargin, curY, leftMargin + tableWidth, curY + rowH),
-                                colorArgb = bg
+                                colorArgb = bg,
+                                ink = InkColor.Role(ColorRole.TABLE_HEADER)
                             )
                         }
 
@@ -805,7 +839,7 @@ class EpubLayoutEngine(
                     }
 
                     // Heading keep-with-next: avoid stranding heading at bottom of page without body lines
-                    if (!space.isInfiniteHeight && block is EpubBlock.Heading && items.isNotEmpty() && lines.size <= 3) {
+                    if (!space.ignoreBreaksAndOrphans && !space.isInfiniteHeight && block is EpubBlock.Heading && items.isNotEmpty() && lines.size <= 3) {
                         val neededForHeadingAnd2Lines = lines.size * lineHeightPx + space.fontSizePx * space.lineHeightMultiplier * 2f
                         if (neededForHeadingAnd2Lines > availableH) {
                             nextToken = BreakToken(bIdx, startChar)
@@ -824,6 +858,8 @@ class EpubLayoutEngine(
                             nextToken = BreakToken(bIdx, startChar)
                             break
                         }
+                    } else if (space.ignoreBreaksAndOrphans) {
+                        linesToPlace = maxLinesFit.coerceAtLeast(1)
                     } else {
                         // Orphan/widow control (default 2)
                         var candidate = maxLinesFit
@@ -855,10 +891,16 @@ class EpubLayoutEngine(
                         else -> rawBg
                     }
                     if (resolvedBg != null) {
+                        val bgInk = if (block is EpubBlock.Preformatted) {
+                            InkColor.Role(ColorRole.CODE_BACKGROUND)
+                        } else {
+                            InkColor.Book(resolvedBg)
+                        }
                         items += DrawItem.Background(
                             rect = FloatRect(boxLeft, blockTop, boxRight, blockBottom),
                             colorArgb = resolvedBg,
-                            cornerRadiusPx = radiusPx
+                            cornerRadiusPx = radiusPx,
+                            ink = bgInk
                         )
                     }
 
@@ -921,6 +963,12 @@ class EpubLayoutEngine(
                         }
                     }
 
+                    val blockInk: InkColor = when {
+                        style.colorArgb != null -> InkColor.Book(style.colorArgb, on = style.backgroundColorArgb)
+                        block is EpubBlock.BlockQuote -> InkColor.Role(ColorRole.TEXT_SECONDARY)
+                        else -> InkColor.Role(ColorRole.TEXT)
+                    }
+                    val blockAlpha = (if (block is EpubBlock.BlockQuote) 0.88f else 1f) * style.opacity.coerceIn(0.05f, 1f)
                     val adaptedFg = CssStylesheet.adaptColorForTheme(
                         style.colorArgb,
                         space.themeFgArgb,
@@ -1044,7 +1092,9 @@ class EpubLayoutEngine(
                             isCompressedEndPunct = line.endsWithCompressedPunct,
                             isJustified = shouldJustify,
                             smallCaps = style.smallCaps,
-                            textTransform = style.textTransform
+                            textTransform = style.textTransform,
+                            ink = blockInk,
+                            alpha = blockAlpha
                         )
                         curY += lineHeightPx
                     }
@@ -1058,7 +1108,7 @@ class EpubLayoutEngine(
                         break
                     }
 
-                    if (!space.isInfiniteHeight && style.pageBreakAfter && bIdx + 1 < blocks.size) {
+                    if (!space.ignoreBreaksAndOrphans && !space.isInfiniteHeight && style.pageBreakAfter && bIdx + 1 < blocks.size) {
                         nextToken = BreakToken(bIdx + 1, 0)
                         break
                     }
@@ -1100,7 +1150,7 @@ class EpubLayoutEngine(
                 val idx = cached.indexOfFirst { it.startChar >= token.charIndex }
                 if (idx >= 0) idx else cached.size
             } else 0
-            val page = layoutInternal(chapterIndex, blocks, space, token, lineCache, startLine)
+            val page = layoutInternal(chapterIndex, blocks, space, token, lineCache, startLine, shouldCancel)
             pages += page
             val next = page.nextBreakToken
             if (next == null || next == token) break
@@ -1191,7 +1241,8 @@ class EpubLayoutEngine(
         baseStyle: BlockStyle? = null
     ): List<MeasuredLine> {
         val lines = mutableListOf<MeasuredLine>()
-        val widths = measureCharWidthsWithSpans(text, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
+        val transformedText = applyTextTransformForLayout(text, baseStyle?.textTransform, baseStyle?.smallCaps == true)
+        val widths = measureCharWidthsWithSpans(transformedText, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
         val len = text.length
         var start = 0
         var isFirst = true
@@ -1311,7 +1362,8 @@ class EpubLayoutEngine(
         spans: List<InlineSpan> = emptyList(),
         baseStyle: BlockStyle? = null
     ): FloatArray {
-        val widths = measureCharWidthsWithSpans(text, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
+        val transformedText = applyTextTransformForLayout(text, baseStyle?.textTransform, baseStyle?.smallCaps == true)
+        val widths = measureCharWidthsWithSpans(transformedText, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
         if (compressLastPunct && text.isNotEmpty() && text.last() in COMPRESSIBLE_END_PUNCT) {
             val lastIdx = text.lastIndex
             widths[lastIdx] = (widths[lastIdx] - fontSizePx * 0.5f).coerceAtLeast(fontSizePx * 0.25f)
@@ -1343,7 +1395,8 @@ class EpubLayoutEngine(
         spans: List<InlineSpan> = emptyList(),
         baseStyle: BlockStyle? = null
     ): FloatArray {
-        val widths = measureCharWidthsWithSpans(text, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
+        val transformedText = applyTextTransformForLayout(text, baseStyle?.textTransform, baseStyle?.smallCaps == true)
+        val widths = measureCharWidthsWithSpans(transformedText, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
         if (compressLastPunct && text.isNotEmpty() && text.last() in COMPRESSIBLE_END_PUNCT) {
             val lastIdx = text.lastIndex
             widths[lastIdx] = (widths[lastIdx] - fontSizePx * 0.5f).coerceAtLeast(fontSizePx * 0.25f)
@@ -1391,19 +1444,18 @@ class EpubLayoutEngine(
         spans: List<InlineSpan>,
         lineStart: Int,
         lineEnd: Int,
-        themeFgArgb: Long,
-        themeBgArgb: Long
+        @Suppress("UNUSED_PARAMETER") themeFgArgb: Long,
+        @Suppress("UNUSED_PARAMETER") themeBgArgb: Long
     ): List<InlineSpan> {
         if (spans.isEmpty() || lineEnd <= lineStart) return emptyList()
         return spans.mapNotNull { span ->
             val ovStart = maxOf(span.start, lineStart)
             val ovEnd = minOf(span.end, lineEnd)
             if (ovEnd <= ovStart) return@mapNotNull null
-            val adaptedColor = CssStylesheet.adaptColorForTheme(span.colorArgb, themeFgArgb, themeBgArgb)
+            // Keep raw book color in span so theme changes repaint via ReaderPalette without re-layout.
             span.copy(
                 start = ovStart - lineStart,
-                end = ovEnd - lineStart,
-                colorArgb = adaptedColor
+                end = ovEnd - lineStart
             )
         }
     }
@@ -1432,5 +1484,17 @@ class EpubLayoutEngine(
 
     companion object {
         private val COMPRESSIBLE_END_PUNCT = setOf('，', '。', '、', '；', '：', '）', '」', '』', '】', '》', '〉', '”', '’')
+
+        /** Shared text-transform helper so layout measurement and Canvas drawing use identical characters. */
+        internal fun applyTextTransformForLayout(text: String, textTransform: String?, smallCaps: Boolean): String {
+            if (text.isEmpty()) return text
+            val transformed = when (textTransform?.lowercase(Locale.ROOT)) {
+                "uppercase" -> text.uppercase(Locale.ROOT)
+                "lowercase" -> text.lowercase(Locale.ROOT)
+                "capitalize" -> text.replace(Regex("(?<=^|[\s\p{Punct}])(\p{Ll})")) { it.value.uppercase(Locale.ROOT) }
+                else -> text
+            }
+            return if (smallCaps) transformed.uppercase(Locale.ROOT) else transformed
+        }
     }
 }

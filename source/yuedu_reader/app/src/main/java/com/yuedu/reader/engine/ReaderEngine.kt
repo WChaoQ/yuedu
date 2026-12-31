@@ -6,6 +6,23 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
 
 /**
+ * Stable identity key for a laid-out page across horizontal paging, vertical slicing,
+ * and `Picture` / bitmap caches. Always includes [chapterIndex] so identically formatted
+ * pages from different chapters never collide.
+ */
+data class PageKey(
+    val chapterIndex: Int,
+    val pageIndex: Int,
+    val layoutRevision: Int
+)
+
+/** Explicit result returned by suspending navigation requests (replaces 500ms fallback timers). */
+sealed interface NavResult {
+    data class Arrived(val position: ReadingPosition) : NavResult
+    data class Failed(val reason: String) : NavResult
+}
+
+/**
  * Screen- and font-size-independent reading position locator.
  *
  * [charOffset] is strictly a Unicode code-point offset within the chapter so
@@ -94,8 +111,8 @@ data class ReadingPosition(
 
 /**
  * Pure reader preferences passed to layout & rendering.
- * [fontKey] identifies the active typeface (e.g. "serif", "sans", or imported file path)
- * and is included in layout cache keys so font switches trigger re-measurement immediately.
+ * Note: theme/colors are intentionally kept out of [LayoutKey] so switching themes
+ * only repaints display lists without clearing pagination caches.
  */
 data class ReaderPreferences(
     val fontSizeSp: Float = 18f,
@@ -109,7 +126,8 @@ data class ReaderPreferences(
     val longPressSelect: Boolean = true,
     val fontKey: String = FONT_SERIF,
     val fontFilePath: String? = null,
-    val themeIndex: Int = 0
+    val themeIndex: Int = 0,
+    val useBookStyles: Boolean = true
 ) {
     companion object {
         const val FONT_SERIF = "serif"
@@ -144,7 +162,8 @@ data class TocItem(
 data class ScrollCommand(
     val seq: Long,
     val chapterIndex: Int,
-    val targetCharOffsetCp: Int = 0
+    val targetCharOffsetCp: Int = 0,
+    val targetSliceIndex: Int = 0
 )
 
 /** Explicit lifecycle state of the reader engine for loading/progress feedback. */
@@ -155,6 +174,12 @@ sealed interface EngineState {
     data class Failed(val reason: String) : EngineState
 }
 
+/** A single page entry inside the horizontal pager window. */
+data class PagerPageItem(
+    val key: PageKey,
+    val fragment: PageFragmentResult
+)
+
 /** Immutable viewport layout output consumed by the UI renderer (no Composable in engine). */
 data class ReaderRenderState(
     val isVerticalScroll: Boolean = false,
@@ -164,6 +189,10 @@ data class ReaderRenderState(
     val visiblePages: List<PageFragmentResult> = emptyList(),
     val prevPages: List<PageFragmentResult> = emptyList(),
     val nextPages: List<PageFragmentResult> = emptyList(),
+    val prevChapterIndex: Int = chapterIndex,
+    val prevPageIndex: Int = 0,
+    val nextChapterIndex: Int = chapterIndex,
+    val nextPageIndex: Int = 0,
     val scrollChunks: List<ScrollChunkData> = emptyList(),
     val scrollCommand: ScrollCommand? = null,
     val layoutRevision: Int = 0,
@@ -176,7 +205,9 @@ data class ScrollChunkData(
     val chapterIndex: Int,
     val chapterTitle: String,
     val totalCodePoints: Int,
-    val fragment: PageFragmentResult
+    val fragment: PageFragmentResult,
+    val sliceIndex: Int = 0,
+    val pageKey: PageKey = PageKey(chapterIndex, sliceIndex, 0)
 )
 
 interface ReaderEngine {
@@ -203,12 +234,30 @@ sealed interface OpenResult {
 interface BookSession : AutoCloseable {
     val bookId: String
     val toc: List<TocItem>
+    val tocState: StateFlow<List<TocItem>>
+        get() = kotlinx.coroutines.flow.MutableStateFlow(toc)
     val position: StateFlow<ReadingPosition>
     val selection: StateFlow<TextSelection?>
     val renderState: StateFlow<ReaderRenderState>
     val preferences: StateFlow<ReaderPreferences>
     val engineState: StateFlow<EngineState>
         get() = _defaultReadyState
+
+    /**
+     * Suspends until the target page/slice is laid out and ready to render.
+     * A newer call cancels any in-flight previous navigation request.
+     */
+    suspend fun goTo(target: Locator): NavResult =
+        runCatching {
+            goTo(target, userInitiated = true)
+            NavResult.Arrived(position.value)
+        }.getOrElse { NavResult.Failed(it.message ?: "Navigation failed") }
+
+    suspend fun goToTocItemSuspending(tocItem: TocItem): NavResult =
+        runCatching {
+            goToTocItem(tocItem)
+            NavResult.Arrived(position.value)
+        }.getOrElse { NavResult.Failed(it.message ?: "TOC navigation failed") }
 
     fun goTo(locator: Locator, userInitiated: Boolean = true)
     fun goToTocItem(tocItem: TocItem)
@@ -219,6 +268,9 @@ interface BookSession : AutoCloseable {
     fun onScrollChanged(chapterIndex: Int, scrollFraction: Float)
     fun onScrollOffsetChanged(chapterIndex: Int, scrollOffsetPx: Int) {
         onScrollChanged(chapterIndex, 0f)
+    }
+    fun onVisibleSlice(chapterIndex: Int, sliceIndex: Int, offsetPx: Int) {
+        onScrollOffsetChanged(chapterIndex, offsetPx)
     }
     fun consumeScrollCommand(seq: Long) {}
     fun readImageBytes(entryPath: String): ByteArray? = null
