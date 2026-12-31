@@ -1,18 +1,13 @@
-name: 1 - Extract selected Android source archive
+name: 1 - Extract Android source archive
 
 on:
   workflow_dispatch:
     inputs:
       archive:
-        description: ZIP archive in the repository root
-        required: true
-        type: choice
-        options:
-          - yuedu_reader_fixed (3).zip
-          - yuedu_reader_fixed (2).zip
-          - yuedu_reader_modified.zip
-          - yuedu_reader_optimized.zip
-        default: yuedu_reader_fixed (3).zip
+        description: "ZIP filename in the repository root (see the list in the workflow run)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -27,10 +22,59 @@ jobs:
           ref: ${{ github.ref }}
           fetch-depth: 0
 
+      - name: Discover root ZIP archives
+        id: archives
+        shell: bash
+        env:
+          REQUESTED_ARCHIVE: ${{ inputs.archive }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          archives = sorted(
+              p.name for p in Path(".").iterdir()
+              if p.is_file() and p.suffix.lower() == ".zip"
+          )
+          requested = os.environ.get("REQUESTED_ARCHIVE", "").strip()
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## Root ZIP archives detected\n\n")
+              if archives:
+                  summary.write("\n".join(f"- `{name}`" for name in archives) + "\n\n")
+              else:
+                  summary.write("No ZIP archives were found in the repository root.\n\n")
+
+          if not archives:
+              raise SystemExit("No .zip archives found in the repository root.")
+
+          if not requested:
+              if len(archives) == 1:
+                  requested = archives[0]
+                  print(f"Only one ZIP found; selecting it automatically: {requested}")
+              else:
+                  raise SystemExit(
+                      "More than one ZIP archive was found. Enter the exact filename "
+                      "in the 'archive' input and run the workflow again. "
+                      "The detected filenames are listed in the run summary."
+                  )
+
+          if requested not in archives:
+              raise SystemExit(
+                  f"'{requested}' is not a ZIP file in the repository root. "
+                  f"Available files: {', '.join(archives)}"
+              )
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"archive={requested}\n")
+          print(f"Selected archive: {requested}")
+          PY
+
       - name: Validate and extract archive into source
         shell: bash
         env:
-          ARCHIVE: ${{ inputs.archive }}
+          ARCHIVE: ${{ steps.archives.outputs.archive }}
         run: |
           set -euo pipefail
           test -s "$ARCHIVE"
