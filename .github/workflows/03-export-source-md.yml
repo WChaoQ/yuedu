@@ -1,11 +1,6 @@
 name: 3 - Export current source tree to Markdown
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "source/**"
-      - ".github/scripts/export_source_to_md.py"
   workflow_dispatch:
 
 permissions:
