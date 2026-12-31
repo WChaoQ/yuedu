@@ -881,7 +881,7 @@ private class RealBookSession(
 
         if (!hasViewport) {
             publishPosition(chapter, 0, isUserNavigation = true)
-            return@withLock NavResult.Arrived(chapter, 0, anchorOffsetCp)
+            return@withLock NavResult.Arrived(_position.value)
         }
 
         return@withLock withContext(layoutDispatcher) {
@@ -911,7 +911,7 @@ private class RealBookSession(
                 publishPosition(chapter, sliceIdx, isUserNavigation = true)
                 _engineState.value = EngineState.Ready
                 publishRenderState(isPaginating = false)
-                NavResult.Arrived(chapter, sliceIdx, anchorOffsetCp)
+                NavResult.Arrived(_position.value)
             } else {
                 val table = chapterTableCache[chapter] ?: layoutEngine.paginateChapter(
                     chapterIndex = chapter,
@@ -924,7 +924,7 @@ private class RealBookSession(
                 publishPosition(chapter, pageIdx, isUserNavigation = true)
                 _engineState.value = EngineState.Ready
                 publishRenderState(isPaginating = false)
-                NavResult.Arrived(chapter, pageIdx, anchorOffsetCp)
+                NavResult.Arrived(_position.value)
             }
         }
     }
