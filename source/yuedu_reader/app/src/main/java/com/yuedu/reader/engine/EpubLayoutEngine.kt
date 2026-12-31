@@ -4,6 +4,7 @@ import java.text.BreakIterator
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Pure-Kotlin native CSS-subset box layout & BreakToken pagination engine.
@@ -468,8 +469,8 @@ class EpubLayoutEngine(
                             )
                         }
                     }
-                    if (firstOffset < 0 && subFrag.items.isNotEmpty()) firstOffset = subFrag.firstCharOffset
-                    if (subFrag.items.isNotEmpty()) lastOffset = max(lastOffset, subFrag.lastCharOffset)
+                    if (firstOffset < 0 && subFrag.items.isNotEmpty()) firstOffset = subFrag.startCharOffset
+                    if (subFrag.items.isNotEmpty()) lastOffset = max(lastOffset, subFrag.endCharOffset)
                     y = boxStartY + boxH
                     prevMarginBottom = marginBottom
                 }
@@ -1253,7 +1254,7 @@ class EpubLayoutEngine(
                                 blockId = block.id,
                                 sourceStartOffset = block.charOffset,
                                 charPositions = markerPositions,
-                                ink = textInk
+                                ink = blockInk
                             )
                         }
 
