@@ -227,6 +227,9 @@ private class RealBookSession(
     @Volatile
     private var closed = false
 
+    // Baseline typography context is shared by all layout passes in this book session.
+    private var currentBookContext: BookContext = BookContext()
+
     // Single-threaded layout executor guarantees cache safety & deterministic pagination.
     @OptIn(ExperimentalCoroutinesApi::class)
     private val layoutDispatcher = Dispatchers.Default.limitedParallelism(1)
@@ -575,7 +578,7 @@ private class RealBookSession(
                 joined.substring(probeUtf16, (probeUtf16 + probe.length).coerceAtMost(joined.length))
             } else ""
             if (atOffset != probe) {
-                val foundUtf16 = findClosestIndex(joined, probe, loc.charOffset)
+                val foundUtf16 = findClosestIndex(joined, probe, anchorOffsetCp)
                 if (foundUtf16 >= 0) {
                     anchorOffsetCp = cpIdx?.utf16ToCodePoint(foundUtf16)
                         ?: ChineseTextLayout.utf16ToCodePointIndex(joined, foundUtf16)
@@ -1273,11 +1276,11 @@ private class RealBookSession(
     fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? {
         val frag = href.substringAfter('#', "").trim()
         val filePart = href.substringBefore('#', "").trim()
-        val handle = openHandle ?: return null
+        val handle = lazyArchive
         val targetChapter = if (filePart.isEmpty()) {
             loadChapter(currentChapterIndex)
         } else {
-            val resolvedIdx = handle.resolveHrefToChapterIndex(filePart) ?: currentChapterIndex
+            val resolvedIdx = handle.resolveHrefToChapterIndex(filePart, currentChapterIndex) ?: currentChapterIndex
             loadChapter(resolvedIdx)
         } ?: return null
         if (frag.isNotEmpty()) {
