@@ -46,7 +46,9 @@ jobs:
                   path = PurePosixPath(name)
                   if path.is_absolute() or ".." in path.parts:
                       raise SystemExit(f"Unsafe ZIP entry: {item.filename}")
-              zf.testzip() or None
+              bad = zf.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP member: {bad}")
           print(f"Validated archive: {archive}")
           PY
           rm -rf source
