@@ -1,0 +1,80 @@
+name: 1 - Extract selected Android source archive
+
+on:
+  workflow_dispatch:
+    inputs:
+      archive:
+        description: ZIP archive in the repository root
+        required: true
+        type: choice
+        options:
+          - yuedu_reader_fixed (3).zip
+          - yuedu_reader_fixed (2).zip
+          - yuedu_reader_modified.zip
+          - yuedu_reader_optimized.zip
+        default: yuedu_reader_fixed (3).zip
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Validate and extract archive into source
+        shell: bash
+        env:
+          ARCHIVE: ${{ inputs.archive }}
+        run: |
+          set -euo pipefail
+          test -s "$ARCHIVE"
+          python3 - <<'PY'
+          import os
+          import zipfile
+          from pathlib import PurePosixPath
+
+          archive = os.environ["ARCHIVE"]
+          with zipfile.ZipFile(archive) as zf:
+              for item in zf.infolist():
+                  name = item.filename.replace("\\", "/")
+                  path = PurePosixPath(name)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe ZIP entry: {item.filename}")
+              zf.testzip() or None
+          print(f"Validated archive: {archive}")
+          PY
+          rm -rf source
+          mkdir -p source
+          unzip -oq "$ARCHIVE" -d source
+          project_dir="source/yuedu_reader"
+          test -f "$project_dir/settings.gradle.kts"
+          test -f "$project_dir/app/build.gradle.kts"
+          catalog="$project_dir/gradle/libs.versions.toml"
+          if [ -f "$catalog" ]; then
+            # OkHttp 5.5.1 requires compileSdk 37; preserve other catalog values.
+            sed -i 's/^compileSdk = "36"$/compileSdk = "37"/' "$catalog"
+            grep '^compileSdk' "$catalog" || true
+          fi
+          echo "Extracted project files:"
+          find source -maxdepth 4 -type f | sort | head -200
+
+      - name: Commit extracted source to the selected branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch="${GITHUB_REF_NAME}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A source/
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract Android source archive into source/"
+            git push origin "HEAD:$branch"
+          else
+            echo "Extracted source is already up to date."
+          fi
