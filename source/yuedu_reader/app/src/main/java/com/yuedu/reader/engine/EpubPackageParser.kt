@@ -470,9 +470,9 @@ object EpubPackageParser {
 
             val currentPath = spinePaths.getOrNull(currentChapterIndex) ?: return null
             val currentBase = currentPath.substringBeforeLast('/', "")
-            val resolvedPath = resolveEntryPath(currentBase, filePart)
-            val normalizedPath = normalizeZipKey(resolvedPath)
-            return spinePaths.indexOfFirst { normalizeZipKey(it) == normalizedPath }
+            val resolvedPath = EpubPackageParser.resolveEntryPath(currentBase, filePart)
+            val normalizedPath = EpubPackageParser.normalizeZipKey(resolvedPath)
+            return spinePaths.indexOfFirst { EpubPackageParser.normalizeZipKey(it) == normalizedPath }
                 .takeIf { it >= 0 }
         }
 
