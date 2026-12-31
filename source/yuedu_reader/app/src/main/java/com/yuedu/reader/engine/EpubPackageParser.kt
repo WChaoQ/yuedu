@@ -460,6 +460,22 @@ object EpubPackageParser {
             }
         }
 
+        /**
+         * Resolves a footnote/content href against the current spine document.
+         * The returned index is in the same coordinate system as [spinePaths].
+         */
+        fun resolveHrefToChapterIndex(href: String, currentChapterIndex: Int): Int? {
+            val filePart = href.substringBefore('#').substringBefore('?').trim()
+            if (filePart.isEmpty()) return currentChapterIndex.takeIf { it in spinePaths.indices }
+
+            val currentPath = spinePaths.getOrNull(currentChapterIndex) ?: return null
+            val currentBase = currentPath.substringBeforeLast('/', "")
+            val resolvedPath = resolveEntryPath(currentBase, filePart)
+            val normalizedPath = normalizeZipKey(resolvedPath)
+            return spinePaths.indexOfFirst { normalizeZipKey(it) == normalizedPath }
+                .takeIf { it >= 0 }
+        }
+
         fun readImageBytes(entryPath: String, maxBytes: Int = 8 * 1024 * 1024): ByteArray? {
             if (closed) return null
             synchronized(zipLock) {
@@ -1528,7 +1544,7 @@ private object ChapterXhtmlParser {
             val cleanId = id.trim()
             if (cleanId.isEmpty() || content.isEmpty()) return
             if (footnotes.containsKey(cleanId)) return
-            val normalizedText = content.joinToString(" ") { it.plainText }.trim().replace(Regex("\s+"), " ")
+            val normalizedText = content.joinToString(" ") { it.plainText }.trim().replace(Regex("\\s+"), " ")
             if (normalizedText.isNotEmpty() && !footnoteTextSeen.add(normalizedText)) return
             footnotes[cleanId] = content
         }
