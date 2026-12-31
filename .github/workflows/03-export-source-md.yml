@@ -6,7 +6,6 @@ on:
     paths:
       - "source/**"
       - ".github/scripts/export_source_to_md.py"
-      - ".github/workflows/03-export-source-md.yml"
   workflow_dispatch:
 
 permissions:
