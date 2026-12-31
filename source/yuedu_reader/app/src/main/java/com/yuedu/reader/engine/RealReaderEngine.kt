@@ -578,7 +578,7 @@ private class RealBookSession(
                 joined.substring(probeUtf16, (probeUtf16 + probe.length).coerceAtMost(joined.length))
             } else ""
             if (atOffset != probe) {
-                val foundUtf16 = findClosestIndex(joined, probe, anchorOffsetCp)
+                val foundUtf16 = findClosestIndex(joined, probe, probeUtf16)
                 if (foundUtf16 >= 0) {
                     anchorOffsetCp = cpIdx?.utf16ToCodePoint(foundUtf16)
                         ?: ChineseTextLayout.utf16ToCodePointIndex(joined, foundUtf16)
