@@ -40,11 +40,11 @@ jobs:
           requested = os.environ.get("REQUESTED_ARCHIVE", "").strip()
 
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write("## Root ZIP archives detected\n\n")
+              summary.write("## Root ZIP archives detected\\n\\n")
               if archives:
-                  summary.write("\n".join(f"- `{name}`" for name in archives) + "\n\n")
+                  summary.write("\\n".join(f"- `{name}`" for name in archives) + "\\n\\n")
               else:
-                  summary.write("No ZIP archives were found in the repository root.\n\n")
+                  summary.write("No ZIP archives were found in the repository root.\\n\\n")
 
           if not archives:
               raise SystemExit("No .zip archives found in the repository root.")
@@ -67,7 +67,7 @@ jobs:
               )
 
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"archive={requested}\n")
+              output.write(f"archive={requested}\\n")
           print(f"Selected archive: {requested}")
           PY
 
@@ -86,7 +86,7 @@ jobs:
           archive = os.environ["ARCHIVE"]
           with zipfile.ZipFile(archive) as zf:
               for item in zf.infolist():
-                  name = item.filename.replace("\\", "/")
+                  name = item.filename.replace("\\\\", "/")
                   path = PurePosixPath(name)
                   if path.is_absolute() or ".." in path.parts:
                       raise SystemExit(f"Unsafe ZIP entry: {item.filename}")
@@ -98,15 +98,40 @@ jobs:
           rm -rf source
           mkdir -p source
           unzip -oq "$ARCHIVE" -d source
-          project_dir="source/yuedu_reader"
-          test -f "$project_dir/settings.gradle.kts"
-          test -f "$project_dir/app/build.gradle.kts"
-          catalog="$project_dir/gradle/libs.versions.toml"
+
+          # Locate the Android project regardless of the top-level ZIP folder name,
+          # then normalize its directory to source/yuedu_reader.
+          mapfile -t project_roots < <(
+            find source -type f -name settings.gradle.kts -printf '%h\\n' |
+            while IFS= read -r dir; do
+              if [ -f "$dir/app/build.gradle.kts" ]; then
+                printf '%s\\n' "$dir"
+              fi
+            done
+          )
+          if [ "${#project_roots[@]}" -ne 1 ]; then
+            printf 'Expected exactly one Android project root, found %s:\\n' "${#project_roots[@]}"
+            printf '  %s\\n' "${project_roots[@]}"
+            exit 1
+          fi
+
+          project_dir="${project_roots[0]}"
+          target_dir="source/yuedu_reader"
+          if [ "$project_dir" != "$target_dir" ]; then
+            rm -rf "$target_dir"
+            mkdir -p "$(dirname "$target_dir")"
+            mv "$project_dir" "$target_dir"
+          fi
+
+          test -f "$target_dir/settings.gradle.kts"
+          test -f "$target_dir/app/build.gradle.kts"
+          catalog="$target_dir/gradle/libs.versions.toml"
           if [ -f "$catalog" ]; then
             # OkHttp 5.5.1 requires compileSdk 37; preserve other catalog values.
             sed -i 's/^compileSdk = "36"$/compileSdk = "37"/' "$catalog"
             grep '^compileSdk' "$catalog" || true
           fi
+          echo "Normalized Android project directory: $target_dir"
           echo "Extracted project files:"
           find source -maxdepth 4 -type f | sort | head -200
 
