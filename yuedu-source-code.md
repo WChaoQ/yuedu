@@ -1,9 +1,9 @@
 # Yuedu Reader — 完整工程源代码
 
 - 工程目录：`source/yuedu_reader`
-- Git commit：`7fe7a0336cac833529b7f6a825ca14abf1b24cb7`
-- 生成时间：2026-12-31 03:59:59 UTC
-- 文件数量：43
+- Git commit：`1b36a823f0747ba1f8cff2613fa118986317fa98`
+- 生成时间：2026-12-31 09:11:46 UTC
+- 文件数量：48
 
 > 本文由 GitHub Actions 根据 source/yuedu_reader 当前提交的源码生成。
 > 已排除构建产物、缓存、二进制资源及本地密钥配置。
@@ -20,6 +20,7 @@
 - [`app/src/main/java/com/yuedu/reader/data/ReaderOptions.kt`](#appsrcmainjavacomyuedureaderdatareaderoptionskt)
 - [`app/src/main/java/com/yuedu/reader/data/ReaderRepository.kt`](#appsrcmainjavacomyuedureaderdatareaderrepositorykt)
 - [`app/src/main/java/com/yuedu/reader/engine/ChineseTextLayout.kt`](#appsrcmainjavacomyuedureaderenginechinesetextlayoutkt)
+- [`app/src/main/java/com/yuedu/reader/engine/CodePointIndex.kt`](#appsrcmainjavacomyuedureaderenginecodepointindexkt)
 - [`app/src/main/java/com/yuedu/reader/engine/CssSubsetParser.kt`](#appsrcmainjavacomyuedureaderenginecsssubsetparserkt)
 - [`app/src/main/java/com/yuedu/reader/engine/EpubDiagnostics.kt`](#appsrcmainjavacomyuedureaderengineepubdiagnosticskt)
 - [`app/src/main/java/com/yuedu/reader/engine/EpubLayoutEngine.kt`](#appsrcmainjavacomyuedureaderengineepublayoutenginekt)
@@ -28,6 +29,7 @@
 - [`app/src/main/java/com/yuedu/reader/engine/ImportService.kt`](#appsrcmainjavacomyuedureaderengineimportservicekt)
 - [`app/src/main/java/com/yuedu/reader/engine/NativeEngines.kt`](#appsrcmainjavacomyuedureaderenginenativeengineskt)
 - [`app/src/main/java/com/yuedu/reader/engine/ReaderEngine.kt`](#appsrcmainjavacomyuedureaderenginereaderenginekt)
+- [`app/src/main/java/com/yuedu/reader/engine/ReaderPalette.kt`](#appsrcmainjavacomyuedureaderenginereaderpalettekt)
 - [`app/src/main/java/com/yuedu/reader/engine/RealReaderEngine.kt`](#appsrcmainjavacomyuedureaderenginerealreaderenginekt)
 - [`app/src/main/java/com/yuedu/reader/engine/SyncMergeEngine.kt`](#appsrcmainjavacomyuedureaderenginesyncmergeenginekt)
 - [`app/src/main/java/com/yuedu/reader/ui/ReaderActions.kt`](#appsrcmainjavacomyuedureaderuireaderactionskt)
@@ -36,7 +38,9 @@
 - [`app/src/main/java/com/yuedu/reader/ui/YueduApp.kt`](#appsrcmainjavacomyuedureaderuiyueduappkt)
 - [`app/src/main/java/com/yuedu/reader/ui/components/CommonComponents.kt`](#appsrcmainjavacomyuedureaderuicomponentscommoncomponentskt)
 - [`app/src/main/java/com/yuedu/reader/ui/components/Overlays.kt`](#appsrcmainjavacomyuedureaderuicomponentsoverlayskt)
+- [`app/src/main/java/com/yuedu/reader/ui/reading/DisplayListPainter.kt`](#appsrcmainjavacomyuedureaderuireadingdisplaylistpainterkt)
 - [`app/src/main/java/com/yuedu/reader/ui/reading/PageRenderer.kt`](#appsrcmainjavacomyuedureaderuireadingpagerendererkt)
+- [`app/src/main/java/com/yuedu/reader/ui/reading/SelectionGeometry.kt`](#appsrcmainjavacomyuedureaderuireadingselectiongeometrykt)
 - [`app/src/main/java/com/yuedu/reader/ui/screens/LibraryAndDetailScreens.kt`](#appsrcmainjavacomyuedureaderuiscreenslibraryanddetailscreenskt)
 - [`app/src/main/java/com/yuedu/reader/ui/screens/ReadingAndNotesScreens.kt`](#appsrcmainjavacomyuedureaderuiscreensreadingandnotesscreenskt)
 - [`app/src/main/java/com/yuedu/reader/ui/screens/SettingsAndSyncScreens.kt`](#appsrcmainjavacomyuedureaderuiscreenssettingsandsyncscreenskt)
@@ -44,6 +48,7 @@
 - [`app/src/main/java/com/yuedu/reader/ui/theme/Theme.kt`](#appsrcmainjavacomyuedureaderuithemethemekt)
 - [`app/src/main/res/values/strings.xml`](#appsrcmainresvaluesstringsxml)
 - [`app/src/main/res/values/themes.xml`](#appsrcmainresvaluesthemesxml)
+- [`app/src/main/res/values-night/themes.xml`](#appsrcmainresvaluesnightthemesxml)
 - [`app/src/main/res/xml/backup_rules.xml`](#appsrcmainresxmlbackuprulesxml)
 - [`app/src/main/res/xml/data_extraction_rules.xml`](#appsrcmainresxmldataextractionrulesxml)
 - [`app/src/test/java/com/yuedu/reader/engine/RealReaderEngineTest.kt`](#appsrctestjavacomyuedureaderenginerealreaderenginetestkt)
@@ -387,6 +392,7 @@ data class PersistedAppState(
     val fontSizeSp: Int = 18,
     val lineHeightRatio: Float = 1.9f,
     val isVerticalScroll: Boolean = false,
+    val useBookStyles: Boolean = true,
     val translateToolIndex: Int = 0,
     val darkModeIndex: Int = 0,
     val switches: SwitchSettings = SwitchSettings(),
@@ -647,6 +653,7 @@ class LocalStore(private val context: Context) {
                         fontSizeSp = root.optInt("fontSizeSp", 18).coerceIn(14, 26),
                         lineHeightRatio = root.optDouble("lineHeightRatio", 1.9).toFloat().coerceIn(1.4f, 2.4f),
                         isVerticalScroll = root.optBoolean("isVerticalScroll", false),
+                        useBookStyles = root.optBoolean("useBookStyles", true),
                         translateToolIndex = root.optInt("translateToolIndex", 0),
                         darkModeIndex = root.optInt("darkModeIndex", 0),
                         switches = switches,
@@ -730,6 +737,7 @@ class LocalStore(private val context: Context) {
             root.put("fontSizeSp", state.fontSizeSp)
             root.put("lineHeightRatio", state.lineHeightRatio.toDouble())
             root.put("isVerticalScroll", state.isVerticalScroll)
+            root.put("useBookStyles", state.useBookStyles)
             root.put("translateToolIndex", state.translateToolIndex)
             root.put("darkModeIndex", state.darkModeIndex)
             root.put("hasAccount", state.hasAccount)
@@ -804,7 +812,7 @@ data class ThoughtNote(
 )
 
 enum class Screen : NavKey {
-    LIBRARY, DETAIL, READING, CONTENTS, NOTES, NOTE_EDIT, SETTINGS, SYNC_SETUP, WEBDAV_FORM, FONTS
+    LIBRARY, DETAIL, READING, NOTES, NOTE_EDIT, SETTINGS, SYNC_SETUP, WEBDAV_FORM, FONTS
 }
 
 /**
@@ -888,13 +896,14 @@ package com.yuedu.reader.data
 
 import androidx.compose.ui.graphics.Color
 import com.yuedu.reader.R
+import com.yuedu.reader.engine.ReaderPalette
 
 object ReaderOptions {
     val readerThemes = listOf(
-        ReaderThemeSpec(R.string.theme_light, Color(0xFFFFFFFF), Color(0xFF1F1F1F)),
-        ReaderThemeSpec(R.string.theme_warm, Color(0xFFFBF0D9), Color(0xFF3C3022)),
-        ReaderThemeSpec(R.string.theme_eye_care, Color(0xFFE3F0DF), Color(0xFF1B2A18)),
-        ReaderThemeSpec(R.string.theme_dark, Color(0xFF131314), Color(0xFFC4C7C5))
+        ReaderThemeSpec(R.string.theme_light, Color(ReaderPalette.LIGHT.background), Color(ReaderPalette.LIGHT.text)),
+        ReaderThemeSpec(R.string.theme_warm, Color(ReaderPalette.WARM.background), Color(ReaderPalette.WARM.text)),
+        ReaderThemeSpec(R.string.theme_eye_care, Color(ReaderPalette.EYE_CARE.background), Color(ReaderPalette.EYE_CARE.text)),
+        ReaderThemeSpec(R.string.theme_dark, Color(ReaderPalette.DARK.background), Color(ReaderPalette.DARK.text))
     )
 
     val translateTools = listOf(R.string.translate_auto, R.string.translate_google, R.string.translate_device)
@@ -1180,29 +1189,112 @@ object ChineseTextLayout {
 }
 ```
 
+<a id="appsrcmainjavacomyuedureaderenginecodepointindexkt"></a>
+## 11. `app/src/main/java/com/yuedu/reader/engine/CodePointIndex.kt`
+
+```kotlin
+package com.yuedu.reader.engine
+
+/**
+ * Prefix index enabling O(log n) conversion between UTF-16 indices and Unicode code-point offsets
+ * without repeatedly scanning the entire chapter text via `codePointCount`.
+ */
+class CodePointIndex(val text: String) {
+    // surrogatePairUtf16[k] stores the UTF-16 index of the high surrogate of the k-th surrogate pair.
+    private val surrogatePairUtf16: IntArray
+    val totalCodePoints: Int
+
+    init {
+        val len = text.length
+        var pairCount = 0
+        var i = 0
+        while (i < len) {
+            if (i + 1 < len && Character.isHighSurrogate(text[i]) && Character.isLowSurrogate(text[i + 1])) {
+                pairCount++
+                i += 2
+            } else {
+                i++
+            }
+        }
+        val pairs = IntArray(pairCount)
+        var p = 0
+        i = 0
+        while (i < len) {
+            if (i + 1 < len && Character.isHighSurrogate(text[i]) && Character.isLowSurrogate(text[i + 1])) {
+                pairs[p++] = i
+                i += 2
+            } else {
+                i++
+            }
+        }
+        surrogatePairUtf16 = pairs
+        totalCodePoints = len - pairCount
+    }
+
+    /** Converts a UTF-16 index to a Unicode code-point offset in O(log p). */
+    fun utf16ToCodePoint(utf16Index: Int): Int {
+        if (utf16Index <= 0) return 0
+        val safe = utf16Index.coerceAtMost(text.length)
+        if (surrogatePairUtf16.isEmpty()) return safe
+        // Count pairs strictly before safe
+        var lo = 0
+        var hi = surrogatePairUtf16.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (surrogatePairUtf16[mid] < safe) lo = mid + 1 else hi = mid
+        }
+        return (safe - lo).coerceIn(0, totalCodePoints)
+    }
+
+    /** Converts a Unicode code-point offset to a UTF-16 index in O(log p). */
+    fun codePointToUtf16(codePointOffset: Int): Int {
+        if (codePointOffset <= 0) return 0
+        if (codePointOffset >= totalCodePoints) return text.length
+        if (surrogatePairUtf16.isEmpty()) return codePointOffset
+        // Find smallest k such that surrogatePairUtf16[k] - k >= codePointOffset
+        var lo = 0
+        var hi = surrogatePairUtf16.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            val cpOfPair = surrogatePairUtf16[mid] - mid
+            if (cpOfPair < codePointOffset) lo = mid + 1 else hi = mid
+        }
+        return (codePointOffset + lo).coerceIn(0, text.length)
+    }
+
+    /** Returns a substring given Unicode code-point bounds [startCp, endCp). */
+    fun substringCp(startCp: Int, endCp: Int): String {
+        val s = codePointToUtf16(startCp)
+        val e = codePointToUtf16(endCp)
+        return if (e > s) text.substring(s, e) else ""
+    }
+}
+```
+
 <a id="appsrcmainjavacomyuedureaderenginecsssubsetparserkt"></a>
-## 11. `app/src/main/java/com/yuedu/reader/engine/CssSubsetParser.kt`
+## 12. `app/src/main/java/com/yuedu/reader/engine/CssSubsetParser.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
 
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.pow
 
 /**
  * Lightweight, fault-tolerant CSS subset parser tailored for EPUB 2/3 reflowable books.
  *
- * Designed to preserve the original book's layout (margins, paddings, indents including
- * negative hanging indents, auto-centered blocks, widths, per-side borders & styles,
+ * Designed to preserve the original book's layout (margins including negative hanging
+ * margins, paddings, indents, auto-centered blocks, widths, per-side borders & styles,
  * border-radius, alignment, line-height, letter-spacing, page breaks, list styles,
- * text-transform, small-caps, sibling/attribute/:first-child selectors, specificity +
- * `!important`, inheritance, `@media screen`/`@media print`, `@font-face`, colors)
- * while allowing the reader's chosen typeface to override body font-family.
+ * text-transform, small-caps, sibling/attribute/:first-child/:last-child/:nth-child/:not
+ * selectors, specificity + `!important`, inheritance, `@charset`, `@import`,
+ * `@media screen`/`@media print`, `@font-face`, colors) while letting the reader's chosen
+ * typeface override body font-family unless explicitly monospace.
  */
 class CssStylesheet(
     val rules: List<CssRule> = emptyList(),
-    val fontFaces: List<FontFaceRule> = emptyList()
+    val fontFaces: List<FontFaceRule> = emptyList(),
+    val imports: List<String> = emptyList()
 ) {
     private val rulesById: Map<String, List<CssRule>>
     private val rulesByClass: Map<String, List<CssRule>>
@@ -1254,7 +1346,7 @@ class CssStylesheet(
 
     data class AttrMatcher(
         val name: String,
-        val operator: String, // "", "=", "~=", "|="
+        val operator: String, // "", "=", "~=", "|=", "^=", "$=", "*="
         val value: String? = null
     ) {
         fun matches(element: ElementNode): Boolean {
@@ -1264,7 +1356,46 @@ class CssStylesheet(
                 "=" -> actual.equals(value, ignoreCase = true)
                 "~=" -> actual.split(Regex("\\s+")).any { it.equals(value, ignoreCase = true) }
                 "|=" -> actual.equals(value, ignoreCase = true) || actual.startsWith("$value-", ignoreCase = true)
+                "^=" -> value.isNotEmpty() && actual.startsWith(value, ignoreCase = true)
+                "$=" -> value.isNotEmpty() && actual.endsWith(value, ignoreCase = true)
+                "*=" -> value.isNotEmpty() && actual.contains(value, ignoreCase = true)
                 else -> false
+            }
+        }
+    }
+
+    data class NthPattern(val step: Int, val offset: Int) {
+        fun matches(oneBasedIndex: Int): Boolean {
+            if (oneBasedIndex <= 0) return false
+            if (step == 0) return oneBasedIndex == offset
+            val diff = oneBasedIndex - offset
+            return diff % step == 0 && (diff / step) >= 0
+        }
+
+        companion object {
+            fun parse(raw: String): NthPattern? {
+                val s = raw.trim().lowercase(Locale.ROOT).replace(" ", "")
+                return when (s) {
+                    "odd" -> NthPattern(2, 1)
+                    "even" -> NthPattern(2, 0)
+                    else -> {
+                        val nIdx = s.indexOf('n')
+                        if (nIdx < 0) {
+                            val b = s.toIntOrNull() ?: return null
+                            NthPattern(0, b)
+                        } else {
+                            val aPart = s.substring(0, nIdx)
+                            val bPart = s.substring(nIdx + 1)
+                            val a = when (aPart) {
+                                "", "+" -> 1
+                                "-" -> -1
+                                else -> aPart.toIntOrNull() ?: return null
+                            }
+                            val b = if (bPart.isEmpty()) 0 else bPart.toIntOrNull() ?: return null
+                            NthPattern(a, b)
+                        }
+                    }
+                }
             }
         }
     }
@@ -1275,7 +1406,13 @@ class CssStylesheet(
         val classes: List<String> = emptyList(),
         val attrs: List<AttrMatcher> = emptyList(),
         val firstChild: Boolean = false,
-        val firstOfType: Boolean = false
+        val lastChild: Boolean = false,
+        val firstOfType: Boolean = false,
+        val lastOfType: Boolean = false,
+        val onlyChild: Boolean = false,
+        val onlyOfType: Boolean = false,
+        val nthChild: List<NthPattern> = emptyList(),
+        val notSelectors: List<SimpleSelector> = emptyList()
     ) {
         fun matches(element: ElementNode): Boolean {
             if (tag != null && tag != "*" && !tag.equals(element.tag, ignoreCase = true)) return false
@@ -1284,13 +1421,24 @@ class CssStylesheet(
                 return false
             }
             if (attrs.isNotEmpty() && !attrs.all { it.matches(element) }) return false
+            if (onlyChild && !(element.isFirstChild && element.isLastChild)) return false
             if (firstChild && !element.isFirstChild) return false
+            if (lastChild && !element.isLastChild) return false
+            if (onlyOfType && !(element.isFirstOfType && element.isLastOfType)) return false
             if (firstOfType && !element.isFirstOfType) return false
+            if (lastOfType && !element.isLastOfType) return false
+            if (nthChild.isNotEmpty() && !nthChild.all { it.matches(element.childIndex1Based) }) return false
+            if (notSelectors.isNotEmpty() && notSelectors.any { it.matches(element) }) return false
             return true
         }
     }
 
-    data class ElementNode(
+    /**
+     * DOM node used during CSS selector matching.
+     * Supports a shared parent-owned [siblingsList] + [siblingIndex] so the XHTML parser
+     * never has to copy `siblings.toList()` (O(n²)) for each element.
+     */
+    class ElementNode(
         val tag: String,
         val id: String? = null,
         val classes: Set<String> = emptySet(),
@@ -1299,20 +1447,60 @@ class CssStylesheet(
         val isFirstChild: Boolean = false,
         val isFirstOfType: Boolean = false,
         val prevSibling: ElementNode? = null,
-        val prevSiblings: List<ElementNode> = emptyList()
-    )
+        prevSiblings: List<ElementNode> = emptyList(),
+        internal val siblingsList: List<ElementNode>? = null,
+        internal val siblingIndex: Int = -1
+    ) {
+        private val legacyPrevSiblings: List<ElementNode> = prevSiblings
+
+        /** Cached own + inherited declarations resolved during tree walk. */
+        internal var cachedOwnDeclarations: Map<String, String>? = null
+        internal var cachedInheritedDeclarations: Map<String, String>? = null
+        internal var cachedFontScale: Float = 1f
+
+        val childIndex1Based: Int
+            get() = when {
+                siblingIndex >= 0 -> siblingIndex + 1
+                legacyPrevSiblings.isNotEmpty() -> legacyPrevSiblings.size + 1
+                prevSibling != null -> 2
+                else -> 1
+            }
+
+        val isLastChild: Boolean
+            get() = siblingsList?.let { siblingIndex == it.lastIndex } ?: false
+
+        val isLastOfType: Boolean
+            get() {
+                val list = siblingsList ?: return false
+                if (siblingIndex < 0) return false
+                for (i in (siblingIndex + 1) until list.size) {
+                    if (list[i].tag.equals(tag, ignoreCase = true)) return false
+                }
+                return true
+            }
+
+        fun previousSiblingAtOrBefore(): List<ElementNode> {
+            val list = siblingsList
+            if (list != null && siblingIndex > 0) {
+                return list.subList(0, siblingIndex)
+            }
+            return legacyPrevSiblings
+        }
+    }
 
     /**
      * Resolves cascaded declarations for the element stack (root -> leaf),
-     * propagating CSS inherited properties down from ancestor elements and
-     * compounding relative `font-size` values along the stack.
+     * caching resolved style on each node so ancestor styles are not recomputed repeatedly.
      */
     fun resolveDeclarations(stack: List<ElementNode>): Map<String, String> {
         if (stack.isEmpty()) return emptyMap()
         var inherited = emptyMap<String, String>()
         var currentFontScale = 1f
         for (i in stack.indices) {
-            val own = resolveOwnDeclarations(stack.subList(0, i + 1))
+            val node = stack[i]
+            val own = node.cachedOwnDeclarations ?: resolveOwnDeclarations(stack.subList(0, i + 1)).also {
+                node.cachedOwnDeclarations = it
+            }
             val merged = LinkedHashMap<String, String>()
             inherited.forEach { (k, v) -> if (k in INHERITED_PROPS) merged[k] = v }
             merged.putAll(own)
@@ -1322,10 +1510,25 @@ class CssStylesheet(
                     merged["font-size"] = "${currentFontScale}rem"
                 }
             }
+            node.cachedFontScale = currentFontScale
+            node.cachedInheritedDeclarations = merged.filterKeys { it in INHERITED_PROPS }
             if (i == stack.lastIndex) return merged
-            inherited = merged.filterKeys { it in INHERITED_PROPS }
+            inherited = node.cachedInheritedDeclarations ?: emptyMap()
         }
         return inherited
+    }
+
+    /**
+     * Resolves ONLY the author declarations that directly match the leaf element in [stack],
+     * without copying inherited `body` declarations (so `body { font-size: 1em }` never
+     * overrides `h1`–`h6` default heading scales during cascade).
+     */
+    fun resolveAuthorOwnDeclarations(stack: List<ElementNode>): Map<String, String> {
+        if (stack.isEmpty()) return emptyMap()
+        val leaf = stack.last()
+        return leaf.cachedOwnDeclarations ?: resolveOwnDeclarations(stack).also {
+            leaf.cachedOwnDeclarations = it
+        }
     }
 
     /** Resolves declarations matching ONLY the leaf element in [stack], honoring `!important` across rules. */
@@ -1374,9 +1577,22 @@ class CssStylesheet(
     }
 
     /** Applies resolved CSS declarations onto a base [BlockStyle]. */
-    fun applyToBlockStyle(base: BlockStyle, declarations: Map<String, String>): BlockStyle {
+    fun applyToBlockStyle(
+        base: BlockStyle,
+        declarations: Map<String, String>,
+        bookTitle: String = "",
+        chapterName: String = ""
+    ): BlockStyle {
         if (declarations.isEmpty()) return base
         var style = base
+
+        for (prop in declarations.keys) {
+            if (prop !in SUPPORTED_PROPS && prop !in IGNORED_QUIET_PROPS && bookTitle.isNotEmpty()) {
+                if (reportedUnsupportedProps.add(prop)) {
+                    EpubDiagnostics.record(bookTitle, chapterName, "Unsupported CSS property: $prop")
+                }
+            }
+        }
 
         declarations["font-size"]?.let { value ->
             parseScale(value, base.fontSizeScale)?.let { scale ->
@@ -1460,29 +1676,29 @@ class CssStylesheet(
                 val bottomRaw = if (parts.size >= 3) parts[2] else parts[0]
                 val leftRaw = if (parts.size >= 4) parts[3] else rightRaw
                 style = style.copy(
-                    marginTopEm = parseEm(topRaw)?.coerceIn(0f, 5f) ?: style.marginTopEm,
-                    marginRightEm = parseEm(rightRaw)?.coerceIn(0f, 6f) ?: style.marginRightEm,
-                    marginBottomEm = parseEm(bottomRaw)?.coerceIn(0f, 5f) ?: style.marginBottomEm,
-                    marginLeftEm = parseEm(leftRaw)?.coerceIn(0f, 6f) ?: style.marginLeftEm,
+                    marginTopEm = parseEm(topRaw)?.coerceIn(-2f, 5f) ?: style.marginTopEm,
+                    marginRightEm = parseEm(rightRaw)?.coerceIn(-3f, 6f) ?: style.marginRightEm,
+                    marginBottomEm = parseEm(bottomRaw)?.coerceIn(-2f, 5f) ?: style.marginBottomEm,
+                    marginLeftEm = parseEm(leftRaw)?.coerceIn(-3f, 6f) ?: style.marginLeftEm,
                     marginRightAuto = rightRaw.equals("auto", ignoreCase = true),
                     marginLeftAuto = leftRaw.equals("auto", ignoreCase = true)
                 )
             }
         }
-        declarations["margin-top"]?.let { parseEm(it)?.let { v -> style = style.copy(marginTopEm = v.coerceIn(0f, 5f)) } }
-        declarations["margin-bottom"]?.let { parseEm(it)?.let { v -> style = style.copy(marginBottomEm = v.coerceIn(0f, 5f)) } }
+        declarations["margin-top"]?.let { parseEm(it)?.let { v -> style = style.copy(marginTopEm = v.coerceIn(-2f, 5f)) } }
+        declarations["margin-bottom"]?.let { parseEm(it)?.let { v -> style = style.copy(marginBottomEm = v.coerceIn(-2f, 5f)) } }
         declarations["margin-left"]?.let { value ->
             if (value.trim().equals("auto", ignoreCase = true)) {
                 style = style.copy(marginLeftAuto = true, marginLeftEm = 0f)
             } else {
-                parseEm(value)?.let { v -> style = style.copy(marginLeftEm = v.coerceIn(0f, 6f), marginLeftAuto = false) }
+                parseEm(value)?.let { v -> style = style.copy(marginLeftEm = v.coerceIn(-3f, 6f), marginLeftAuto = false) }
             }
         }
         declarations["margin-right"]?.let { value ->
             if (value.trim().equals("auto", ignoreCase = true)) {
                 style = style.copy(marginRightAuto = true, marginRightEm = 0f)
             } else {
-                parseEm(value)?.let { v -> style = style.copy(marginRightEm = v.coerceIn(0f, 6f), marginRightAuto = false) }
+                parseEm(value)?.let { v -> style = style.copy(marginRightEm = v.coerceIn(-3f, 6f), marginRightAuto = false) }
             }
         }
         declarations["padding"]?.let { value ->
@@ -1606,10 +1822,10 @@ class CssStylesheet(
     }
 
     fun mergedWith(extra: CssStylesheet): CssStylesheet {
-        if (extra.rules.isEmpty() && extra.fontFaces.isEmpty()) return this
+        if (extra.rules.isEmpty() && extra.fontFaces.isEmpty() && extra.imports.isEmpty()) return this
         val offset = rules.size
         val shifted = extra.rules.map { it.copy(order = it.order + offset) }
-        return CssStylesheet(rules + shifted, fontFaces + extra.fontFaces)
+        return CssStylesheet(rules + shifted, fontFaces + extra.fontFaces, imports + extra.imports)
     }
 
     private fun matchesSelector(selector: CssSelector, stack: List<ElementNode>): Boolean {
@@ -1632,7 +1848,8 @@ class CssStylesheet(
                     currentNode = prev
                 }
                 CssSelector.Combinator.GENERAL_SIBLING -> {
-                    val match = currentNode.prevSiblings.asReversed().firstOrNull { simple.matches(it) } ?: return false
+                    val match = currentNode.previousSiblingAtOrBefore().asReversed().firstOrNull { simple.matches(it) }
+                        ?: return false
                     currentNode = match
                 }
                 CssSelector.Combinator.CHILD -> {
@@ -1667,13 +1884,33 @@ class CssStylesheet(
     )
 
     companion object {
-        private val COMMENT_REGEX = Regex("/\\*.*?\\*/", setOf(RegexOption.DOT_MATCHES_ALL))
-        private val BLOCK_REGEX = Regex("([^{}]+)\\{([^{}]*)\\}")
         private val URL_REGEX = Regex("url\\(\\s*['\"]?([^'\")]+)['\"]?\\s*\\)", RegexOption.IGNORE_CASE)
-        private val ATTR_REGEX = Regex("\\[\\s*([^\\]=~|\\s]+)\\s*(?:(=|~=|\\|=)\\s*['\"]?([^\\]'\"]*)['\"]?)?\\s*]")
+        private val IMPORT_URL_REGEX = Regex("^(?:url\\(\\s*['\"]?([^'\")]+)['\"]?\\s*\\)|['\"]([^'\"]+)['\"])", RegexOption.IGNORE_CASE)
+        private val ATTR_REGEX = Regex("\\[\\s*([^\\]=~|^$*\\s]+)\\s*(?:(=|~=|\\|=|\\^=|\\$=|\\*=)\\s*['\"]?([^\\]'\"]*)['\"]?)?\\s*]")
         private val LIST_STYLE_TYPES = setOf(
             "none", "disc", "circle", "square", "decimal", "decimal-leading-zero",
             "lower-alpha", "upper-alpha", "lower-latin", "upper-latin", "lower-roman", "upper-roman"
+        )
+        private val reportedUnsupportedProps = HashSet<String>()
+
+        private val SUPPORTED_PROPS: Set<String> = setOf(
+            "font-size", "font-weight", "font-style", "font-variant", "font-family",
+            "text-align", "text-indent", "text-decoration", "text-transform",
+            "line-height", "letter-spacing", "opacity", "width", "max-width",
+            "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
+            "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
+            "color", "background-color", "background",
+            "border", "border-top", "border-right", "border-bottom", "border-left",
+            "border-width", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
+            "border-color", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
+            "border-style", "border-radius", "list-style-type", "list-style",
+            "page-break-before", "break-before", "page-break-after", "break-after",
+            "display", "visibility", "vertical-align", "white-space", "font"
+        )
+
+        private val IGNORED_QUIET_PROPS: Set<String> = setOf(
+            "orphans", "widows", "page-break-inside", "break-inside",
+            "box-sizing", "word-wrap", "overflow-wrap", "hyphens", "-webkit-hyphens"
         )
 
         val INHERITED_PROPS: Set<String> = setOf(
@@ -1748,56 +1985,147 @@ class CssStylesheet(
         }
 
         /**
-         * Preprocesses `@media` blocks: drops `@media print` completely and unwraps
-         * `@media screen` / `@media all` blocks so inner rules are parsed normally.
+         * Strips CSS comments while preserving quoted string contents verbatim.
          */
-        private fun preprocessMediaBlocks(css: String): String {
+        private fun stripCommentsPreservingStrings(css: String): String {
             val out = StringBuilder(css.length)
             var i = 0
             val len = css.length
+            var quote = '\u0000'
             while (i < len) {
-                val atIdx = css.indexOf("@media", i, ignoreCase = true)
-                if (atIdx < 0) {
-                    out.append(css, i, len)
-                    break
+                val ch = css[i]
+                if (quote != '\u0000') {
+                    out.append(ch)
+                    if (ch == '\\' && i + 1 < len) {
+                        out.append(css[++i])
+                    } else if (ch == quote) {
+                        quote = '\u0000'
+                    }
+                    i++
+                    continue
                 }
-                out.append(css, i, atIdx)
-                val openBrace = css.indexOf('{', atIdx)
-                if (openBrace < 0) {
-                    out.append(css, atIdx, len)
-                    break
+                if (ch == '\'' || ch == '"') {
+                    quote = ch
+                    out.append(ch)
+                    i++
+                    continue
                 }
-                val query = css.substring(atIdx + 6, openBrace).trim().lowercase(Locale.ROOT)
-                var depth = 1
-                var j = openBrace + 1
-                while (j < len && depth > 0) {
-                    if (css[j] == '{') depth++
-                    else if (css[j] == '}') depth--
-                    j++
+                if (ch == '/' && i + 1 < len && css[i + 1] == '*') {
+                    i += 2
+                    while (i + 1 < len && !(css[i] == '*' && css[i + 1] == '/')) i++
+                    i = if (i + 1 < len) i + 2 else len
+                    out.append(' ')
+                    continue
                 }
-                val inner = css.substring(openBrace + 1, (j - 1).coerceAtLeast(openBrace + 1))
-                val isPrintOnly = query.contains("print") && !query.contains("screen") && !query.contains("all")
-                if (!isPrintOnly) {
-                    out.append(inner).append('\n')
-                }
-                i = j
+                out.append(ch)
+                i++
             }
             return out.toString()
         }
 
-        fun parse(cssSources: List<String>): CssStylesheet {
-            val rules = mutableListOf<CssRule>()
-            val fontFaces = mutableListOf<FontFaceRule>()
-            var order = 0
+        /**
+         * Recursive state-machine stylesheet parser handling:
+         * - `@charset`, `@namespace`, `@import` (terminated by `;`, never glued to the next rule)
+         * - `@media` (dropping print-only, recursing into screen/all)
+         * - `@font-face`
+         * - Regular selector blocks with balanced braces and quoted strings
+         */
+        private fun parseStylesheetText(
+            css: String,
+            rules: MutableList<CssRule>,
+            fontFaces: MutableList<FontFaceRule>,
+            imports: MutableList<String>,
+            orderRef: IntArray
+        ) {
+            var i = 0
+            val len = css.length
+            while (i < len) {
+                while (i < len && css[i].isWhitespace()) i++
+                if (i >= len) break
 
-            for (raw in cssSources) {
-                val clean = preprocessMediaBlocks(raw.replace(COMMENT_REGEX, " "))
-                for (match in BLOCK_REGEX.findAll(clean)) {
-                    val prelude = match.groupValues[1].trim()
-                    val body = match.groupValues[2].trim()
-                    if (prelude.isEmpty() || body.isEmpty()) continue
+                if (css[i] == ';') {
+                    i++
+                    continue
+                }
 
-                    if (prelude.equals("@font-face", ignoreCase = true)) {
+                // Scan prelude up to '{' or ';' (respecting strings)
+                val preludeStart = i
+                var quote = '\u0000'
+                var terminator = '\u0000'
+                while (i < len) {
+                    val ch = css[i]
+                    if (quote != '\u0000') {
+                        if (ch == '\\' && i + 1 < len) { i += 2; continue }
+                        if (ch == quote) quote = '\u0000'
+                        i++
+                        continue
+                    }
+                    if (ch == '\'' || ch == '"') {
+                        quote = ch
+                        i++
+                        continue
+                    }
+                    if (ch == '{' || ch == ';') {
+                        terminator = ch
+                        break
+                    }
+                    i++
+                }
+                val prelude = css.substring(preludeStart, i).trim()
+                if (terminator == ';') {
+                    i++
+                    if (prelude.startsWith("@import", ignoreCase = true)) {
+                        val rest = prelude.substring(7).trim()
+                        val m = IMPORT_URL_REGEX.find(rest)
+                        val href = (m?.groupValues?.getOrNull(1)?.takeIf { it.isNotEmpty() }
+                            ?: m?.groupValues?.getOrNull(2).orEmpty()).trim()
+                        if (href.isNotEmpty()) {
+                            imports += href
+                        }
+                    }
+                    // @charset, @namespace, etc. are cleanly consumed up to ';'
+                    continue
+                }
+                if (terminator != '{') break
+
+                // Scan balanced block body
+                val bodyStart = i + 1
+                var depth = 1
+                i = bodyStart
+                quote = '\u0000'
+                while (i < len && depth > 0) {
+                    val ch = css[i]
+                    if (quote != '\u0000') {
+                        if (ch == '\\' && i + 1 < len) { i += 2; continue }
+                        if (ch == quote) quote = '\u0000'
+                        i++
+                        continue
+                    }
+                    if (ch == '\'' || ch == '"') {
+                        quote = ch
+                        i++
+                        continue
+                    }
+                    if (ch == '{') depth++
+                    else if (ch == '}') depth--
+                    i++
+                }
+                val bodyEnd = (i - 1).coerceAtLeast(bodyStart)
+                val body = css.substring(bodyStart, bodyEnd).trim()
+                if (prelude.isEmpty() || body.isEmpty()) continue
+
+                when {
+                    prelude.startsWith("@media", ignoreCase = true) -> {
+                        val query = prelude.substring(6).trim().lowercase(Locale.ROOT)
+                        val isPrintOnly = query.contains("print") && !query.contains("screen") && !query.contains("all")
+                        if (!isPrintOnly) {
+                            parseStylesheetText(body, rules, fontFaces, imports, orderRef)
+                        }
+                    }
+                    prelude.startsWith("@supports", ignoreCase = true) -> {
+                        parseStylesheetText(body, rules, fontFaces, imports, orderRef)
+                    }
+                    prelude.equals("@font-face", ignoreCase = true) -> {
                         val decls = parseDeclarations(body)
                         val family = decls["font-family"]?.trim('\'', '"', ' ').orEmpty()
                         val srcRaw = decls["src"].orEmpty()
@@ -1810,27 +2138,81 @@ class CssStylesheet(
                                 style = decls["font-style"] ?: "normal"
                             )
                         }
-                        continue
                     }
-                    if (prelude.startsWith("@")) continue
-
-                    val (declarations, importantProps) = parseDeclarationsWithImportance(body)
-                    if (declarations.isEmpty()) continue
-
-                    prelude.split(',').forEach { part ->
-                        parseSelector(part.trim())?.let { selector ->
-                            rules += CssRule(selector, declarations, order++, importantProps)
+                    prelude.startsWith("@") -> {
+                        // Skip unknown at-rules cleanly (@page, @keyframes, etc.)
+                    }
+                    else -> {
+                        val (declarations, importantProps) = parseDeclarationsWithImportance(body)
+                        if (declarations.isEmpty()) continue
+                        splitTopLevel(prelude, ',').forEach { part ->
+                            parseSelector(part.trim())?.let { selector ->
+                                rules += CssRule(selector, declarations, orderRef[0]++, importantProps)
+                            }
                         }
                     }
                 }
             }
-            return CssStylesheet(rules, fontFaces)
+        }
+
+        private fun splitTopLevel(input: String, delimiter: Char): List<String> {
+            val out = mutableListOf<String>()
+            val buf = StringBuilder()
+            var paren = 0
+            var bracket = 0
+            var quote = '\u0000'
+            var i = 0
+            while (i < input.length) {
+                val ch = input[i]
+                if (quote != '\u0000') {
+                    buf.append(ch)
+                    if (ch == '\\' && i + 1 < input.length) {
+                        buf.append(input[++i])
+                    } else if (ch == quote) {
+                        quote = '\u0000'
+                    }
+                    i++
+                    continue
+                }
+                when (ch) {
+                    '\'', '"' -> { quote = ch; buf.append(ch) }
+                    '(' -> { paren++; buf.append(ch) }
+                    ')' -> { if (paren > 0) paren--; buf.append(ch) }
+                    '[' -> { bracket++; buf.append(ch) }
+                    ']' -> { if (bracket > 0) bracket--; buf.append(ch) }
+                    delimiter -> {
+                        if (paren == 0 && bracket == 0) {
+                            out += buf.toString()
+                            buf.clear()
+                        } else {
+                            buf.append(ch)
+                        }
+                    }
+                    else -> buf.append(ch)
+                }
+                i++
+            }
+            if (buf.isNotEmpty()) out += buf.toString()
+            return out
+        }
+
+        fun parse(cssSources: List<String>): CssStylesheet {
+            val rules = mutableListOf<CssRule>()
+            val fontFaces = mutableListOf<FontFaceRule>()
+            val imports = mutableListOf<String>()
+            val orderRef = intArrayOf(0)
+
+            for (raw in cssSources) {
+                val clean = stripCommentsPreservingStrings(raw)
+                parseStylesheetText(clean, rules, fontFaces, imports, orderRef)
+            }
+            return CssStylesheet(rules, fontFaces, imports)
         }
 
         fun parseDeclarationsWithImportance(body: String): Pair<Map<String, String>, Set<String>> {
             val map = linkedMapOf<String, String>()
             val importantProps = HashSet<String>()
-            body.split(';').forEach { entry ->
+            splitTopLevel(body, ';').forEach { entry ->
                 val colon = entry.indexOf(':')
                 if (colon <= 0) return@forEach
                 val prop = entry.substring(0, colon).trim().lowercase(Locale.ROOT)
@@ -1879,12 +2261,24 @@ class CssStylesheet(
                 segments += comb to simple
                 pendingCombinator = CssSelector.Combinator.NONE
 
-                if (simple.id != null) specificity += 100
-                specificity += (simple.classes.size + simple.attrs.size) * 10
-                if (simple.firstChild || simple.firstOfType) specificity += 10
-                if (simple.tag != null && simple.tag != "*") specificity += 1
+                specificity += computeSpecificity(simple)
             }
             return if (segments.isNotEmpty()) CssSelector(raw, segments, specificity) else null
+        }
+
+        private fun computeSpecificity(simple: SimpleSelector): Int {
+            var s = 0
+            if (simple.id != null) s += 100
+            s += (simple.classes.size + simple.attrs.size) * 10
+            if (simple.firstChild || simple.lastChild || simple.firstOfType || simple.lastOfType || simple.onlyChild || simple.onlyOfType) {
+                s += 10
+            }
+            s += simple.nthChild.size * 10
+            for (notSel in simple.notSelectors) {
+                s += computeSpecificity(notSel)
+            }
+            if (simple.tag != null && simple.tag != "*") s += 1
+            return s
         }
 
         /** Splits a selector string on whitespace outside `[...]` and `(...)`. */
@@ -1912,7 +2306,13 @@ class CssStylesheet(
         private fun parseSimpleSelector(rawToken: String): SimpleSelector? {
             var token = rawToken
             var firstChild = false
+            var lastChild = false
             var firstOfType = false
+            var lastOfType = false
+            var onlyChild = false
+            var onlyOfType = false
+            val nthChild = mutableListOf<NthPattern>()
+            val notSelectors = mutableListOf<SimpleSelector>()
             val attrs = mutableListOf<AttrMatcher>()
 
             // Extract attribute selectors before parsing tag/class/id
@@ -1926,16 +2326,39 @@ class CssStylesheet(
                 ""
             }
 
-            // Detect structural pseudo-classes and drop unsupported non-layout pseudo-elements
-            val pseudoRegex = Regex("::?([a-zA-Z-]+)(?:\\([^)]*\\))?")
+            // Parse pseudo-classes and pseudo-elements.
+            // Any unsupported pseudo-class or pseudo-element (e.g. ::first-letter, :hover, ::before)
+            // drops the entire selector instead of silently matching the base element.
+            val pseudoRegex = Regex("(::?)([a-zA-Z-]+)(?:\\(([^)]*)\\))?")
+            var hasUnsupportedPseudo = false
             token = pseudoRegex.replace(token) { m ->
-                when (m.groupValues[1].lowercase(Locale.ROOT)) {
-                    "first-child", "only-child" -> firstChild = true
-                    "first-of-type" -> firstOfType = true
-                    else -> Unit
+                val colons = m.groupValues[1]
+                val name = m.groupValues[2].lowercase(Locale.ROOT)
+                val arg = m.groupValues[3].trim()
+                if (colons == "::") {
+                    hasUnsupportedPseudo = true
+                } else {
+                    when (name) {
+                        "first-child" -> firstChild = true
+                        "last-child" -> lastChild = true
+                        "only-child" -> onlyChild = true
+                        "first-of-type" -> firstOfType = true
+                        "last-of-type" -> lastOfType = true
+                        "only-of-type" -> onlyOfType = true
+                        "nth-child" -> {
+                            val pat = NthPattern.parse(arg)
+                            if (pat != null) nthChild += pat else hasUnsupportedPseudo = true
+                        }
+                        "not" -> {
+                            val inner = parseSimpleSelector(arg)
+                            if (inner != null) notSelectors += inner else hasUnsupportedPseudo = true
+                        }
+                        else -> hasUnsupportedPseudo = true
+                    }
                 }
                 ""
             }
+            if (hasUnsupportedPseudo) return null
 
             var tag: String? = null
             var id: String? = null
@@ -1965,8 +2388,24 @@ class CssStylesheet(
                     }
                 }
             }
-            return if (tag != null || id != null || classes.isNotEmpty() || attrs.isNotEmpty() || firstChild || firstOfType) {
-                SimpleSelector(tag, id, classes, attrs, firstChild, firstOfType)
+            val hasAnyConstraint = tag != null || id != null || classes.isNotEmpty() || attrs.isNotEmpty() ||
+                firstChild || lastChild || firstOfType || lastOfType || onlyChild || onlyOfType ||
+                nthChild.isNotEmpty() || notSelectors.isNotEmpty()
+            return if (hasAnyConstraint) {
+                SimpleSelector(
+                    tag = tag,
+                    id = id,
+                    classes = classes,
+                    attrs = attrs,
+                    firstChild = firstChild,
+                    lastChild = lastChild,
+                    firstOfType = firstOfType,
+                    lastOfType = lastOfType,
+                    onlyChild = onlyChild,
+                    onlyOfType = onlyOfType,
+                    nthChild = nthChild,
+                    notSelectors = notSelectors
+                )
             } else null
         }
 
@@ -2130,56 +2569,12 @@ class CssStylesheet(
         }
 
         /**
-         * Adjusts a book text color for the active reading theme:
-         * - Neutral/grayscale colors yield to the theme foreground color.
-         * - Chromatic colors are kept if contrast is sufficient, otherwise shifted to remain readable.
+         * Delegates contrast adjustment to [ReaderPalette.adaptForContrast] so all color
+         * adaptation shares a single implementation and contrast threshold (4.5:1).
          */
         fun adaptColorForTheme(bookColorArgb: Long?, themeFgArgb: Long, themeBgArgb: Long): Long? {
             if (bookColorArgb == null) return null
-            val a = (bookColorArgb shr 24) and 0xFF
-            val r = ((bookColorArgb shr 16) and 0xFF).toInt()
-            val g = ((bookColorArgb shr 8) and 0xFF).toInt()
-            val b = (bookColorArgb and 0xFF).toInt()
-            val saturation = maxOf(abs(r - g), abs(g - b), abs(r - b))
-            if (saturation < 28) return themeFgArgb
-
-            val bgLum = relativeLuminance(themeBgArgb)
-            val fgLum = relativeLuminance(bookColorArgb)
-            val ratio = contrastRatio(fgLum, bgLum)
-            if (ratio >= 4.5) return bookColorArgb
-
-            val targetR = ((themeFgArgb shr 16) and 0xFF).toInt()
-            val targetG = ((themeFgArgb shr 8) and 0xFF).toInt()
-            val targetB = (themeFgArgb and 0xFF).toInt()
-            var mix = 0.25f
-            while (mix <= 1.0f) {
-                val nr = (r + (targetR - r) * mix).toInt().coerceIn(0, 255)
-                val ng = (g + (targetG - g) * mix).toInt().coerceIn(0, 255)
-                val nb = (b + (targetB - b) * mix).toInt().coerceIn(0, 255)
-                val candidate = (a shl 24) or (nr.toLong() shl 16) or (ng.toLong() shl 8) or nb.toLong()
-                if (contrastRatio(relativeLuminance(candidate), bgLum) >= 4.5) {
-                    return candidate
-                }
-                mix += 0.15f
-            }
-            return themeFgArgb
-        }
-
-        private fun relativeLuminance(argb: Long): Double {
-            fun ch(c: Int): Double {
-                val s = c / 255.0
-                return if (s <= 0.03928) s / 12.92 else ((s + 0.055) / 1.055).pow(2.4)
-            }
-            val r = ((argb shr 16) and 0xFF).toInt()
-            val g = ((argb shr 8) and 0xFF).toInt()
-            val b = (argb and 0xFF).toInt()
-            return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
-        }
-
-        private fun contrastRatio(l1: Double, l2: Double): Double {
-            val lighter = maxOf(l1, l2)
-            val darker = minOf(l1, l2)
-            return (lighter + 0.05) / (darker + 0.05)
+            return ReaderPalette.adaptForContrast(bookColorArgb, themeFgArgb, themeBgArgb)
         }
 
         private val NAMED_COLORS = mapOf(
@@ -2239,7 +2634,7 @@ class CssStylesheet(
 ```
 
 <a id="appsrcmainjavacomyuedureaderengineepubdiagnosticskt"></a>
-## 12. `app/src/main/java/com/yuedu/reader/engine/EpubDiagnostics.kt`
+## 13. `app/src/main/java/com/yuedu/reader/engine/EpubDiagnostics.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -2279,7 +2674,7 @@ object EpubDiagnostics {
 ```
 
 <a id="appsrcmainjavacomyuedureaderengineepublayoutenginekt"></a>
-## 13. `app/src/main/java/com/yuedu/reader/engine/EpubLayoutEngine.kt`
+## 14. `app/src/main/java/com/yuedu/reader/engine/EpubLayoutEngine.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -2397,10 +2792,12 @@ data class ConstraintSpace(
     val density: Float,
     val fontSizePx: Float,
     val lineHeightMultiplier: Float,
-    val themeFgArgb: Long,
-    val themeBgArgb: Long,
+    val themeFgArgb: Long = 0xFF1F1F1FL,
+    val themeBgArgb: Long = 0xFFFFFFFFL,
     val orphans: Int = 2,
-    val widows: Int = 2
+    val widows: Int = 2,
+    val ignoreBreaksAndOrphans: Boolean = false,
+    val useBookStyles: Boolean = true
 ) {
     val isInfiniteHeight: Boolean get() = heightPx.isInfinite()
 }
@@ -2418,7 +2815,8 @@ sealed interface DrawItem {
     data class Background(
         override val rect: FloatRect,
         val colorArgb: Long,
-        val cornerRadiusPx: Float = 0f
+        val cornerRadiusPx: Float = 0f,
+        val ink: InkColor = InkColor.Book(colorArgb)
     ) : DrawItem
 
     data class Border(
@@ -2426,7 +2824,8 @@ sealed interface DrawItem {
         val colorArgb: Long,
         val strokeWidthPx: Float,
         val borderStyle: BorderStyle = BorderStyle.SOLID,
-        val cornerRadiusPx: Float = 0f
+        val cornerRadiusPx: Float = 0f,
+        val ink: InkColor = InkColor.Role(ColorRole.RULE)
     ) : DrawItem
 
     data class TextItem(
@@ -2450,7 +2849,9 @@ sealed interface DrawItem {
         val isCompressedEndPunct: Boolean = false,
         val isJustified: Boolean = false,
         val smallCaps: Boolean = false,
-        val textTransform: String? = null
+        val textTransform: String? = null,
+        val ink: InkColor = InkColor.Role(ColorRole.TEXT),
+        val alpha: Float = 1f
     ) : DrawItem {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
@@ -2479,7 +2880,8 @@ sealed interface DrawItem {
     data class Decoration(
         override val rect: FloatRect,
         val colorArgb: Long,
-        val strokeWidthPx: Float
+        val strokeWidthPx: Float,
+        val ink: InkColor = InkColor.Role(ColorRole.RULE)
     ) : DrawItem
 }
 
@@ -2554,8 +2956,9 @@ class EpubLayoutEngine(
         chapterIndex: Int,
         blocks: List<EpubBlock>,
         space: ConstraintSpace,
-        resume: BreakToken? = null
-    ): PageFragmentResult = layoutInternal(chapterIndex, blocks, space, resume, lineCache = null, startLineIdx = 0)
+        resume: BreakToken? = null,
+        shouldCancel: () -> Boolean = { false }
+    ): PageFragmentResult = layoutInternal(chapterIndex, blocks, space, resume, lineCache = null, startLineIdx = 0, shouldCancel = shouldCancel)
 
     private fun layoutInternal(
         chapterIndex: Int,
@@ -2563,7 +2966,8 @@ class EpubLayoutEngine(
         space: ConstraintSpace,
         resume: BreakToken?,
         lineCache: HashMap<Int, List<MeasuredLine>>?,
-        startLineIdx: Int
+        startLineIdx: Int,
+        shouldCancel: () -> Boolean = { false }
     ): PageFragmentResult {
         if (blocks.isEmpty()) {
             return PageFragmentResult(emptyList(), 0, 0, 0f, null)
@@ -2580,12 +2984,22 @@ class EpubLayoutEngine(
         val isDarkBg = isDarkColor(space.themeBgArgb)
 
         for (bIdx in startBlock until blocks.size) {
+            if (shouldCancel()) break
             val block = blocks[bIdx]
-            val style = block.style
+            val style = if (space.useBookStyles) block.style else block.style.copy(
+                colorArgb = null,
+                backgroundColorArgb = null,
+                borderStyle = BorderStyle.NONE,
+                borderWidthEm = 0f,
+                borderTopWidthEm = 0f,
+                borderRightWidthEm = 0f,
+                borderBottomWidthEm = 0f,
+                borderLeftWidthEm = 0f
+            )
             val isResumedBlock = (bIdx == startBlock && startChar > 0)
 
-            // 1. Forced page break before block
-            if (!isResumedBlock && style.pageBreakBefore && items.isNotEmpty() && !space.isInfiniteHeight) {
+            // 1. Forced page break before block (ignored in vertical slice mode)
+            if (!space.ignoreBreaksAndOrphans && !isResumedBlock && style.pageBreakBefore && items.isNotEmpty() && !space.isInfiniteHeight) {
                 nextToken = BreakToken(bIdx, 0)
                 break
             }
@@ -2619,15 +3033,15 @@ class EpubLayoutEngine(
                     items += DrawItem.Decoration(
                         rect = FloatRect(leftMargin, ruleY, space.widthPx - rightMargin, ruleY + ruleH),
                         colorArgb = applyAlpha(space.themeFgArgb, 0.22f),
-                        strokeWidthPx = ruleH
+                        strokeWidthPx = ruleH,
+                        ink = InkColor.Role(ColorRole.RULE)
                     )
                     y += totalH
                     prevMarginBottom = marginBottom
                 }
 
                 is EpubBlock.ImageBlock -> {
-                    val availW = (space.widthPx - leftMargin - rightMargin).coerceAtLeast(40f)
-                    val targetW = (availW * (block.widthRatio ?: 1f)).coerceIn(48f * space.density, availW)
+                    val availW = (space.widthPx - leftMargin - rightMargin).coerceAtLeast(1f)
                     val intrinsic = imageSizeProvider?.invoke(block.entryPath)
                     val aspect = when {
                         intrinsic != null && intrinsic.first > 0 && intrinsic.second > 0 ->
@@ -2635,12 +3049,26 @@ class EpubLayoutEngine(
                         block.aspectHint != null && block.aspectHint > 0f -> block.aspectHint
                         else -> null
                     }
-                    val maxImgH = (space.heightPx.takeIf { it.isFinite() } ?: (480f * space.density)) * 0.8f
+                    // No artificial 48dp/64dp minimum floor: preserve small ornaments/icons, scale down only to fit viewport.
+                    var targetW = if (block.widthRatio != null) {
+                        (availW * block.widthRatio).coerceIn(1f, availW)
+                    } else if (intrinsic != null && intrinsic.first > 0) {
+                        (intrinsic.first * space.density).coerceIn(1f, availW)
+                    } else {
+                        availW
+                    }
+                    val maxImgH = (space.heightPx.takeIf { it.isFinite() } ?: (480f * space.density)) * 0.85f
                     val imgH = if (aspect != null) {
-                        (targetW / aspect).coerceIn(64f * space.density, maxImgH.coerceAtLeast(120f * space.density))
+                        val naturalH = targetW / aspect
+                        if (naturalH > maxImgH && maxImgH > 0f) {
+                            targetW = (maxImgH * aspect).coerceIn(1f, availW)
+                            maxImgH
+                        } else {
+                            naturalH.coerceAtLeast(1f)
+                        }
                     } else {
                         (space.heightPx.takeIf { it.isFinite() } ?: (360f * space.density))
-                            .let { (it * 0.45f).coerceIn(120f * space.density, 360f * space.density) }
+                            .let { (it * 0.45f).coerceIn(1f, 360f * space.density) }
                     }
                     val totalH = collapsedTop + imgH
                     if (!space.isInfiniteHeight && items.isNotEmpty() && y + totalH > space.heightPx) {
@@ -2652,7 +3080,7 @@ class EpubLayoutEngine(
                         TextAlignMode.END -> space.widthPx - rightMargin - targetW
                         else -> leftMargin
                     }
-                    val imgRight = (imgLeft + targetW).coerceAtLeast(imgLeft + 40f)
+                    val imgRight = (imgLeft + targetW).coerceAtLeast(imgLeft + 1f)
                     items += DrawItem.ImageItem(
                         rect = FloatRect(imgLeft, y + collapsedTop, imgRight, y + totalH),
                         entryPath = block.entryPath,
@@ -2822,7 +3250,7 @@ class EpubLayoutEngine(
                                     fontSizePx = cellFontPx,
                                     lineHeightMultiplier = 1.45f
                                 )
-                                val subFrag = layoutInternal(chapterIndex, cell.blocks, subSpace, null, null, 0)
+                                val subFrag = layoutInternal(chapterIndex, cell.blocks, subSpace, null, null, 0, shouldCancel)
                                 cellSubFragments += subFrag
                                 cellLinesList.add(emptyList())
                                 val subH = (subFrag.usedHeightPx + cellPadV * 2f).coerceAtLeast(cellLineH + cellPadV * 2f)
@@ -2865,7 +3293,8 @@ class EpubLayoutEngine(
                         if (bg != null) {
                             items += DrawItem.Background(
                                 rect = FloatRect(leftMargin, curY, leftMargin + tableWidth, curY + rowH),
-                                colorArgb = bg
+                                colorArgb = bg,
+                                ink = InkColor.Role(ColorRole.TABLE_HEADER)
                             )
                         }
 
@@ -3089,7 +3518,7 @@ class EpubLayoutEngine(
                     }
 
                     // Heading keep-with-next: avoid stranding heading at bottom of page without body lines
-                    if (!space.isInfiniteHeight && block is EpubBlock.Heading && items.isNotEmpty() && lines.size <= 3) {
+                    if (!space.ignoreBreaksAndOrphans && !space.isInfiniteHeight && block is EpubBlock.Heading && items.isNotEmpty() && lines.size <= 3) {
                         val neededForHeadingAnd2Lines = lines.size * lineHeightPx + space.fontSizePx * space.lineHeightMultiplier * 2f
                         if (neededForHeadingAnd2Lines > availableH) {
                             nextToken = BreakToken(bIdx, startChar)
@@ -3108,6 +3537,8 @@ class EpubLayoutEngine(
                             nextToken = BreakToken(bIdx, startChar)
                             break
                         }
+                    } else if (space.ignoreBreaksAndOrphans) {
+                        linesToPlace = maxLinesFit.coerceAtLeast(1)
                     } else {
                         // Orphan/widow control (default 2)
                         var candidate = maxLinesFit
@@ -3139,10 +3570,16 @@ class EpubLayoutEngine(
                         else -> rawBg
                     }
                     if (resolvedBg != null) {
+                        val bgInk = if (block is EpubBlock.Preformatted) {
+                            InkColor.Role(ColorRole.CODE_BACKGROUND)
+                        } else {
+                            InkColor.Book(resolvedBg)
+                        }
                         items += DrawItem.Background(
                             rect = FloatRect(boxLeft, blockTop, boxRight, blockBottom),
                             colorArgb = resolvedBg,
-                            cornerRadiusPx = radiusPx
+                            cornerRadiusPx = radiusPx,
+                            ink = bgInk
                         )
                     }
 
@@ -3205,6 +3642,12 @@ class EpubLayoutEngine(
                         }
                     }
 
+                    val blockInk: InkColor = when {
+                        style.colorArgb != null -> InkColor.Book(style.colorArgb, on = style.backgroundColorArgb)
+                        block is EpubBlock.BlockQuote -> InkColor.Role(ColorRole.TEXT_SECONDARY)
+                        else -> InkColor.Role(ColorRole.TEXT)
+                    }
+                    val blockAlpha = (if (block is EpubBlock.BlockQuote) 0.88f else 1f) * style.opacity.coerceIn(0.05f, 1f)
                     val adaptedFg = CssStylesheet.adaptColorForTheme(
                         style.colorArgb,
                         space.themeFgArgb,
@@ -3328,7 +3771,9 @@ class EpubLayoutEngine(
                             isCompressedEndPunct = line.endsWithCompressedPunct,
                             isJustified = shouldJustify,
                             smallCaps = style.smallCaps,
-                            textTransform = style.textTransform
+                            textTransform = style.textTransform,
+                            ink = blockInk,
+                            alpha = blockAlpha
                         )
                         curY += lineHeightPx
                     }
@@ -3342,7 +3787,7 @@ class EpubLayoutEngine(
                         break
                     }
 
-                    if (!space.isInfiniteHeight && style.pageBreakAfter && bIdx + 1 < blocks.size) {
+                    if (!space.ignoreBreaksAndOrphans && !space.isInfiniteHeight && style.pageBreakAfter && bIdx + 1 < blocks.size) {
                         nextToken = BreakToken(bIdx + 1, 0)
                         break
                     }
@@ -3384,7 +3829,7 @@ class EpubLayoutEngine(
                 val idx = cached.indexOfFirst { it.startChar >= token.charIndex }
                 if (idx >= 0) idx else cached.size
             } else 0
-            val page = layoutInternal(chapterIndex, blocks, space, token, lineCache, startLine)
+            val page = layoutInternal(chapterIndex, blocks, space, token, lineCache, startLine, shouldCancel)
             pages += page
             val next = page.nextBreakToken
             if (next == null || next == token) break
@@ -3475,7 +3920,8 @@ class EpubLayoutEngine(
         baseStyle: BlockStyle? = null
     ): List<MeasuredLine> {
         val lines = mutableListOf<MeasuredLine>()
-        val widths = measureCharWidthsWithSpans(text, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
+        val transformedText = applyTextTransformForLayout(text, baseStyle?.textTransform, baseStyle?.smallCaps == true)
+        val widths = measureCharWidthsWithSpans(transformedText, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
         val len = text.length
         var start = 0
         var isFirst = true
@@ -3595,7 +4041,8 @@ class EpubLayoutEngine(
         spans: List<InlineSpan> = emptyList(),
         baseStyle: BlockStyle? = null
     ): FloatArray {
-        val widths = measureCharWidthsWithSpans(text, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
+        val transformedText = applyTextTransformForLayout(text, baseStyle?.textTransform, baseStyle?.smallCaps == true)
+        val widths = measureCharWidthsWithSpans(transformedText, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
         if (compressLastPunct && text.isNotEmpty() && text.last() in COMPRESSIBLE_END_PUNCT) {
             val lastIdx = text.lastIndex
             widths[lastIdx] = (widths[lastIdx] - fontSizePx * 0.5f).coerceAtLeast(fontSizePx * 0.25f)
@@ -3627,7 +4074,8 @@ class EpubLayoutEngine(
         spans: List<InlineSpan> = emptyList(),
         baseStyle: BlockStyle? = null
     ): FloatArray {
-        val widths = measureCharWidthsWithSpans(text, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
+        val transformedText = applyTextTransformForLayout(text, baseStyle?.textTransform, baseStyle?.smallCaps == true)
+        val widths = measureCharWidthsWithSpans(transformedText, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
         if (compressLastPunct && text.isNotEmpty() && text.last() in COMPRESSIBLE_END_PUNCT) {
             val lastIdx = text.lastIndex
             widths[lastIdx] = (widths[lastIdx] - fontSizePx * 0.5f).coerceAtLeast(fontSizePx * 0.25f)
@@ -3675,19 +4123,18 @@ class EpubLayoutEngine(
         spans: List<InlineSpan>,
         lineStart: Int,
         lineEnd: Int,
-        themeFgArgb: Long,
-        themeBgArgb: Long
+        @Suppress("UNUSED_PARAMETER") themeFgArgb: Long,
+        @Suppress("UNUSED_PARAMETER") themeBgArgb: Long
     ): List<InlineSpan> {
         if (spans.isEmpty() || lineEnd <= lineStart) return emptyList()
         return spans.mapNotNull { span ->
             val ovStart = maxOf(span.start, lineStart)
             val ovEnd = minOf(span.end, lineEnd)
             if (ovEnd <= ovStart) return@mapNotNull null
-            val adaptedColor = CssStylesheet.adaptColorForTheme(span.colorArgb, themeFgArgb, themeBgArgb)
+            // Keep raw book color in span so theme changes repaint via ReaderPalette without re-layout.
             span.copy(
                 start = ovStart - lineStart,
-                end = ovEnd - lineStart,
-                colorArgb = adaptedColor
+                end = ovEnd - lineStart
             )
         }
     }
@@ -3716,12 +4163,24 @@ class EpubLayoutEngine(
 
     companion object {
         private val COMPRESSIBLE_END_PUNCT = setOf('，', '。', '、', '；', '：', '）', '」', '』', '】', '》', '〉', '”', '’')
+
+        /** Shared text-transform helper so layout measurement and Canvas drawing use identical characters. */
+        internal fun applyTextTransformForLayout(text: String, textTransform: String?, smallCaps: Boolean): String {
+            if (text.isEmpty()) return text
+            val transformed = when (textTransform?.lowercase(Locale.ROOT)) {
+                "uppercase" -> text.uppercase(Locale.ROOT)
+                "lowercase" -> text.lowercase(Locale.ROOT)
+                "capitalize" -> text.replace(Regex("""(?<=^|[\s\p{Punct}])(\p{Ll})""")) { it.value.uppercase(Locale.ROOT) }
+                else -> text
+            }
+            return if (smallCaps) transformed.uppercase(Locale.ROOT) else transformed
+        }
     }
 }
 ```
 
 <a id="appsrcmainjavacomyuedureaderengineepubmodelskt"></a>
-## 14. `app/src/main/java/com/yuedu/reader/engine/EpubModels.kt`
+## 15. `app/src/main/java/com/yuedu/reader/engine/EpubModels.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -4057,7 +4516,7 @@ data class EpubBookData(
 ```
 
 <a id="appsrcmainjavacomyuedureaderengineepubpackageparserkt"></a>
-## 15. `app/src/main/java/com/yuedu/reader/engine/EpubPackageParser.kt`
+## 16. `app/src/main/java/com/yuedu/reader/engine/EpubPackageParser.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -4254,17 +4713,7 @@ object EpubPackageParser {
 
                 val (coverPath, coverBytes) = findCover(archive, entryMap, opf, opfBase)
 
-                // Collect global CSS stylesheets from manifest
-                val globalCssSources = mutableListOf<String>()
-                opf.manifest.values
-                    .filter {
-                        it.mediaType.equals("text/css", ignoreCase = true) ||
-                            it.href.endsWith(".css", ignoreCase = true)
-                    }
-                    .forEach { cssItem ->
-                        val cssPath = resolveEntryPath(opfBase, cssItem.href)
-                        readTextEntry(archive, entryMap, cssPath)?.let(globalCssSources::add)
-                    }
+                // Chapter-scoped CSS only: each chapter loads its own <link>, <style>, and @import sheets in order.
 
                 // Collect embedded TTF/OTF font entries (with IDPF/Adobe de-obfuscation)
                 val fontEntries = mutableMapOf<String, ByteArray>()
@@ -4304,7 +4753,7 @@ object EpubPackageParser {
                 val pendingBlankSpinePaths = mutableListOf<String>()
                 val cssTextCache = HashMap<String, String>()
                 val cssSheetCache = HashMap<String, CssStylesheet>()
-                val baseStylesheet = CssStylesheet.parse(globalCssSources)
+                val baseStylesheet = CssStylesheet()
 
                 opf.spine.forEach { itemId ->
                     val item = opf.manifest[itemId] ?: return@forEach
@@ -4472,12 +4921,16 @@ object EpubPackageParser {
         val tocEntries: List<EpubTocEntry>,
         val toc: List<TocItem>,
         val imageEntries: Map<String, String>,
-        private val baseStylesheet: CssStylesheet
+        private val baseStylesheet: CssStylesheet,
+        val fontEntryPaths: Map<String, String> = emptyMap(),
+        private val obfuscatedFonts: Map<String, String> = emptyMap(),
+        private val bookIdentifier: String? = null
     ) : AutoCloseable {
         private val zipLock = Any()
         private val cssTextCache = HashMap<String, String>()
         private val cssSheetCache = HashMap<String, CssStylesheet>()
         private val parsedChapters = HashMap<Int, EpubChapter>()
+        private val fontBytesCache = HashMap<String, ByteArray>()
         @Volatile
         private var closed = false
 
@@ -4534,6 +4987,28 @@ object EpubPackageParser {
             }
         }
 
+        /** Loads and de-obfuscates an embedded @font-face font on demand (cached per session). */
+        fun readFontBytes(pathOrName: String, maxBytes: Int = 20 * 1024 * 1024): ByteArray? {
+            if (closed) return null
+            val resolvedPath = fontEntryPaths[pathOrName]
+                ?: fontEntryPaths[normalizeZipKey(pathOrName)]
+                ?: fontEntryPaths[pathOrName.substringAfterLast('/')]
+                ?: return null
+            synchronized(zipLock) {
+                if (closed) return null
+                fontBytesCache[resolvedPath]?.let { return it }
+                val rawBytes = readBytesEntry(archive, entryMap, resolvedPath, maxBytes) ?: return null
+                val alg = obfuscatedFonts[normalizeZipKey(resolvedPath)]
+                val finalBytes = when (alg) {
+                    IDPF_OBFUSCATION -> deobfuscateIdpf(rawBytes, bookIdentifier)
+                    ADOBE_OBFUSCATION -> deobfuscateAdobe(rawBytes, bookIdentifier)
+                    else -> rawBytes
+                }
+                fontBytesCache[resolvedPath] = finalBytes
+                return finalBytes
+            }
+        }
+
         override fun close() {
             synchronized(zipLock) {
                 if (closed) return
@@ -4541,6 +5016,7 @@ object EpubPackageParser {
                 parsedChapters.clear()
                 cssTextCache.clear()
                 cssSheetCache.clear()
+                fontBytesCache.clear()
                 runCatching { archive.close() }
             }
         }
@@ -4601,6 +5077,7 @@ object EpubPackageParser {
                 archive.close()
                 return LazyOpenResult.DrmProtected("该 EPUB 受 DRM 保护")
             }
+            val obfuscatedFonts = mutableMapOf<String, String>()
             readTextEntry(archive, entryMap, "META-INF/encryption.xml")?.let { encXml ->
                 for (item in EncryptionParser.parse(encXml)) {
                     val isFontObf = item.algorithm == IDPF_OBFUSCATION || item.algorithm == ADOBE_OBFUSCATION
@@ -4608,6 +5085,7 @@ object EpubPackageParser {
                         archive.close()
                         return LazyOpenResult.DrmProtected("该 EPUB 内容已加密，受 DRM 保护")
                     }
+                    obfuscatedFonts[normalizeZipKey(item.uri)] = item.algorithm
                 }
             }
             val container = readTextEntry(archive, entryMap, "META-INF/container.xml") ?: run {
@@ -4649,18 +5127,25 @@ object EpubPackageParser {
                 return LazyOpenResult.Corrupt("EPUB 没有可读正文")
             }
 
-            // Collect global CSS once
-            val globalCssSources = mutableListOf<String>()
+            // Chapter-scoped CSS only: do not merge all manifest CSS globally.
+            val baseStylesheet = CssStylesheet()
+
+            // Index embedded TTF/OTF fonts for lazy on-demand de-obfuscation
+            val fontEntryPaths = mutableMapOf<String, String>()
             opf.manifest.values
-                .filter {
-                    it.mediaType.equals("text/css", ignoreCase = true) ||
-                        it.href.endsWith(".css", ignoreCase = true)
+                .filter { item ->
+                    val lower = item.href.lowercase(Locale.ROOT)
+                    lower.endsWith(".ttf") || lower.endsWith(".otf") ||
+                        item.mediaType.contains("font-sfnt", ignoreCase = true) ||
+                        item.mediaType.contains("truetype", ignoreCase = true) ||
+                        item.mediaType.contains("opentype", ignoreCase = true)
                 }
-                .forEach { cssItem ->
-                    val cssPath = resolveEntryPath(opfBase, cssItem.href)
-                    readTextEntry(archive, entryMap, cssPath)?.let(globalCssSources::add)
+                .forEach { fontItem ->
+                    val resolved = resolveEntryPath(opfBase, fontItem.href)
+                    fontEntryPaths[resolved] = resolved
+                    fontEntryPaths[normalizeZipKey(resolved)] = resolved
+                    fontEntryPaths[fontItem.href.substringAfterLast('/')] = resolved
                 }
-            val baseStylesheet = CssStylesheet.parse(globalCssSources)
 
             // Image entry lookup map
             val imageEntries = mutableMapOf<String, String>()
@@ -4729,7 +5214,10 @@ object EpubPackageParser {
                     tocEntries = tocEntries,
                     toc = tocItems,
                     imageEntries = imageEntries,
-                    baseStylesheet = baseStylesheet
+                    baseStylesheet = baseStylesheet,
+                    fontEntryPaths = fontEntryPaths,
+                    obfuscatedFonts = obfuscatedFonts,
+                    bookIdentifier = opf.identifier
                 )
             )
         } catch (_: Exception) {
@@ -5295,27 +5783,52 @@ private object ChapterXhtmlParser {
         cssSheetCache: MutableMap<String, CssStylesheet> = HashMap(),
         resolveImagePath: (String) -> String?
     ): ExtractedChapterContent {
-        // Collect per-chapter <link rel="stylesheet"> and <style> blocks (with caching)
+        // Collect per-chapter <link rel="stylesheet">, <style>, and @import sheets in document order
         var mergedCss = stylesheet
-        Regex("<link[^>]+href\\s*=\\s*['\"]([^'\"]+\\.css)['\"][^>]*>", RegexOption.IGNORE_CASE)
-            .findAll(xhtml).forEach { match ->
-                val href = match.groupValues[1]
-                val cacheKey = EpubPackageParser.resolveEntryPath(chapterBase, href)
-                val sheet = cssSheetCache.getOrPut(cacheKey) {
-                    val cssText = readCss(href)
-                    if (!cssText.isNullOrBlank()) CssStylesheet.parse(listOf(cssText))
-                    else CssStylesheet()
+        val visitedCss = HashSet<String>()
+        fun loadSheetWithImports(href: String, baseDir: String): CssStylesheet {
+            val resolvedPath = EpubPackageParser.resolveEntryPath(baseDir, href)
+            if (!visitedCss.add(resolvedPath)) return CssStylesheet()
+            val sheet = cssSheetCache.getOrPut(resolvedPath) {
+                val cssText = readCss(resolvedPath) ?: readCss(href)
+                if (!cssText.isNullOrBlank()) CssStylesheet.parse(listOf(cssText))
+                else CssStylesheet()
+            }
+            if (sheet.imports.isEmpty()) return sheet
+            var combined = CssStylesheet()
+            val sheetDir = resolvedPath.substringBeforeLast('/', "")
+            for (imp in sheet.imports) {
+                val imported = loadSheetWithImports(imp, sheetDir)
+                if (imported.rules.isNotEmpty() || imported.fontFaces.isNotEmpty()) {
+                    combined = combined.mergedWith(imported)
                 }
+            }
+            return combined.mergedWith(sheet)
+        }
+
+        val headTagRegex = Regex("(?is)<link\\b[^>]+href\\s*=\\s*['\"]([^'\"]+\\.css)['\"][^>]*>|<style\\b[^>]*>(.*?)</style>")
+        headTagRegex.findAll(xhtml).forEach { match ->
+            val linkHref = match.groupValues[1]
+            if (linkHref.isNotEmpty()) {
+                val sheet = loadSheetWithImports(linkHref, chapterBase)
                 if (sheet.rules.isNotEmpty() || sheet.fontFaces.isNotEmpty()) {
                     mergedCss = mergedCss.mergedWith(sheet)
                 }
+            } else {
+                val styleBody = match.groupValues[2]
+                if (styleBody.isNotBlank()) {
+                    val inlineSheet = CssStylesheet.parse(listOf(styleBody))
+                    for (imp in inlineSheet.imports) {
+                        val imported = loadSheetWithImports(imp, chapterBase)
+                        if (imported.rules.isNotEmpty() || imported.fontFaces.isNotEmpty()) {
+                            mergedCss = mergedCss.mergedWith(imported)
+                        }
+                    }
+                    if (inlineSheet.rules.isNotEmpty() || inlineSheet.fontFaces.isNotEmpty()) {
+                        mergedCss = mergedCss.mergedWith(inlineSheet)
+                    }
+                }
             }
-        val inlineStyles = mutableListOf<String>()
-        Regex("(?is)<style[^>]*>(.*?)</style>").findAll(xhtml).forEach { match ->
-            inlineStyles += match.groupValues[1]
-        }
-        if (inlineStyles.isNotEmpty()) {
-            mergedCss = mergedCss.mergedWith(CssStylesheet.parse(inlineStyles))
         }
 
         // Pre-extract <title> from <head> as fallback
@@ -5421,6 +5934,8 @@ private object ChapterXhtmlParser {
         private val activeSpans = mutableListOf<InlineSpan>()
         private val openSpanStack = ArrayDeque<OpenSpan>()
         private val listCounters = ArrayDeque<Int?>() // null = ul, int = ol counter
+        private var pendingListMarker: Pair<String, Int>? = null
+        private var liDepth = 0
 
         // Table state machine (stacked so nested tables & cells never clobber each other)
         private val tableStack = ArrayDeque<TableBuilder>()
@@ -5499,7 +6014,7 @@ private object ChapterXhtmlParser {
             val isFirstChild = siblings.isEmpty()
             val isFirstOfType = siblings.none { it.tag == name }
             val prevSibling = siblings.lastOrNull()
-            val prevSiblings = if (siblings.isEmpty()) emptyList() else siblings.toList()
+            val siblingIndex = siblings.size
 
             val node = CssStylesheet.ElementNode(
                 tag = name,
@@ -5510,7 +6025,8 @@ private object ChapterXhtmlParser {
                 isFirstChild = isFirstChild,
                 isFirstOfType = isFirstOfType,
                 prevSibling = prevSibling,
-                prevSiblings = prevSiblings
+                siblingsList = siblings,
+                siblingIndex = siblingIndex
             )
             siblings += node
             elementStack += node
@@ -5638,12 +6154,19 @@ private object ChapterXhtmlParser {
                         val pl = resolvedDecls["padding-left"]?.let(CssStylesheet::parseEm)?.coerceIn(0f, 2f) ?: 0f
                         wrapperIndentStack.addLast(ml + pl)
                     }
-                    if (name == "li" && listCounters.isNotEmpty()) {
-                        val top = listCounters.last()
-                        if (top != null) {
-                            listCounters.removeLast()
-                            listCounters.addLast(top + 1)
+                    if (name == "li") {
+                        liDepth++
+                        if (listCounters.isNotEmpty()) {
+                            val top = listCounters.last()
+                            if (top != null) {
+                                listCounters.removeLast()
+                                listCounters.addLast(top + 1)
+                            }
                         }
+                        val depth = (listCounters.size - 1).coerceAtLeast(0)
+                        val counter = listCounters.lastOrNull()
+                        val marker = formatListMarker(counter, resolvedDecls["list-style-type"], depth)
+                        pendingListMarker = marker to depth
                     }
                     activeBlockTag = name
                     val htmlAlign = parseHtmlAlign(attrs?.getValue("align"))
@@ -5654,11 +6177,17 @@ private object ChapterXhtmlParser {
                             else -> b
                         }
                     }
-                    activeBlockStyle = stylesheet.applyToBlockStyle(base, resolvedDecls)
+                    val ownDecls = stylesheet.resolveAuthorOwnDeclarations(elementStack)
+                    val cascadeDecls = if (name in HEADING_TAGS && "font-size" !in ownDecls) {
+                        resolvedDecls.filterKeys { it != "font-size" }
+                    } else {
+                        resolvedDecls
+                    }
+                    activeBlockStyle = stylesheet.applyToBlockStyle(base, cascadeDecls)
                         .let { st ->
                             val extraIndent = if (name in WRAPPER_TAGS) 0f else currentWrapperIndent()
                             st.copy(
-                                marginLeftEm = (st.marginLeftEm + extraIndent).coerceIn(0f, 6f),
+                                marginLeftEm = (st.marginLeftEm + extraIndent).coerceIn(-3f, 6f),
                                 quoteDepth = if (name == "blockquote") blockquoteDepth else maxOf(st.quoteDepth, blockquoteDepth)
                             )
                         }
@@ -5826,6 +6355,10 @@ private object ChapterXhtmlParser {
                 }
                 in BLOCK_TAGS -> {
                     flushBlock()
+                    if (name == "li") {
+                        if (liDepth > 0) liDepth--
+                        pendingListMarker = null
+                    }
                     if (name == "blockquote" && blockquoteDepth > 0) blockquoteDepth--
                     if (name == "center" && centerDepth > 0) centerDepth--
                     if (name in WRAPPER_TAGS && wrapperIndentStack.isNotEmpty()) wrapperIndentStack.removeLast()
@@ -5906,10 +6439,11 @@ private object ChapterXhtmlParser {
                     tag == "blockquote" || activeBlockStyle.quoteDepth > 0 -> {
                         EpubBlock.BlockQuote(blockId, text, spans, activeBlockStyle, anchors, charOffset)
                     }
-                    tag == "li" -> {
-                        val depth = (listCounters.size - 1).coerceAtLeast(0)
-                        val counter = listCounters.lastOrNull()
-                        val marker = formatListMarker(counter, activeBlockStyle.listStyleType, depth)
+                    tag == "li" || pendingListMarker != null -> {
+                        val markerPair = pendingListMarker
+                        pendingListMarker = null
+                        val depth = markerPair?.second ?: (listCounters.size - 1).coerceAtLeast(0)
+                        val marker = markerPair?.first ?: formatListMarker(listCounters.lastOrNull(), activeBlockStyle.listStyleType, depth)
                         EpubBlock.ListItem(blockId, marker, text, spans, depth, activeBlockStyle, anchors, charOffset)
                     }
                     tag == "pre" -> {
@@ -6278,7 +6812,7 @@ internal fun decodeHtmlEntities(text: String): String {
 ```
 
 <a id="appsrcmainjavacomyuedureaderengineimportservicekt"></a>
-## 16. `app/src/main/java/com/yuedu/reader/engine/ImportService.kt`
+## 17. `app/src/main/java/com/yuedu/reader/engine/ImportService.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -6559,7 +7093,7 @@ class RealImportService(
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginenativeengineskt"></a>
-## 17. `app/src/main/java/com/yuedu/reader/engine/NativeEngines.kt`
+## 18. `app/src/main/java/com/yuedu/reader/engine/NativeEngines.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -7058,7 +7592,7 @@ class WebDavSyncEngine(
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginereaderenginekt"></a>
-## 18. `app/src/main/java/com/yuedu/reader/engine/ReaderEngine.kt`
+## 19. `app/src/main/java/com/yuedu/reader/engine/ReaderEngine.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -7067,6 +7601,23 @@ import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
+
+/**
+ * Stable identity key for a laid-out page across horizontal paging, vertical slicing,
+ * and `Picture` / bitmap caches. Always includes [chapterIndex] so identically formatted
+ * pages from different chapters never collide.
+ */
+data class PageKey(
+    val chapterIndex: Int,
+    val pageIndex: Int,
+    val layoutRevision: Int
+)
+
+/** Explicit result returned by suspending navigation requests (replaces 500ms fallback timers). */
+sealed interface NavResult {
+    data class Arrived(val position: ReadingPosition) : NavResult
+    data class Failed(val reason: String) : NavResult
+}
 
 /**
  * Screen- and font-size-independent reading position locator.
@@ -7157,8 +7708,8 @@ data class ReadingPosition(
 
 /**
  * Pure reader preferences passed to layout & rendering.
- * [fontKey] identifies the active typeface (e.g. "serif", "sans", or imported file path)
- * and is included in layout cache keys so font switches trigger re-measurement immediately.
+ * Note: theme/colors are intentionally kept out of [LayoutKey] so switching themes
+ * only repaints display lists without clearing pagination caches.
  */
 data class ReaderPreferences(
     val fontSizeSp: Float = 18f,
@@ -7172,7 +7723,8 @@ data class ReaderPreferences(
     val longPressSelect: Boolean = true,
     val fontKey: String = FONT_SERIF,
     val fontFilePath: String? = null,
-    val themeIndex: Int = 0
+    val themeIndex: Int = 0,
+    val useBookStyles: Boolean = true
 ) {
     companion object {
         const val FONT_SERIF = "serif"
@@ -7207,7 +7759,8 @@ data class TocItem(
 data class ScrollCommand(
     val seq: Long,
     val chapterIndex: Int,
-    val targetCharOffsetCp: Int = 0
+    val targetCharOffsetCp: Int = 0,
+    val targetSliceIndex: Int = 0
 )
 
 /** Explicit lifecycle state of the reader engine for loading/progress feedback. */
@@ -7218,6 +7771,12 @@ sealed interface EngineState {
     data class Failed(val reason: String) : EngineState
 }
 
+/** A single page entry inside the horizontal pager window. */
+data class PagerPageItem(
+    val key: PageKey,
+    val fragment: PageFragmentResult
+)
+
 /** Immutable viewport layout output consumed by the UI renderer (no Composable in engine). */
 data class ReaderRenderState(
     val isVerticalScroll: Boolean = false,
@@ -7227,6 +7786,10 @@ data class ReaderRenderState(
     val visiblePages: List<PageFragmentResult> = emptyList(),
     val prevPages: List<PageFragmentResult> = emptyList(),
     val nextPages: List<PageFragmentResult> = emptyList(),
+    val prevChapterIndex: Int = chapterIndex,
+    val prevPageIndex: Int = 0,
+    val nextChapterIndex: Int = chapterIndex,
+    val nextPageIndex: Int = 0,
     val scrollChunks: List<ScrollChunkData> = emptyList(),
     val scrollCommand: ScrollCommand? = null,
     val layoutRevision: Int = 0,
@@ -7239,7 +7802,9 @@ data class ScrollChunkData(
     val chapterIndex: Int,
     val chapterTitle: String,
     val totalCodePoints: Int,
-    val fragment: PageFragmentResult
+    val fragment: PageFragmentResult,
+    val sliceIndex: Int = 0,
+    val pageKey: PageKey = PageKey(chapterIndex, sliceIndex, 0)
 )
 
 interface ReaderEngine {
@@ -7266,12 +7831,30 @@ sealed interface OpenResult {
 interface BookSession : AutoCloseable {
     val bookId: String
     val toc: List<TocItem>
+    val tocState: StateFlow<List<TocItem>>
+        get() = kotlinx.coroutines.flow.MutableStateFlow(toc)
     val position: StateFlow<ReadingPosition>
     val selection: StateFlow<TextSelection?>
     val renderState: StateFlow<ReaderRenderState>
     val preferences: StateFlow<ReaderPreferences>
     val engineState: StateFlow<EngineState>
         get() = _defaultReadyState
+
+    /**
+     * Suspends until the target page/slice is laid out and ready to render.
+     * A newer call cancels any in-flight previous navigation request.
+     */
+    suspend fun goTo(target: Locator): NavResult =
+        runCatching {
+            goTo(target, userInitiated = true)
+            NavResult.Arrived(position.value)
+        }.getOrElse { NavResult.Failed(it.message ?: "Navigation failed") }
+
+    suspend fun goToTocItemSuspending(tocItem: TocItem): NavResult =
+        runCatching {
+            goToTocItem(tocItem)
+            NavResult.Arrived(position.value)
+        }.getOrElse { NavResult.Failed(it.message ?: "TOC navigation failed") }
 
     fun goTo(locator: Locator, userInitiated: Boolean = true)
     fun goToTocItem(tocItem: TocItem)
@@ -7282,6 +7865,9 @@ interface BookSession : AutoCloseable {
     fun onScrollChanged(chapterIndex: Int, scrollFraction: Float)
     fun onScrollOffsetChanged(chapterIndex: Int, scrollOffsetPx: Int) {
         onScrollChanged(chapterIndex, 0f)
+    }
+    fun onVisibleSlice(chapterIndex: Int, sliceIndex: Int, offsetPx: Int) {
+        onScrollOffsetChanged(chapterIndex, offsetPx)
     }
     fun consumeScrollCommand(seq: Long) {}
     fun readImageBytes(entryPath: String): ByteArray? = null
@@ -7298,8 +7884,234 @@ fun interface BookSessionFactory {
 private val _defaultReadyState: StateFlow<EngineState> = kotlinx.coroutines.flow.MutableStateFlow(EngineState.Ready)
 ```
 
+<a id="appsrcmainjavacomyuedureaderenginereaderpalettekt"></a>
+## 20. `app/src/main/java/com/yuedu/reader/engine/ReaderPalette.kt`
+
+```kotlin
+package com.yuedu.reader.engine
+
+import kotlin.math.pow
+
+/** Semantic color roles shared between layout display lists, Compose UI, and Android Canvas painter. */
+enum class ColorRole {
+    BACKGROUND,
+    TEXT,
+    TEXT_SECONDARY,
+    LINK,
+    SELECTION,
+    HANDLE,
+    CODE_BACKGROUND,
+    RULE,
+    TABLE_HEADER,
+    PLACEHOLDER
+}
+
+/**
+ * Color token stored inside immutable [DrawItem] display lists so theme changes
+ * only require repainting without re-paginating or clearing layout caches.
+ */
+sealed interface InkColor {
+    data class Role(val role: ColorRole) : InkColor
+    data class Book(val argb: Long, val on: Long? = null) : InkColor
+}
+
+/**
+ * Single source of truth for reading theme palettes (zero Compose dependencies).
+ */
+data class ReaderPalette(
+    val id: String,
+    val isDark: Boolean,
+    val background: Int,
+    val text: Int,
+    val textSecondary: Int,
+    val link: Int,
+    val selection: Int,
+    val handle: Int,
+    val codeBackground: Int,
+    val rule: Int,
+    val tableHeader: Int,
+    val placeholder: Int
+) {
+    fun colorFor(role: ColorRole): Int = when (role) {
+        ColorRole.BACKGROUND -> background
+        ColorRole.TEXT -> text
+        ColorRole.TEXT_SECONDARY -> textSecondary
+        ColorRole.LINK -> link
+        ColorRole.SELECTION -> selection
+        ColorRole.HANDLE -> handle
+        ColorRole.CODE_BACKGROUND -> codeBackground
+        ColorRole.RULE -> rule
+        ColorRole.TABLE_HEADER -> tableHeader
+        ColorRole.PLACEHOLDER -> placeholder
+    }
+
+    /**
+     * Resolves an [InkColor] against this palette:
+     * - [InkColor.Role] always maps directly to the semantic palette entry.
+     * - [InkColor.Book] keeps the original book color on light themes.
+     *   On dark / eye-care themes, only adjusts when contrast against its actual background
+     *   ([InkColor.Book.on] or this palette's [background]) is below 4.5:1.
+     */
+    fun resolve(ink: InkColor, isForeground: Boolean = true): Int = when (ink) {
+        is InkColor.Role -> colorFor(ink.role)
+        is InkColor.Book -> {
+            if (!isForeground) {
+                if (isDark && isLightColor(ink.argb)) 0x00000000 else ink.argb.toInt()
+            } else if (!isDark && id != "eye_care") {
+                // Light/warm themes preserve original book colors by default.
+                ink.argb.toInt()
+            } else {
+                val effectiveBg = ink.on ?: (background.toLong() and 0xFFFFFFFFL)
+                adaptForContrast(ink.argb, text.toLong() and 0xFFFFFFFFL, effectiveBg).toInt()
+            }
+        }
+    }
+
+    companion object {
+        val LIGHT = ReaderPalette(
+            id = "light",
+            isDark = false,
+            background = 0xFFFFFFFF.toInt(),
+            text = 0xFF1F1F1F.toInt(),
+            textSecondary = 0xFF444746.toInt(),
+            link = 0xFF0B57D0.toInt(),
+            selection = 0x3D0B57D0.toInt(),
+            handle = 0xFF0B57D0.toInt(),
+            codeBackground = 0x101F1F1F.toInt(),
+            rule = 0x381F1F1F.toInt(),
+            tableHeader = 0x121F1F1F.toInt(),
+            placeholder = 0xFF757575.toInt()
+        )
+
+        val WARM = ReaderPalette(
+            id = "warm",
+            isDark = false,
+            background = 0xFFFBF0D9.toInt(),
+            text = 0xFF3C3022.toInt(),
+            textSecondary = 0xFF5E4E3B.toInt(),
+            link = 0xFF0B57D0.toInt(),
+            selection = 0x3D0B57D0.toInt(),
+            handle = 0xFF0B57D0.toInt(),
+            codeBackground = 0x123C3022.toInt(),
+            rule = 0x383C3022.toInt(),
+            tableHeader = 0x143C3022.toInt(),
+            placeholder = 0xFF7A6A56.toInt()
+        )
+
+        val EYE_CARE = ReaderPalette(
+            id = "eye_care",
+            isDark = false,
+            background = 0xFFE3F0DF.toInt(),
+            text = 0xFF1B2A18.toInt(),
+            textSecondary = 0xFF3B4D37.toInt(),
+            link = 0xFF0B57D0.toInt(),
+            selection = 0x3D0B57D0.toInt(),
+            handle = 0xFF0B57D0.toInt(),
+            codeBackground = 0x121B2A18.toInt(),
+            rule = 0x381B2A18.toInt(),
+            tableHeader = 0x141B2A18.toInt(),
+            placeholder = 0xFF5F705B.toInt()
+        )
+
+        val DARK = ReaderPalette(
+            id = "dark",
+            isDark = true,
+            background = 0xFF131314.toInt(),
+            text = 0xFFE3E3E3.toInt(),
+            textSecondary = 0xFFC4C7C5.toInt(),
+            link = 0xFFA8C7FA.toInt(),
+            selection = 0x52A8C7FA.toInt(),
+            handle = 0xFFA8C7FA.toInt(),
+            codeBackground = 0x1AE3E3E3.toInt(),
+            rule = 0x38E3E3E3.toInt(),
+            tableHeader = 0x14E3E3E3.toInt(),
+            placeholder = 0xFF9AA0A6.toInt()
+        )
+
+        val ALL: List<ReaderPalette> = listOf(LIGHT, WARM, EYE_CARE, DARK)
+
+        fun forIndex(themeIndex: Int): ReaderPalette = ALL.getOrElse(themeIndex) { LIGHT }
+
+        /**
+         * Single authoritative function determining effective dark mode and reader theme index
+         * from (readerThemeIndex, darkModeSetting, isSystemDark).
+         * - darkModeSetting: 0 = follow system, 1 = force light, 2 = force dark.
+         */
+        fun resolveEffectiveDark(darkModeSetting: Int, isSystemDark: Boolean): Boolean = when (darkModeSetting) {
+            1 -> false
+            2 -> true
+            else -> isSystemDark
+        }
+
+        fun resolveEffectiveThemeIndex(
+            readerThemeIndex: Int,
+            darkModeSetting: Int,
+            isSystemDark: Boolean
+        ): Int {
+            val isDark = resolveEffectiveDark(darkModeSetting, isSystemDark)
+            return if (isDark && readerThemeIndex == 0) 3 else readerThemeIndex.coerceIn(0, ALL.lastIndex)
+        }
+
+        fun isLightColor(argb: Long): Boolean {
+            val r = ((argb shr 16) and 0xFF).toInt()
+            val g = ((argb shr 8) and 0xFF).toInt()
+            val b = (argb and 0xFF).toInt()
+            return (0.299 * r + 0.587 * g + 0.114 * b) > 200
+        }
+
+        fun relativeLuminance(argb: Long): Double {
+            fun ch(c: Int): Double {
+                val s = c / 255.0
+                return if (s <= 0.03928) s / 12.92 else ((s + 0.055) / 1.055).pow(2.4)
+            }
+            val r = ((argb shr 16) and 0xFF).toInt()
+            val g = ((argb shr 8) and 0xFF).toInt()
+            val b = (argb and 0xFF).toInt()
+            return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
+        }
+
+        fun contrastRatio(l1: Double, l2: Double): Double {
+            val lighter = maxOf(l1, l2)
+            val darker = minOf(l1, l2)
+            return (lighter + 0.05) / (darker + 0.05)
+        }
+
+        /**
+         * Adjusts [fgArgb] toward [fallbackFgArgb] only when contrast ratio against [bgArgb]
+         * is below 4.5:1. Preserves readable colors verbatim (including white text on dark backgrounds).
+         */
+        fun adaptForContrast(fgArgb: Long, fallbackFgArgb: Long, bgArgb: Long): Long {
+            val bgLum = relativeLuminance(bgArgb)
+            val fgLum = relativeLuminance(fgArgb)
+            if (contrastRatio(fgLum, bgLum) >= 4.5) return fgArgb
+
+            val a = (fgArgb shr 24) and 0xFF
+            val r = ((fgArgb shr 16) and 0xFF).toInt()
+            val g = ((fgArgb shr 8) and 0xFF).toInt()
+            val b = (fgArgb and 0xFF).toInt()
+            val targetR = ((fallbackFgArgb shr 16) and 0xFF).toInt()
+            val targetG = ((fallbackFgArgb shr 8) and 0xFF).toInt()
+            val targetB = (fallbackFgArgb and 0xFF).toInt()
+
+            var mix = 0.2f
+            while (mix <= 1.0f) {
+                val nr = (r + (targetR - r) * mix).toInt().coerceIn(0, 255)
+                val ng = (g + (targetG - g) * mix).toInt().coerceIn(0, 255)
+                val nb = (b + (targetB - b) * mix).toInt().coerceIn(0, 255)
+                val candidate = (a shl 24) or (nr.toLong() shl 16) or (ng.toLong() shl 8) or nb.toLong()
+                if (contrastRatio(relativeLuminance(candidate), bgLum) >= 4.5) {
+                    return candidate
+                }
+                mix += 0.15f
+            }
+            return fallbackFgArgb
+        }
+    }
+}
+```
+
 <a id="appsrcmainjavacomyuedureaderenginerealreaderenginekt"></a>
-## 19. `app/src/main/java/com/yuedu/reader/engine/RealReaderEngine.kt`
+## 21. `app/src/main/java/com/yuedu/reader/engine/RealReaderEngine.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -7322,6 +8134,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -7469,7 +8283,13 @@ class RealReaderEngine(
                 val bookId = canonicalBookId?.takeIf(String::isNotBlank)
                     ?: ImportHashHelper.sha256(bookFile)
                 onStage?.invoke("正在准备阅读环境…")
-                val session = RealBookSession(bookId, bookFile, result.archive, textShaperFactory())
+                val session = RealBookSession(
+                    bookId = bookId,
+                    bookFile = bookFile,
+                    lazyArchive = result.archive,
+                    shaper = textShaperFactory(),
+                    onClosed = { id -> sessions.remove(id) }
+                )
                 sessions[bookId] = session
                 OpenResult.Success(session, result.archive.metadata)
             }
@@ -7488,9 +8308,9 @@ private data class LayoutKey(
     val density: Float,
     val fontSizeSp: Float,
     val lineHeightMultiplier: Float,
-    val themeIndex: Int,
     val isVerticalScroll: Boolean,
-    val fontKey: String
+    val fontKey: String,
+    val useBookStyles: Boolean = true
 )
 
 private data class ViewportState(
@@ -7500,16 +8320,16 @@ private data class ViewportState(
     val isDual: Boolean
 )
 
-/** Theme color lookup helper kept free of Composable dependencies. */
+/** Thin compatibility wrapper delegating to [ReaderPalette]. */
 object ReaderThemePalette {
     data class ThemeArgb(val bgArgb: Long, val fgArgb: Long)
 
-    val themes = listOf(
-        ThemeArgb(0xFFFFFFFFL, 0xFF1F1F1FL), // Light
-        ThemeArgb(0xFFFBF0D9L, 0xFF3C3022L), // Warm
-        ThemeArgb(0xFFE3F0DFL, 0xFF1B2A18L), // Eye-care
-        ThemeArgb(0xFF131314L, 0xFFC4C7C5L)  // Dark
-    )
+    val themes: List<ThemeArgb> = ReaderPalette.ALL.map { p ->
+        ThemeArgb(
+            bgArgb = p.background.toLong() and 0xFFFFFFFFL,
+            fgArgb = p.text.toLong() and 0xFFFFFFFFL
+        )
+    }
 
     fun argbFor(themeIndex: Int): ThemeArgb = themes.getOrElse(themeIndex) { themes.first() }
 }
@@ -7518,7 +8338,8 @@ private class RealBookSession(
     override val bookId: String,
     private val bookFile: File,
     private val lazyArchive: EpubPackageParser.LazyEpubArchive,
-    private val shaper: TextShaper
+    private val shaper: TextShaper,
+    private val onClosed: (String) -> Unit = {}
 ) : BookSession {
     @Volatile
     private var closed = false
@@ -7551,7 +8372,9 @@ private class RealBookSession(
         }
     }
 
-    override val toc: List<TocItem> = lazyArchive.toc
+    private val _tocState = MutableStateFlow(lazyArchive.toc)
+    override val tocState: StateFlow<List<TocItem>> = _tocState.asStateFlow()
+    override val toc: List<TocItem> get() = _tocState.value
 
     private val _preferences = MutableStateFlow(ReaderPreferences())
     override val preferences: StateFlow<ReaderPreferences> = _preferences.asStateFlow()
@@ -7597,6 +8420,8 @@ private class RealBookSession(
     private var layoutGeneration = 0
     @Volatile
     private var layoutRevision = 0
+    private val commandMutex = Mutex()
+    private val chapterLayoutJobs = ConcurrentHashMap<Int, Job>()
     private var layoutJob: Job? = null
 
     @Volatile
@@ -7607,8 +8432,9 @@ private class RealBookSession(
     // All mutable caches are touched strictly on layoutDispatcher (or read via ConcurrentHashMap).
     private val chapterCache = ConcurrentHashMap<Int, EpubChapter>()
     private val chapterTableCache = ConcurrentHashMap<Int, ChapterLayoutTable>()
-    private val scrollChunkCache = ConcurrentHashMap<Int, ScrollChunkData>()
+    private val scrollSliceCache = ConcurrentHashMap<Int, List<ScrollChunkData>>()
     private val chapterJoinedText = ConcurrentHashMap<Int, String>()
+    private val chapterCodePointIndex = ConcurrentHashMap<Int, CodePointIndex>()
     private val chapterBlocksById = ConcurrentHashMap<String, EpubBlock>()
 
     private val chapterCount: Int get() = lazyArchive.spinePaths.size
@@ -7638,8 +8464,11 @@ private class RealBookSession(
         val ch = lazyArchive.getOrParseChapter(chapterIndex) ?: return null
         chapterCache[chapterIndex] = ch
         // Unified offset text: excludes image alt so charOffset matches joined text strictly!
-        chapterJoinedText[chapterIndex] = ch.offsetJoinedText
+        val joined = ch.offsetJoinedText
+        chapterJoinedText[chapterIndex] = joined
+        chapterCodePointIndex[chapterIndex] = CodePointIndex(joined)
         ch.blocks.forEach { block -> chapterBlocksById[block.id] = block }
+        resolveTocFragmentsForChapter(chapterIndex, ch)
         return ch
     }
 
@@ -7651,23 +8480,42 @@ private class RealBookSession(
             density = viewport.density,
             fontSizeSp = prefs.fontSizeSp,
             lineHeightMultiplier = prefs.lineHeightMultiplier,
-            themeIndex = prefs.themeIndex,
             isVerticalScroll = prefs.isVerticalScroll,
-            fontKey = prefs.fontKey
+            fontKey = prefs.fontKey,
+            useBookStyles = prefs.useBookStyles
         )
     }
 
     private fun buildSpace(key: LayoutKey): ConstraintSpace {
-        val theme = ReaderThemePalette.argbFor(key.themeIndex)
+        val base = ReaderPalette.LIGHT
         return ConstraintSpace(
             widthPx = key.contentWidthPx,
             heightPx = key.contentHeightPx,
             density = key.density,
             fontSizePx = key.fontSizeSp * key.density,
             lineHeightMultiplier = key.lineHeightMultiplier,
-            themeFgArgb = theme.fgArgb,
-            themeBgArgb = theme.bgArgb
+            themeFgArgb = base.text.toLong() and 0xFFFFFFFFL,
+            themeBgArgb = base.background.toLong() and 0xFFFFFFFFL,
+            ignoreBreaksAndOrphans = key.isVerticalScroll,
+            useBookStyles = key.useBookStyles
         )
+    }
+
+    private fun resolveTocFragmentsForChapter(chapterIndex: Int, ch: EpubChapter) {
+        val currentToc = _tocState.value
+        var changed = false
+        val updated = currentToc.map { item ->
+            if (item.index == chapterIndex && item.fragment.isNotBlank() && item.charOffset == 0) {
+                val block = ch.blocks.firstOrNull { item.fragment in it.anchorIds }
+                if (block != null && block.charOffset != 0) {
+                    changed = true
+                    item.copy(charOffset = block.charOffset)
+                } else item
+            } else item
+        }
+        if (changed) {
+            _tocState.value = updated
+        }
     }
 
     private fun windowChapters(center: Int): List<Int> {
@@ -7691,58 +8539,58 @@ private class RealBookSession(
         val safeTargetCh = targetChapter.coerceIn(0, chapterCount - 1)
         val needWindow = windowChapters(safeTargetCh)
         val hasAllWindow = needWindow.all { ch ->
-            if (desiredKey.isVerticalScroll) scrollChunkCache.containsKey(ch)
+            if (desiredKey.isVerticalScroll) scrollSliceCache.containsKey(ch)
             else chapterTableCache.containsKey(ch)
         }
-        if (desiredKey == appliedLayoutKey && hasAllWindow) {
+        val keyChanged = desiredKey != appliedLayoutKey
+        if (!keyChanged && hasAllWindow) {
             resolvePendingAnchorIfNeeded(safeTargetCh)
             val resolvedPage = findPageForOffsetFromCache(safeTargetCh, anchorOffsetCp)
             if (emitScrollCmd && desiredKey.isVerticalScroll) {
-                pendingScrollCommand = ScrollCommand(++scrollCommandSeq, safeTargetCh, anchorOffsetCp)
+                val sliceIdx = findSliceForOffset(safeTargetCh, anchorOffsetCp)
+                pendingScrollCommand = ScrollCommand(++scrollCommandSeq, safeTargetCh, anchorOffsetCp, targetSliceIndex = sliceIdx)
             }
             publishPosition(safeTargetCh, resolvedPage, isUserNavigation = userInitiated)
             publishRenderState(isPaginating = false)
             return
         }
 
-        val gen = ++layoutGeneration
-        val keyChanged = desiredKey != appliedLayoutKey
-        layoutJob?.cancel()
-        _engineState.value = EngineState.Paginating
-        publishRenderState(isPaginating = true)
+        // Only cancel & invalidate caches when LayoutKey actually changed.
+        // Scrolling within the same LayoutKey never cancels ongoing prefetch jobs.
+        val gen = if (keyChanged) ++layoutGeneration else layoutGeneration
+        if (keyChanged) {
+            layoutJob?.cancel()
+            chapterLayoutJobs.values.forEach { it.cancel() }
+            chapterLayoutJobs.clear()
+        }
+        val hasTargetCached = if (desiredKey.isVerticalScroll) {
+            scrollSliceCache.containsKey(safeTargetCh)
+        } else {
+            chapterTableCache.containsKey(safeTargetCh)
+        }
+        if (keyChanged || !hasTargetCached) {
+            _engineState.value = EngineState.Paginating
+            publishRenderState(isPaginating = true)
+        }
 
-        layoutJob = sessionScope.launch {
+        val job = sessionScope.launch {
             if (closed || gen != layoutGeneration) return@launch
-            if (keyChanged) {
-                chapterTableCache.clear()
-                scrollChunkCache.clear()
-                layoutRevision++
-            }
             val space = buildSpace(desiredKey)
-            val infSpace = space.copy(heightPx = Float.POSITIVE_INFINITY)
-
-            // Prioritize target chapter FIRST so screen shows immediately!
             val ordered = listOf(safeTargetCh) + needWindow.filter { it != safeTargetCh }
+            var swappedRevision = false
+
             for (chIdx in ordered) {
                 if (closed || gen != layoutGeneration) return@launch
+                if (!keyChanged && chapterLayoutJobs[chIdx]?.isActive == true && chIdx != safeTargetCh) {
+                    continue
+                }
                 val ch = loadChapter(chIdx) ?: continue
                 if (chIdx == safeTargetCh) {
                     resolvePendingAnchorIfNeeded(chIdx)
                 }
+
                 if (desiredKey.isVerticalScroll) {
-                    if (!scrollChunkCache.containsKey(chIdx)) {
-                        val frag = layoutEngine.layout(chIdx, ch.blocks, infSpace, BreakToken(0, 0))
-                        if (closed || gen != layoutGeneration) return@launch
-                        scrollChunkCache[chIdx] = ScrollChunkData(
-                            key = "scroll-ch-$chIdx",
-                            chapterIndex = chIdx,
-                            chapterTitle = ch.title,
-                            totalCodePoints = ch.textLength.coerceAtLeast(1),
-                            fragment = frag
-                        )
-                    }
-                } else {
-                    if (!chapterTableCache.containsKey(chIdx)) {
+                    if (keyChanged || !scrollSliceCache.containsKey(chIdx)) {
                         val table = layoutEngine.paginateChapter(
                             chapterIndex = chIdx,
                             blocks = ch.blocks,
@@ -7750,14 +8598,51 @@ private class RealBookSession(
                             shouldCancel = { closed || gen != layoutGeneration }
                         )
                         if (closed || gen != layoutGeneration) return@launch
+                        val nextRev = if (keyChanged && !swappedRevision) layoutRevision + 1 else layoutRevision
+                        val slices = table.pages.mapIndexed { sIdx, page ->
+                            ScrollChunkData(
+                                key = "scroll-ch-$chIdx-s-$sIdx",
+                                chapterIndex = chIdx,
+                                chapterTitle = ch.title,
+                                totalCodePoints = ch.textLength.coerceAtLeast(1),
+                                fragment = page,
+                                sliceIndex = sIdx,
+                                pageKey = PageKey(chIdx, sIdx, nextRev)
+                            )
+                        }
+                        if (keyChanged && !swappedRevision) {
+                            // Retain old pagination until the new target chapter finishes, then swap atomically.
+                            chapterTableCache.clear()
+                            scrollSliceCache.clear()
+                            layoutRevision = nextRev
+                            swappedRevision = true
+                        }
+                        scrollSliceCache[chIdx] = slices
+                    }
+                } else {
+                    if (keyChanged || !chapterTableCache.containsKey(chIdx)) {
+                        val table = layoutEngine.paginateChapter(
+                            chapterIndex = chIdx,
+                            blocks = ch.blocks,
+                            space = space,
+                            shouldCancel = { closed || gen != layoutGeneration }
+                        )
+                        if (closed || gen != layoutGeneration) return@launch
+                        if (keyChanged && !swappedRevision) {
+                            chapterTableCache.clear()
+                            scrollSliceCache.clear()
+                            layoutRevision++
+                            swappedRevision = true
+                        }
                         chapterTableCache[chIdx] = table
                     }
                 }
-                // Publish immediately once target chapter finishes before prefetching neighbors!
+
                 if (chIdx == safeTargetCh) {
                     appliedLayoutKey = desiredKey
                     if (emitScrollCmd && desiredKey.isVerticalScroll) {
-                        pendingScrollCommand = ScrollCommand(++scrollCommandSeq, chIdx, anchorOffsetCp)
+                        val sliceIdx = findSliceForOffset(chIdx, anchorOffsetCp)
+                        pendingScrollCommand = ScrollCommand(++scrollCommandSeq, chIdx, anchorOffsetCp, targetSliceIndex = sliceIdx)
                     }
                     val pageIdx = if (pendingGoToLastPage && !desiredKey.isVerticalScroll) {
                         pendingGoToLastPage = false
@@ -7781,6 +8666,9 @@ private class RealBookSession(
             _engineState.value = EngineState.Ready
             publishRenderState(isPaginating = false)
         }
+        chapterLayoutJobs[safeTargetCh] = job
+        if (keyChanged) layoutJob = job
+        job.invokeOnCompletion { chapterLayoutJobs.remove(safeTargetCh, job) }
     }
 
     private fun resolvePendingAnchorIfNeeded(chapterIdx: Int) {
@@ -7798,14 +8686,17 @@ private class RealBookSession(
         if (probeSource.isNotBlank()) {
             val joined = chapterJoinedText[chapterIdx].orEmpty()
             val probe = probeSource.take(12)
-            val probeUtf16 = ChineseTextLayout.codePointToUtf16Index(joined, anchorOffsetCp)
+            val cpIdx = chapterCodePointIndex[chapterIdx]
+            val probeUtf16 = cpIdx?.codePointToUtf16(anchorOffsetCp)
+                ?: ChineseTextLayout.codePointToUtf16Index(joined, anchorOffsetCp)
             val atOffset = if (probeUtf16 in joined.indices) {
                 joined.substring(probeUtf16, (probeUtf16 + probe.length).coerceAtMost(joined.length))
             } else ""
             if (atOffset != probe) {
                 val foundUtf16 = joined.indexOf(probe)
                 if (foundUtf16 >= 0) {
-                    anchorOffsetCp = ChineseTextLayout.utf16ToCodePointIndex(joined, foundUtf16)
+                    anchorOffsetCp = cpIdx?.utf16ToCodePoint(foundUtf16)
+                        ?: ChineseTextLayout.utf16ToCodePointIndex(joined, foundUtf16)
                 } else if (pendingLocatorProgression > 0f && anchorOffsetCp > ch.textLength) {
                     anchorOffsetCp = (ch.textLength * pendingLocatorProgression).toInt().coerceIn(0, ch.textLength)
                 }
@@ -7827,16 +8718,30 @@ private class RealBookSession(
         return ((startBytes + chBytes * inChapterFrac) / lazyArchive.totalEstimatedBytes).toFloat().coerceIn(0f, 1f)
     }
 
-    /** Extracts surrounding snippet strictly using Unicode code-point offsets & unified offset text. */
+    /** Extracts surrounding snippet strictly using O(log p) [CodePointIndex]. */
     private fun extractBeforeAfterCp(chapterIdx: Int, codePointOffset: Int): Pair<String, String> {
         val joined = chapterJoinedText[chapterIdx].orEmpty()
         if (joined.isEmpty()) return "" to ""
-        val utf16Idx = ChineseTextLayout.codePointToUtf16Index(joined, codePointOffset)
+        val cpIdx = chapterCodePointIndex[chapterIdx]
+        val utf16Idx = cpIdx?.codePointToUtf16(codePointOffset)
+            ?: ChineseTextLayout.codePointToUtf16Index(joined, codePointOffset)
         val beforeStartCp = (codePointOffset - 32).coerceAtLeast(0)
-        val beforeStartUtf16 = ChineseTextLayout.codePointToUtf16Index(joined, beforeStartCp)
+        val beforeStartUtf16 = cpIdx?.codePointToUtf16(beforeStartCp)
+            ?: ChineseTextLayout.codePointToUtf16Index(joined, beforeStartCp)
         val afterEndCp = codePointOffset + 32
-        val afterEndUtf16 = ChineseTextLayout.codePointToUtf16Index(joined, afterEndCp)
+        val afterEndUtf16 = cpIdx?.codePointToUtf16(afterEndCp)
+            ?: ChineseTextLayout.codePointToUtf16Index(joined, afterEndCp)
         return joined.substring(beforeStartUtf16, utf16Idx) to joined.substring(utf16Idx, afterEndUtf16)
+    }
+
+    private fun findSliceForOffset(chapterIdx: Int, codePointOffset: Int): Int {
+        val slices = scrollSliceCache[chapterIdx] ?: return 0
+        if (slices.isEmpty()) return 0
+        val target = codePointOffset.coerceAtLeast(0)
+        for (i in slices.indices) {
+            if (target < slices[i].fragment.endCharOffset || i == slices.lastIndex) return i
+        }
+        return 0
     }
 
     private fun findPageForOffsetFromCache(chapterIdx: Int, codePointOffset: Int): Int {
@@ -7866,10 +8771,9 @@ private class RealBookSession(
         }
         val progress = computeProgress(safeChapter, anchorOffsetCp)
 
-        val tocTitle = lazyArchive.tocEntries
-            .lastOrNull { it.chapterIndex == safeChapter && (anchorFragment.isBlank() || it.fragment == anchorFragment) }
+        val tocTitle = _tocState.value
+            .lastOrNull { it.index < safeChapter || (it.index == safeChapter && it.charOffset <= anchorOffsetCp) }
             ?.title
-            ?: lazyArchive.tocEntries.lastOrNull { it.chapterIndex <= safeChapter }?.title
             ?: chapterCache[safeChapter]?.title
             ?: "第 ${safeChapter + 1} 章"
 
@@ -7900,17 +8804,25 @@ private class RealBookSession(
         val prefs = _preferences.value
         val isDual = viewport.isDual && !prefs.isVerticalScroll
         if (prefs.isVerticalScroll) {
-            // Keep keys strictly stable across pending -> laid out transitions!
-            val chunks = (0 until chapterCount).map { idx ->
-                scrollChunkCache[idx] ?: ScrollChunkData(
-                    key = "scroll-ch-$idx",
-                    chapterIndex = idx,
-                    chapterTitle = chapterCache[idx]?.title
-                        ?: lazyArchive.tocEntries.firstOrNull { it.chapterIndex == idx }?.title
-                        ?: "第 ${idx + 1} 章",
-                    totalCodePoints = chapterCache[idx]?.textLength?.coerceAtLeast(1) ?: 1,
-                    fragment = PageFragmentResult(emptyList(), 0, 0, 0f, null)
-                )
+            // Each laid-out chapter expands into ~1-screen-high slices; pending chapters keep a stable placeholder key.
+            val chunks = ArrayList<ScrollChunkData>(chapterCount * 2)
+            for (idx in 0 until chapterCount) {
+                val slices = scrollSliceCache[idx]
+                if (!slices.isNullOrEmpty()) {
+                    chunks.addAll(slices)
+                } else {
+                    chunks += ScrollChunkData(
+                        key = "scroll-ch-$idx-s-0",
+                        chapterIndex = idx,
+                        chapterTitle = chapterCache[idx]?.title
+                            ?: _tocState.value.firstOrNull { it.index == idx }?.title
+                            ?: "第 ${idx + 1} 章",
+                        totalCodePoints = chapterCache[idx]?.textLength?.coerceAtLeast(1) ?: 1,
+                        fragment = PageFragmentResult(emptyList(), 0, 0, 0f, null),
+                        sliceIndex = 0,
+                        pageKey = PageKey(idx, 0, layoutRevision)
+                    )
+                }
             }
             _renderState.value = ReaderRenderState(
                 isVerticalScroll = true,
@@ -7934,9 +8846,13 @@ private class RealBookSession(
                 else listOfNotNull(pages.getOrNull(current.currentPage))
             } else emptyList()
 
+            var prevChIdx = -1
+            var prevPgIdx = -1
             val prevPages = when {
                 pages.isNotEmpty() && current.currentPage - step >= 0 -> {
                     val p = current.currentPage - step
+                    prevChIdx = current.chapterIndex
+                    prevPgIdx = p
                     if (isDual) listOfNotNull(pages.getOrNull(p), pages.getOrNull(p + 1))
                     else listOfNotNull(pages.getOrNull(p))
                 }
@@ -7944,6 +8860,8 @@ private class RealBookSession(
                     val prevChPages = chapterTableCache[current.chapterIndex - 1]?.pages.orEmpty()
                     if (prevChPages.isNotEmpty()) {
                         val p = if (isDual && prevChPages.size >= 2) prevChPages.lastIndex - (prevChPages.lastIndex % 2) else prevChPages.lastIndex
+                        prevChIdx = current.chapterIndex - 1
+                        prevPgIdx = p
                         if (isDual) listOfNotNull(prevChPages.getOrNull(p), prevChPages.getOrNull(p + 1))
                         else listOfNotNull(prevChPages.getOrNull(p))
                     } else emptyList()
@@ -7951,15 +8869,21 @@ private class RealBookSession(
                 else -> emptyList()
             }
 
+            var nextChIdx = -1
+            var nextPgIdx = -1
             val nextPages = when {
                 pages.isNotEmpty() && current.currentPage + step < pages.size -> {
                     val n = current.currentPage + step
+                    nextChIdx = current.chapterIndex
+                    nextPgIdx = n
                     if (isDual) listOfNotNull(pages.getOrNull(n), pages.getOrNull(n + 1))
                     else listOfNotNull(pages.getOrNull(n))
                 }
                 current.chapterIndex + 1 < chapterCount -> {
                     val nextChPages = chapterTableCache[current.chapterIndex + 1]?.pages.orEmpty()
                     if (nextChPages.isNotEmpty()) {
+                        nextChIdx = current.chapterIndex + 1
+                        nextPgIdx = 0
                         if (isDual) listOfNotNull(nextChPages.getOrNull(0), nextChPages.getOrNull(1))
                         else listOfNotNull(nextChPages.getOrNull(0))
                     } else emptyList()
@@ -7975,6 +8899,10 @@ private class RealBookSession(
                 visiblePages = visible,
                 prevPages = prevPages,
                 nextPages = nextPages,
+                prevChapterIndex = prevChIdx,
+                prevPageIndex = prevPgIdx,
+                nextChapterIndex = nextChIdx,
+                nextPageIndex = nextPgIdx,
                 scrollChunks = emptyList(),
                 scrollCommand = null,
                 layoutRevision = layoutRevision,
@@ -8024,7 +8952,7 @@ private class RealBookSession(
         }
 
         val isTargetCached = if (_preferences.value.isVerticalScroll) {
-            scrollChunkCache.containsKey(chapter)
+            scrollSliceCache.containsKey(chapter)
         } else {
             chapterTableCache.containsKey(chapter)
         }
@@ -8032,16 +8960,109 @@ private class RealBookSession(
             resolvePendingAnchorIfNeeded(chapter)
             val cachedPage = findPageForOffsetFromCache(chapter, anchorOffsetCp)
             if (_preferences.value.isVerticalScroll) {
-                pendingScrollCommand = ScrollCommand(++scrollCommandSeq, chapter, anchorOffsetCp)
+                val sliceIdx = findSliceForOffset(chapter, anchorOffsetCp)
+                pendingScrollCommand = ScrollCommand(++scrollCommandSeq, chapter, anchorOffsetCp, targetSliceIndex = sliceIdx)
             }
-            // Single logical publish when target chapter is already ready
             publishPosition(chapter, cachedPage, isUserNavigation = userInitiated)
             publishRenderState(isPaginating = false)
             scheduleLayout(chapter, anchorOffsetCp, userInitiated = userInitiated, emitScrollCmd = false)
         } else {
-            // Uncached target chapter: lay it out first, then emit ONE scroll command and publish once ready
             scheduleLayout(chapter, anchorOffsetCp, userInitiated = userInitiated, emitScrollCmd = true)
         }
+    }
+
+    /** Serialized suspending navigation returning [NavResult] when the target chapter/page is ready. */
+    override suspend fun goTo(target: Locator): NavResult = commandMutex.withLock {
+        if (closed) return@withLock NavResult.Failed("会话已关闭")
+        if (target.formatVersion > Locator.CURRENT_VERSION) {
+            return@withLock NavResult.Failed("Locator 版本不支持")
+        }
+        val byHref = if (target.href.isNotBlank()) {
+            lazyArchive.spinePaths.indexOfFirst { it.equals(target.href, ignoreCase = true) }
+        } else -1
+        val chapter = if (byHref >= 0) {
+            byHref
+        } else {
+            target.chapterId.removePrefix("chapter-").toIntOrNull()
+                ?.coerceIn(0, (chapterCount - 1).coerceAtLeast(0)) ?: return@withLock NavResult.Failed("章节无效")
+        }
+
+        anchorChapter = chapter
+        anchorOffsetCp = target.charOffset.coerceAtLeast(0)
+        anchorFragment = target.fragment
+        anchorBefore = target.before
+        anchorAfter = target.after
+        pendingLocatorAfter = target.after
+        pendingLocatorProgression = target.progression
+
+        if (!hasViewport) {
+            publishPosition(chapter, 0, isUserNavigation = true)
+            return@withLock NavResult.Arrived(_position.value)
+        }
+
+        return@withLock withContext(layoutDispatcher) {
+            if (closed) return@withContext NavResult.Failed("会话已关闭")
+            val ch = loadChapter(chapter) ?: return@withContext NavResult.Failed("无法解析章节")
+            resolvePendingAnchorIfNeeded(chapter)
+            val key = currentLayoutKey()
+            val space = buildSpace(key)
+            if (key.isVerticalScroll) {
+                val slices = scrollSliceCache[chapter] ?: run {
+                    val table = layoutEngine.paginateChapter(chapter, ch.blocks, space, shouldCancel = { closed })
+                    table.pages.mapIndexed { sIdx, page ->
+                        ScrollChunkData(
+                            key = "scroll-ch-$chapter-s-$sIdx",
+                            chapterIndex = chapter,
+                            chapterTitle = ch.title,
+                            totalCodePoints = ch.textLength.coerceAtLeast(1),
+                            fragment = page,
+                            sliceIndex = sIdx,
+                            pageKey = PageKey(chapter, sIdx, layoutRevision)
+                        )
+                    }.also { scrollSliceCache[chapter] = it }
+                }
+                val sliceIdx = findSliceForOffset(chapter, anchorOffsetCp)
+                appliedLayoutKey = key
+                pendingScrollCommand = ScrollCommand(++scrollCommandSeq, chapter, anchorOffsetCp, targetSliceIndex = sliceIdx)
+                publishPosition(chapter, sliceIdx, isUserNavigation = true)
+                _engineState.value = EngineState.Ready
+                publishRenderState(isPaginating = false)
+                NavResult.Arrived(_position.value)
+            } else {
+                val table = chapterTableCache[chapter] ?: layoutEngine.paginateChapter(
+                    chapterIndex = chapter,
+                    blocks = ch.blocks,
+                    space = space,
+                    shouldCancel = { closed }
+                ).also { chapterTableCache[chapter] = it }
+                appliedLayoutKey = key
+                val pageIdx = findPageForOffsetFromCache(chapter, anchorOffsetCp)
+                publishPosition(chapter, pageIdx, isUserNavigation = true)
+                _engineState.value = EngineState.Ready
+                publishRenderState(isPaginating = false)
+                NavResult.Arrived(_position.value)
+            }
+        }
+    }
+
+    override suspend fun goToTocItemSuspending(tocItem: TocItem): NavResult {
+        ensureOpen()
+        val chIdx = tocItem.index.coerceIn(0, (chapterCount - 1).coerceAtLeast(0))
+        val chHref = lazyArchive.spinePaths.getOrElse(chIdx) { "" }
+        val offset = if (tocItem.charOffset > 0) {
+            tocItem.charOffset
+        } else if (tocItem.fragment.isNotBlank()) {
+            chapterCache[chIdx]?.blocks?.firstOrNull { tocItem.fragment in it.anchorIds }?.charOffset ?: 0
+        } else 0
+        return goTo(
+            Locator(
+                chapterId = "chapter-$chIdx",
+                charOffset = offset,
+                progression = computeProgress(chIdx, offset),
+                href = chHref,
+                fragment = tocItem.fragment
+            )
+        )
     }
 
     override fun goToTocItem(tocItem: TocItem) {
@@ -8190,17 +9211,37 @@ private class RealBookSession(
         scheduleLayout(chapterIndex, offsetCp, userInitiated = false)
     }
 
-    /** Line-level vertical scroll tracking: converts exact Y offset to the code-point offset of the visible line. */
+    /** Line-level vertical scroll tracking: converts exact Y offset to code-point offset without cancelling prefetch. */
     override fun onScrollOffsetChanged(chapterIndex: Int, scrollOffsetPx: Int) {
         if (closed) return
-        val chunk = scrollChunkCache[chapterIndex] ?: return
-        val offsetCp = chunk.fragment.findCharOffsetAtY(scrollOffsetPx.toFloat())
+        val slices = scrollSliceCache[chapterIndex] ?: return
+        val firstSlice = slices.firstOrNull() ?: return
+        val offsetCp = firstSlice.fragment.findCharOffsetAtY(scrollOffsetPx.toFloat())
+        val chapterChanged = anchorChapter != chapterIndex
         if (anchorChapter == chapterIndex && anchorOffsetCp == offsetCp) return
         anchorChapter = chapterIndex
         anchorOffsetCp = offsetCp
         anchorFragment = ""
         publishPosition(chapterIndex, 0, isUserNavigation = true)
-        scheduleLayout(chapterIndex, offsetCp, userInitiated = false)
+        if (chapterChanged) {
+            scheduleLayout(chapterIndex, offsetCp, userInitiated = false)
+        }
+    }
+
+    /** Slice-level vertical scroll tracking: called on scroll stop or throttled (>=250ms). */
+    override fun onVisibleSlice(chapterIndex: Int, sliceIndex: Int, offsetPx: Int) {
+        if (closed) return
+        val slice = scrollSliceCache[chapterIndex]?.getOrNull(sliceIndex) ?: return
+        val offsetCp = slice.fragment.findCharOffsetAtY(offsetPx.toFloat())
+        val chapterChanged = anchorChapter != chapterIndex
+        if (anchorChapter == chapterIndex && anchorOffsetCp == offsetCp) return
+        anchorChapter = chapterIndex
+        anchorOffsetCp = offsetCp
+        anchorFragment = ""
+        publishPosition(chapterIndex, sliceIndex, isUserNavigation = true)
+        if (chapterChanged) {
+            scheduleLayout(chapterIndex, offsetCp, userInitiated = false)
+        }
     }
 
     override fun onLongPress(fragment: PageFragmentResult, tapX: Float, tapY: Float) {
@@ -8270,8 +9311,9 @@ private class RealBookSession(
         val safeStart = minOf(rawStart, rawEnd)
         val safeEnd = maxOf(rawStart, rawEnd).coerceAtLeast((safeStart + 1).coerceAtMost(totalCp))
         if (safeEnd <= safeStart) return
-        val uStart = ChineseTextLayout.codePointToUtf16Index(joined, safeStart)
-        val uEnd = ChineseTextLayout.codePointToUtf16Index(joined, safeEnd)
+        val cpIdx = chapterCodePointIndex[chapterIndex]
+        val uStart = cpIdx?.codePointToUtf16(safeStart) ?: ChineseTextLayout.codePointToUtf16Index(joined, safeStart)
+        val uEnd = cpIdx?.codePointToUtf16(safeEnd) ?: ChineseTextLayout.codePointToUtf16Index(joined, safeEnd)
         if (uEnd <= uStart) return
         val selectedText = joined.substring(uStart, uEnd)
         if (selectedText.isBlank()) return
@@ -8325,20 +9367,24 @@ private class RealBookSession(
     override fun close() {
         closed = true
         layoutJob?.cancel()
+        chapterLayoutJobs.values.forEach { it.cancel() }
+        chapterLayoutJobs.clear()
         sessionScope.cancel()
         _selection.value = null
         chapterCache.clear()
         chapterTableCache.clear()
-        scrollChunkCache.clear()
+        scrollSliceCache.clear()
         chapterJoinedText.clear()
+        chapterCodePointIndex.clear()
         chapterBlocksById.clear()
         lazyArchive.close()
+        onClosed(bookId)
     }
 }
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginesyncmergeenginekt"></a>
-## 20. `app/src/main/java/com/yuedu/reader/engine/SyncMergeEngine.kt`
+## 22. `app/src/main/java/com/yuedu/reader/engine/SyncMergeEngine.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -8465,7 +9511,7 @@ object SyncMergeEngine {
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireaderactionskt"></a>
-## 21. `app/src/main/java/com/yuedu/reader/ui/ReaderActions.kt`
+## 23. `app/src/main/java/com/yuedu/reader/ui/ReaderActions.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
@@ -8519,7 +9565,6 @@ sealed interface ReaderAction {
 
     data object ToggleReaderControls : ReaderAction
     data object OpenContents : ReaderAction
-    data object CloseContentsAfterJump : ReaderAction
     data object ClearSentenceSelection : ReaderAction
     data class SetDualPage(val enabled: Boolean) : ReaderAction
     data class SyncEffectiveTheme(val effectiveThemeIndex: Int) : ReaderAction
@@ -8534,6 +9579,7 @@ sealed interface ReaderAction {
     data class SetFontSize(val size: Int) : ReaderAction
     data class SetLineHeight(val ratio: Float) : ReaderAction
     data class SetVerticalScroll(val enabled: Boolean) : ReaderAction
+    data class SetUseBookStyles(val enabled: Boolean) : ReaderAction
 
     data object OpenNoteSearch : ReaderAction
     data object CloseNoteSearch : ReaderAction
@@ -8576,7 +9622,7 @@ enum class SwitchSettingKey {
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireaderuistatekt"></a>
-## 22. `app/src/main/java/com/yuedu/reader/ui/ReaderUiState.kt`
+## 24. `app/src/main/java/com/yuedu/reader/ui/ReaderUiState.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
@@ -8642,10 +9688,11 @@ data class ReaderUiState(
     val editNote: String = "",
     val chapterIndex: Int = 0,
     val currentTocFragment: String = "",
+    val currentCharOffset: Int = 0,
     val pageIndex: Int = 0,
     val controlsVisible: Boolean = false,
     val contentsVisible: Boolean = false,
-    val pendingTocClose: Boolean = false,
+    val isNavigatingToToc: Boolean = false,
     val isOpeningBook: Boolean = false,
     val showOpeningIndicator: Boolean = false,
     val openingStageText: String = "",
@@ -8655,6 +9702,7 @@ data class ReaderUiState(
     val fontSizeSp: Int = 18,
     val lineHeightRatio: Float = 1.9f,
     val isVerticalScroll: Boolean = false,
+    val useBookStyles: Boolean = true,
     val hasAccount: Boolean = false,
     val provider: SyncProvider = SyncProvider.WEBDAV,
     val syncStatus: SyncStatus = SyncStatus.UNSET,
@@ -8687,7 +9735,7 @@ data class ReaderUiState(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireaderviewmodelkt"></a>
-## 23. `app/src/main/java/com/yuedu/reader/ui/ReaderViewModel.kt`
+## 25. `app/src/main/java/com/yuedu/reader/ui/ReaderViewModel.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
@@ -8787,11 +9835,12 @@ class ReaderViewModel @JvmOverloads constructor(
 
     private var chapterIndex = 0
     private var currentTocFragment = ""
+    private var currentCharOffset = 0
     private var pageIndex = 0
     private var controlsVisible = false
     private var contentsVisible = false
-    private var pendingTocClose = false
-    private var tocCloseFallbackJob: Job? = null
+    private var isNavigatingToToc = false
+    private var tocNavigationJob: Job? = null
     private var lastIsWide = false
     private var isOpeningBook = false
     private var showOpeningIndicator = false
@@ -8805,6 +9854,7 @@ class ReaderViewModel @JvmOverloads constructor(
     private var fontSizeSp = 18
     private var lineHeightRatio = 1.9f
     private var isVerticalScroll = false
+    private var useBookStyles = true
     private var isDualPage = false
 
     private var hasAccount = false
@@ -8894,6 +9944,7 @@ class ReaderViewModel @JvmOverloads constructor(
                 fontSizeSp = persisted.fontSizeSp.coerceIn(14, 26)
                 lineHeightRatio = persisted.lineHeightRatio.coerceIn(1.4f, 2.4f)
                 isVerticalScroll = persisted.isVerticalScroll
+                useBookStyles = persisted.useBookStyles
                 translateToolIndex = persisted.translateToolIndex
                 darkModeIndex = persisted.darkModeIndex
                 switches = persisted.switches
@@ -8967,13 +10018,12 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     private fun expandActiveTocAncestors() {
-        val toc = readerSession?.toc.orEmpty()
+        val toc = readerSession?.tocState?.value ?: readerSession?.toc.orEmpty()
         if (toc.isEmpty()) return
         val activeIdx = toc.indexOfLast { item ->
-            item.index == chapterIndex &&
-                (currentTocFragment.isBlank() || item.fragment == currentTocFragment)
-        }.takeIf { it >= 0 }
-            ?: toc.indexOfLast { it.index <= chapterIndex }.coerceAtLeast(0)
+            item.index < chapterIndex ||
+                (item.index == chapterIndex && item.charOffset <= currentCharOffset)
+        }.coerceAtLeast(0)
         var targetLevel = toc[activeIdx].level
         for (i in activeIdx - 1 downTo 0) {
             if (toc[i].level < targetLevel) {
@@ -9043,6 +10093,7 @@ class ReaderViewModel @JvmOverloads constructor(
             fontSizeSp = fontSizeSp,
             lineHeightRatio = lineHeightRatio,
             isVerticalScroll = isVerticalScroll,
+            useBookStyles = useBookStyles,
             translateToolIndex = translateToolIndex,
             darkModeIndex = darkModeIndex,
             switches = switches,
@@ -9114,42 +10165,31 @@ class ReaderViewModel @JvmOverloads constructor(
                 if (action.index in collapsedTocRows) collapsedTocRows.remove(action.index)
                 else collapsedTocRows.add(action.index)
             }
-            ReaderAction.CloseContentsAfterJump -> {
-                tocCloseFallbackJob?.cancel()
-                tocCloseFallbackJob = null
-                pendingTocClose = false
-                contentsVisible = false
-                if (screen == Screen.CONTENTS) {
-                    if (backStack.isNotEmpty()) backStack.removeAt(backStack.lastIndex)
-                    screen = Screen.READING
-                }
-            }
             is ReaderAction.SelectTocItem -> {
-                val item = readerSession?.toc?.getOrNull(action.index)
+                val session = readerSession
+                val tocList = session?.tocState?.value ?: session?.toc.orEmpty()
+                val item = tocList.getOrNull(action.index)
                 controlsVisible = false
-                if (item != null && readerSession != null) {
-                    pendingTocClose = true
-                    readerSession?.goToTocItem(item)
-                    tocCloseFallbackJob?.cancel()
-                    tocCloseFallbackJob = viewModelScope.launch {
-                        delay(500)
-                        if (pendingTocClose) {
-                            pendingTocClose = false
-                            contentsVisible = false
-                            if (screen == Screen.CONTENTS) {
-                                if (backStack.isNotEmpty()) backStack.removeAt(backStack.lastIndex)
-                                screen = Screen.READING
+                if (item != null && session != null) {
+                    tocNavigationJob?.cancel()
+                    isNavigatingToToc = true
+                    tocNavigationJob = viewModelScope.launch {
+                        val navResult = session.goToTocItemSuspending(item)
+                        isNavigatingToToc = false
+                        when (navResult) {
+                            is com.yuedu.reader.engine.NavResult.Arrived -> {
+                                contentsVisible = false
                             }
-                            publishUiState()
+                            is com.yuedu.reader.engine.NavResult.Failed -> {
+                                contentsVisible = false
+                                showSnack(navResult.reason)
+                            }
                         }
+                        publishUiState()
                     }
                 } else {
-                    pendingTocClose = false
+                    isNavigatingToToc = false
                     contentsVisible = false
-                    if (screen == Screen.CONTENTS) {
-                        if (backStack.isNotEmpty()) backStack.removeAt(backStack.lastIndex)
-                        screen = Screen.READING
-                    }
                 }
             }
             is ReaderAction.SetReaderTheme -> {
@@ -9175,6 +10215,11 @@ class ReaderViewModel @JvmOverloads constructor(
             }
             is ReaderAction.SetVerticalScroll -> {
                 isVerticalScroll = action.enabled
+                applyReaderPreferences()
+                schedulePersist()
+            }
+            is ReaderAction.SetUseBookStyles -> {
+                useBookStyles = action.enabled
                 applyReaderPreferences()
                 schedulePersist()
             }
@@ -9344,8 +10389,10 @@ class ReaderViewModel @JvmOverloads constructor(
         }
         sessionPositionJob = viewModelScope.launch {
             session.position.collect { position ->
+                val chapterChanged = chapterIndex != position.chapterIndex
                 chapterIndex = position.chapterIndex
                 currentTocFragment = position.locator.fragment
+                currentCharOffset = position.locator.charOffset
                 pageIndex = position.currentPage
                 if (position.isUserNavigation) {
                     bookLocators[bookId] = position.locator
@@ -9360,12 +10407,18 @@ class ReaderViewModel @JvmOverloads constructor(
                             pct > 0 -> BookReadingStatus.IN_PROGRESS
                             else -> existing.status
                         }
-                        books[idx] = existing.copy(progressPct = pct, status = newStatus, updatedAt = now)
+                        if (existing.progressPct != pct || existing.status != newStatus) {
+                            books[idx] = existing.copy(progressPct = pct, status = newStatus, updatedAt = now)
+                        }
                     }
                     schedulePersist()
                     scheduleAutoSync()
                 }
-                publishUiState()
+                // Only rebuild full ReaderUiState when chapter changes or TOC/controls are visible;
+                // high-frequency vertical scroll offsets are read directly from session.position.
+                if (chapterChanged || contentsVisible || controlsVisible) {
+                    publishUiState()
+                }
             }
         }
         sessionSelectionJob = viewModelScope.launch {
@@ -9409,7 +10462,8 @@ class ReaderViewModel @JvmOverloads constructor(
             longPressSelect = switches.longPressSelect,
             fontKey = fontKey,
             fontFilePath = fontPath,
-            themeIndex = effectiveThemeIndex
+            themeIndex = effectiveThemeIndex,
+            useBookStyles = useBookStyles
         )
     }
 
@@ -9438,7 +10492,7 @@ class ReaderViewModel @JvmOverloads constructor(
         }
         val notesState = if (filteredNotes.isEmpty()) UiContentState.Empty else UiContentState.Content(filteredNotes)
         val currentPosition = readerSession?.position?.value
-        val toc = readerSession?.toc.orEmpty()
+        val toc = readerSession?.tocState?.value ?: readerSession?.toc.orEmpty()
         val tocRows = mutableListOf<TocRow>()
         var skipBelowLevel = -1
         toc.forEachIndexed { i, item ->
@@ -9472,10 +10526,11 @@ class ReaderViewModel @JvmOverloads constructor(
             editNote = editNote,
             chapterIndex = chapterIndex,
             currentTocFragment = currentTocFragment,
+            currentCharOffset = currentCharOffset,
             pageIndex = pageIndex,
             controlsVisible = controlsVisible,
             contentsVisible = contentsVisible,
-            pendingTocClose = pendingTocClose,
+            isNavigatingToToc = isNavigatingToToc,
             isOpeningBook = isOpeningBook,
             showOpeningIndicator = showOpeningIndicator,
             openingStageText = openingStageText,
@@ -9485,6 +10540,7 @@ class ReaderViewModel @JvmOverloads constructor(
             fontSizeSp = fontSizeSp,
             lineHeightRatio = lineHeightRatio,
             isVerticalScroll = isVerticalScroll,
+            useBookStyles = useBookStyles,
             hasAccount = hasAccount,
             provider = SyncProvider.WEBDAV,
             syncStatus = syncStatus,
@@ -10149,6 +11205,7 @@ class ReaderViewModel @JvmOverloads constructor(
 
     override fun onCleared() {
         cancelOpeningBook()
+        tocNavigationJob?.cancel()
         persistJob?.cancel()
         autoSyncJob?.cancel()
         syncJob?.cancel()
@@ -10160,7 +11217,7 @@ class ReaderViewModel @JvmOverloads constructor(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuiyueduappkt"></a>
-## 24. `app/src/main/java/com/yuedu/reader/ui/YueduApp.kt`
+## 26. `app/src/main/java/com/yuedu/reader/ui/YueduApp.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
@@ -10511,7 +11568,6 @@ private fun ReaderDestination(
         }
 
         Screen.READING -> ReaderScreen(state, actions, readerSession, isWide)
-        Screen.CONTENTS -> ContentsScreen(state, actions)
         Screen.NOTES -> NotesScreen(state, actions, isWide)
         Screen.NOTE_EDIT -> NoteEditScreen(state, actions)
         Screen.SETTINGS -> SettingsScreen(state, actions)
@@ -10727,7 +11783,7 @@ private fun launchTranslation(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuicomponentscommoncomponentskt"></a>
-## 25. `app/src/main/java/com/yuedu/reader/ui/components/CommonComponents.kt`
+## 27. `app/src/main/java/com/yuedu/reader/ui/components/CommonComponents.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.components
@@ -11007,7 +12063,7 @@ fun EmptyOrErrorState(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuicomponentsoverlayskt"></a>
-## 26. `app/src/main/java/com/yuedu/reader/ui/components/Overlays.kt`
+## 28. `app/src/main/java/com/yuedu/reader/ui/components/Overlays.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.components
@@ -11059,6 +12115,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -11198,6 +12255,24 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                             }
                         }
                     )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { actions.dispatch(ReaderAction.SetUseBookStyles(!uiState.useBookStyles)) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.reader_use_book_styles), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.on)
+                            Text(stringResource(R.string.reader_use_book_styles_desc), fontSize = 12.sp, color = c.variant)
+                        }
+                        Switch(
+                            checked = uiState.useBookStyles,
+                            onCheckedChange = { actions.dispatch(ReaderAction.SetUseBookStyles(it)) }
+                        )
+                    }
                 }
             }
         }
@@ -11330,898 +12405,53 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
 }
 ```
 
-<a id="appsrcmainjavacomyuedureaderuireadingpagerendererkt"></a>
-## 27. `app/src/main/java/com/yuedu/reader/ui/reading/PageRenderer.kt`
+<a id="appsrcmainjavacomyuedureaderuireadingdisplaylistpainterkt"></a>
+## 29. `app/src/main/java/com/yuedu/reader/ui/reading/DisplayListPainter.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.reading
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Picture
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
-import android.util.LruCache
-import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.drag
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
-import com.yuedu.reader.engine.BookSession
 import com.yuedu.reader.engine.BorderStyle
-import com.yuedu.reader.engine.ChineseTextLayout
+import com.yuedu.reader.engine.ColorRole
 import com.yuedu.reader.engine.DrawItem
+import com.yuedu.reader.engine.EpubLayoutEngine
 import com.yuedu.reader.engine.FloatRect
+import com.yuedu.reader.engine.InkColor
 import com.yuedu.reader.engine.PageFragmentResult
+import com.yuedu.reader.engine.ReaderPalette
 import com.yuedu.reader.engine.ReaderPreferences
-import com.yuedu.reader.engine.TextSelection
-import com.yuedu.reader.ui.theme.YueduMotion
 import java.io.File
-import kotlin.math.abs
-import kotlin.math.hypot
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
- * Screen-relative bounding box of the currently selected text range,
- * used to anchor the floating selection action bar right above/below the selection.
- */
-data class SelectionAnchor(
-    val leftPx: Float,
-    val topPx: Float,
-    val rightPx: Float,
-    val bottomPx: Float,
-    val containerWidthPx: Float,
-    val containerHeightPx: Float
-)
-
-private enum class DraggingHandle { NONE, START, END }
-
-private data class PageSelectionGeometry(
-    val rects: List<FloatRect>,
-    val startHandle: Offset?,
-    val endHandle: Offset?
-)
-
-private fun computePageSelectionGeometry(
-    fragment: PageFragmentResult,
-    selection: TextSelection?
-): PageSelectionGeometry {
-    if (selection == null) return PageSelectionGeometry(emptyList(), null, null)
-    val selStart = minOf(selection.startOffsetCp, selection.endOffsetCp)
-    val selEnd = maxOf(selection.startOffsetCp, selection.endOffsetCp)
-    if (selEnd <= selStart) return PageSelectionGeometry(emptyList(), null, null)
-
-    val rects = mutableListOf<FloatRect>()
-    var startHandle: Offset? = null
-    var endHandle: Offset? = null
-
-    for (item in fragment.items) {
-        if (item !is DrawItem.TextItem) continue
-        if (item.chapterIndex != selection.chapterIndex) continue
-        val text = item.text
-        if (text.isEmpty()) continue
-        val itemLenCp = text.codePointCount(0, text.length)
-        val itemStartCp = item.sourceStartOffset
-        val itemEndCp = itemStartCp + itemLenCp
-        val ovStart = maxOf(selStart, itemStartCp)
-        val ovEnd = minOf(selEnd, itemEndCp)
-        if (ovEnd <= ovStart) continue
-
-        val startUtf16 = ChineseTextLayout.codePointToUtf16Index(text, ovStart - itemStartCp)
-        val endUtf16 = ChineseTextLayout.codePointToUtf16Index(text, ovEnd - itemStartCp)
-        val positions = item.charPositions
-        val left = if (startUtf16 in positions.indices) positions[startUtf16] else item.x
-        val right = when {
-            endUtf16 in positions.indices -> positions[endUtf16]
-            positions.isNotEmpty() -> positions.last()
-            else -> item.rect.right
-        }.coerceAtLeast(left + 2f)
-
-        val rect = FloatRect(left, item.rect.top, right, item.rect.bottom)
-        rects += rect
-        if (ovStart == selStart && startHandle == null) {
-            startHandle = Offset(left, item.rect.bottom)
-        }
-        if (ovEnd == selEnd) {
-            endHandle = Offset(right, item.rect.bottom)
-        }
-    }
-
-    if (startHandle == null && rects.isNotEmpty()) {
-        val first = rects.first()
-        startHandle = Offset(first.left, first.bottom)
-    }
-    if (endHandle == null && rects.isNotEmpty()) {
-        val last = rects.last()
-        endHandle = Offset(last.right, last.bottom)
-    }
-    return PageSelectionGeometry(rects, startHandle, endHandle)
-}
-
-private fun hitTestCodePoint(
-    fragment: PageFragmentResult,
-    x: Float,
-    y: Float
-): Pair<Int, Int>? {
-    val textItems = fragment.items.filterIsInstance<DrawItem.TextItem>()
-    if (textItems.isEmpty()) return null
-    val item = textItems.firstOrNull { y >= it.rect.top && y <= it.rect.bottom }
-        ?: textItems.minByOrNull { line ->
-            val cy = (line.rect.top + line.rect.bottom) / 2f
-            abs(y - cy)
-        } ?: return null
-
-    val text = item.text
-    if (text.isEmpty()) return item.chapterIndex to item.sourceStartOffset
-    val positions = item.charPositions
-    var bestUtf16 = 0
-    if (positions.size >= text.length) {
-        var bestDist = Float.MAX_VALUE
-        for (i in 0..text.length) {
-            val px = positions.getOrElse(i) { positions.last() }
-            val d = abs(x - px)
-            if (d < bestDist) {
-                bestDist = d
-                bestUtf16 = i
-            }
-        }
-    }
-    val cpInLine = ChineseTextLayout.utf16ToCodePointIndex(text, bestUtf16.coerceIn(0, text.length))
-    return item.chapterIndex to (item.sourceStartOffset + cpInLine)
-}
-
-/**
- * Dedicated UI renderer for immutable [PageFragmentResult] display lists.
+ * Pure Android Canvas painter for immutable [PageFragmentResult] display lists.
  *
- * Key guarantees:
- * - Unified gesture handling on the horizontal paging container so child Canvas NEVER
- *   swallows tap events (fixes topbar / settings / TOC toggle in horizontal mode).
- * - Renders visual text selection highlights and draggable start/end handles.
- * - Reports dynamic [SelectionAnchor] bounds so the floating selection toolbar
- *   positions right above/below the selected text instead of staying fixed at center.
- * - Pre-records pages into [Picture] objects for smooth horizontal drag translation.
+ * - Resolves all colors dynamically against [ReaderPalette] at draw time so switching
+ *   themes only repaints without re-paginating or invalidating layout caches.
+ * - Shares [EpubLayoutEngine.applyTextTransformForLayout] and a single 0.72x sup/sub
+ *   scale with layout measurement (eliminates double 0.72×0.72 shrinking).
  */
-@Composable
-fun ReaderPageView(
-    session: BookSession,
-    isWide: Boolean,
-    controlsVisible: Boolean = false,
-    pendingTocClose: Boolean = false,
-    onJumpCompleted: () -> Unit = {},
-    modifier: Modifier = Modifier,
-    onSelectionAnchorChanged: (SelectionAnchor?) -> Unit = {},
-    onCenterTap: () -> Unit
-) {
-    val renderState by session.renderState.collectAsState()
-    val prefs by session.preferences.collectAsState()
-    val selection by session.selection.collectAsState()
-    val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
-    val painter = remember { DisplayListPainter() }
-    val bitmapCache = remember(session.bookId) {
-        val maxBytes = (24 * 1024 * 1024)
-        object : LruCache<String, Bitmap>(maxBytes) {
-            override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount.coerceAtLeast(1)
-        }
-    }
-    val pictureCache = remember(session.bookId) { LinkedHashMap<String, Picture>(8, 0.75f, true) }
-    val latestControlsVisible by rememberUpdatedState(controlsVisible)
-    val latestOnCenterTap by rememberUpdatedState(onCenterTap)
-    val latestSelection by rememberUpdatedState(selection)
-    val latestAnchorCallback by rememberUpdatedState(onSelectionAnchorChanged)
-    val latestPendingTocClose by rememberUpdatedState(pendingTocClose)
-    val latestOnJumpCompleted by rememberUpdatedState(onJumpCompleted)
-
-    LaunchedEffect(selection) {
-        if (selection == null) {
-            latestAnchorCallback(null)
-        }
-    }
-
-    suspend fun loadBitmap(entryPath: String, targetW: Int, targetH: Int): Bitmap? {
-        bitmapCache.get(entryPath)?.let { return it }
-        return withContext(Dispatchers.IO) {
-            val bytes = session.readImageBytes(entryPath) ?: return@withContext null
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            val reqW = targetW.coerceAtLeast(128)
-            val reqH = targetH.coerceAtLeast(128)
-            var sample = 1
-            while (bounds.outWidth / (sample * 2) >= reqW && bounds.outHeight / (sample * 2) >= reqH) {
-                sample *= 2
-            }
-            BitmapFactory.decodeByteArray(
-                bytes,
-                0,
-                bytes.size,
-                BitmapFactory.Options().apply { inSampleSize = sample }
-            )?.also { bmp ->
-                bitmapCache.put(entryPath, bmp)
-            }
-        }
-    }
-
-    fun collectImageRequests(fragment: PageFragmentResult): List<Triple<String, Int, Int>> {
-        val reqs = mutableListOf<Triple<String, Int, Int>>()
-        for (item in fragment.items) {
-            when (item) {
-                is DrawItem.ImageItem -> {
-                    reqs += Triple(item.entryPath, item.rect.width.toInt(), item.rect.height.toInt())
-                }
-                is DrawItem.TextItem -> {
-                    for (span in item.spans) {
-                        val path = span.inlineImagePath ?: continue
-                        val h = item.fontSizePx.toInt().coerceAtLeast(24)
-                        val w = (h * (span.inlineImageAspect?.coerceIn(0.25f, 4f) ?: 1f)).toInt().coerceAtLeast(24)
-                        reqs += Triple(path, w, h)
-                    }
-                }
-                else -> Unit
-            }
-        }
-        return reqs
-    }
-
-    LaunchedEffect(renderState.layoutRevision, prefs.fontKey, prefs.themeIndex) {
-        pictureCache.clear()
-    }
-
-    BoxWithConstraints(modifier = modifier.clipToBounds()) {
-        val fullWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
-        val fullHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
-        val isDual = isWide && !prefs.isVerticalScroll && maxWidth >= 720.dp
-        val hMarginDp = if (isDual) 36f else prefs.horizontalMarginDp
-        val hMarginPx = hMarginDp * density.density
-        val topMarginPx = prefs.topMarginDp * density.density
-        val columnWidthDp = if (isDual) (maxWidth / 2f) else maxWidth
-        val outerColumnWidthDp = columnWidthDp.value.coerceAtMost(640f)
-        val innerContentWidthPx = ((outerColumnWidthDp - hMarginDp * 2f) * density.density)
-            .coerceAtLeast(160f * density.density)
-        val innerContentHeightPx = ((maxHeight.value - prefs.topMarginDp - prefs.bottomMarginDp) * density.density)
-            .coerceAtLeast(220f * density.density)
-
-        LaunchedEffect(innerContentWidthPx, innerContentHeightPx, density.density, isDual) {
-            session.updateViewport(innerContentWidthPx, innerContentHeightPx, density.density, isDual)
-        }
-
-        if (renderState.isVerticalScroll) {
-            val listState = rememberLazyListState(
-                initialFirstVisibleItemIndex = renderState.chapterIndex.coerceIn(
-                    0,
-                    (renderState.scrollChunks.size - 1).coerceAtLeast(0)
-                )
-            )
-            val chunkTopInViewport = remember { mutableStateMapOf<Int, Float>() }
-            val chunkLeftInViewport = remember { mutableStateMapOf<Int, Float>() }
-
-            val pendingCmd = renderState.scrollCommand
-            LaunchedEffect(pendingCmd?.seq, renderState.scrollChunks, renderState.layoutRevision) {
-                val cmd = pendingCmd ?: return@LaunchedEffect
-                val chunk = renderState.scrollChunks.getOrNull(cmd.chapterIndex) ?: return@LaunchedEffect
-                if (chunk.fragment.items.isNotEmpty() || cmd.targetCharOffsetCp == 0) {
-                    val offsetPx = if (cmd.targetCharOffsetCp > 0) {
-                        chunk.fragment.findYForCharOffset(cmd.targetCharOffsetCp)
-                    } else 0
-                    listState.scrollToItem(cmd.chapterIndex, offsetPx)
-                    session.consumeScrollCommand(cmd.seq)
-                    if (latestPendingTocClose) {
-                        latestOnJumpCompleted()
-                    }
-                }
-            }
-
-            LaunchedEffect(listState, renderState.scrollChunks.size) {
-                if (renderState.scrollChunks.isEmpty()) return@LaunchedEffect
-                snapshotFlow {
-                    Triple(
-                        listState.isScrollInProgress,
-                        listState.firstVisibleItemIndex,
-                        listState.firstVisibleItemScrollOffset
-                    )
-                }
-                    .filter { (isUserScrolling, _, _) -> isUserScrolling }
-                    .distinctUntilChanged()
-                    .collect { (_, idx, offsetPx) ->
-                        val chunk = renderState.scrollChunks.getOrNull(idx) ?: return@collect
-                        session.onScrollOffsetChanged(chunk.chapterIndex, offsetPx)
-                    }
-            }
-
-            // Recompute anchor whenever selection or scroll chunks update
-            LaunchedEffect(selection, renderState.scrollChunks, chunkTopInViewport.size) {
-                val sel = selection ?: run {
-                    latestAnchorCallback(null)
-                    return@LaunchedEffect
-                }
-                val chunk = renderState.scrollChunks.firstOrNull { it.chapterIndex == sel.chapterIndex } ?: return@LaunchedEffect
-                val geom = computePageSelectionGeometry(chunk.fragment, sel)
-                if (geom.rects.isNotEmpty()) {
-                    val offsetX = chunkLeftInViewport[sel.chapterIndex] ?: ((fullWidthPx - innerContentWidthPx) / 2f)
-                    val offsetY = (chunkTopInViewport[sel.chapterIndex] ?: 0f) + topMarginPx
-                    val left = geom.rects.minOf { it.left } + offsetX
-                    val right = geom.rects.maxOf { it.right } + offsetX
-                    val top = geom.rects.minOf { it.top } + offsetY
-                    val bottom = geom.rects.maxOf { it.bottom } + offsetY
-                    latestAnchorCallback(SelectionAnchor(left, top, right, bottom, fullWidthPx, fullHeightPx))
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onTap = {
-                                if (latestSelection != null) session.clearSelection()
-                                else latestOnCenterTap()
-                            }
-                        )
-                    }
-                    .padding(top = prefs.topMarginDp.dp, bottom = prefs.bottomMarginDp.dp),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .widthIn(max = outerColumnWidthDp.dp)
-                        .fillMaxWidth()
-                        .padding(horizontal = hMarginDp.dp)
-                ) {
-                    itemsIndexed(renderState.scrollChunks, key = { _, c -> c.chapterIndex }) { _, chunk ->
-                        val latestChunk by rememberUpdatedState(chunk)
-                        val loadedImages = remember(chunk.chapterIndex) {
-                            mutableStateMapOf<String, Bitmap>().also { map ->
-                                collectImageRequests(chunk.fragment).forEach { (path, _, _) ->
-                                    bitmapCache.get(path)?.let { map[path] = it }
-                                }
-                            }
-                        }
-                        val selGeom = remember(chunk.fragment, selection) {
-                            computePageSelectionGeometry(chunk.fragment, selection)
-                        }
-                        LaunchedEffect(chunk.chapterIndex, renderState.layoutRevision, chunk.fragment.items.size) {
-                            collectImageRequests(chunk.fragment).forEach { (path, w, h) ->
-                                loadBitmap(path, w, h)?.let { loadedImages[path] = it }
-                            }
-                        }
-                        val hDp = with(density) { chunk.fragment.usedHeightPx.toDp() }.coerceAtLeast(64.dp)
-                        val handleHitPx = with(density) { 28.dp.toPx() }
-                        Canvas(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(hDp)
-                                .onGloballyPositioned { coords ->
-                                    val pos = coords.positionInParent()
-                                    chunkTopInViewport[chunk.chapterIndex] = pos.y
-                                    chunkLeftInViewport[chunk.chapterIndex] = (fullWidthPx - coords.size.width) / 2f
-                                }
-                                .pointerInput(chunk.chapterIndex, renderState.layoutRevision, prefs.fontSizeSp, prefs.lineHeightMultiplier) {
-                                    detectTapGestures(
-                                        onTap = {
-                                            if (latestSelection != null) session.clearSelection()
-                                            else latestOnCenterTap()
-                                        },
-                                        onLongPress = { offset ->
-                                            if (!latestControlsVisible) {
-                                                session.onLongPress(latestChunk.fragment, offset.x, offset.y)
-                                            }
-                                        }
-                                    )
-                                }
-                                .pointerInput(chunk.chapterIndex, selection?.chapterIndex) {
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown(requireUnconsumed = false)
-                                        val curSel = latestSelection ?: return@awaitEachGesture
-                                        if (curSel.chapterIndex != latestChunk.chapterIndex) return@awaitEachGesture
-                                        val geom = computePageSelectionGeometry(latestChunk.fragment, curSel)
-                                        val dStart = geom.startHandle?.let { hypot(down.position.x - it.x, down.position.y - it.y) } ?: Float.MAX_VALUE
-                                        val dEnd = geom.endHandle?.let { hypot(down.position.x - it.x, down.position.y - it.y) } ?: Float.MAX_VALUE
-                                        val handle = when {
-                                            dStart <= handleHitPx && dStart <= dEnd -> DraggingHandle.START
-                                            dEnd <= handleHitPx -> DraggingHandle.END
-                                            else -> DraggingHandle.NONE
-                                        }
-                                        if (handle == DraggingHandle.NONE) return@awaitEachGesture
-                                        down.consume()
-                                        drag(down.id) { change ->
-                                            change.consume()
-                                            val hit = hitTestCodePoint(latestChunk.fragment, change.position.x, change.position.y)
-                                            if (hit != null) {
-                                                val s = latestSelection ?: return@drag
-                                                if (handle == DraggingHandle.START) {
-                                                    session.updateSelection(s.chapterIndex, hit.second, s.endOffsetCp)
-                                                } else {
-                                                    session.updateSelection(s.chapterIndex, s.startOffsetCp, hit.second)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                        ) {
-                            drawIntoCanvas { canvas ->
-                                painter.drawSelectionHighlights(
-                                    canvas = canvas.nativeCanvas,
-                                    rects = selGeom.rects,
-                                    isDarkTheme = prefs.themeIndex == 3
-                                )
-                                painter.drawFragment(
-                                    canvas = canvas.nativeCanvas,
-                                    fragment = latestChunk.fragment,
-                                    images = loadedImages,
-                                    fontKey = prefs.fontKey,
-                                    fontFilePath = prefs.fontFilePath
-                                )
-                                painter.drawSelectionHandles(
-                                    canvas = canvas.nativeCanvas,
-                                    startHandle = selGeom.startHandle,
-                                    endHandle = selGeom.endHandle,
-                                    density = density.density,
-                                    isDarkTheme = prefs.themeIndex == 3
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(32.dp))
-                    }
-                }
-            }
-        } else {
-            val dragOffsetX = remember { Animatable(0f) }
-            val edgeReservePx = with(density) { 16.dp.toPx() }
-            val handleHitPx = with(density) { 30.dp.toPx() }
-            val visiblePages = renderState.visiblePages
-            val prevPages = renderState.prevPages
-            val nextPages = renderState.nextPages
-            val latestVisiblePages by rememberUpdatedState(visiblePages)
-            val latestPrevPages by rememberUpdatedState(prevPages)
-            val latestNextPages by rememberUpdatedState(nextPages)
-
-            // Track Canvas origin per page column so tap/longPress/handles align perfectly
-            val pageOrigins = remember { mutableStateMapOf<Int, Offset>() }
-
-            // Compute selection geometry across visible pages and publish anchor bounds
-            val visibleGeoms = remember(visiblePages, selection) {
-                visiblePages.map { computePageSelectionGeometry(it, selection) }
-            }
-            val latestVisibleGeoms by rememberUpdatedState(visibleGeoms)
-
-            LaunchedEffect(visibleGeoms, pageOrigins.size, selection) {
-                val sel = selection ?: run {
-                    latestAnchorCallback(null)
-                    return@LaunchedEffect
-                }
-                var minL = Float.MAX_VALUE
-                var minT = Float.MAX_VALUE
-                var maxR = Float.MIN_VALUE
-                var maxB = Float.MIN_VALUE
-                var found = false
-                visibleGeoms.forEachIndexed { idx, geom ->
-                    if (geom.rects.isNotEmpty()) {
-                        val origin = pageOrigins[idx] ?: Offset(
-                            x = if (isDual) {
-                                val slotW = fullWidthPx / 2f
-                                val colW = outerColumnWidthDp * density.density
-                                idx * slotW + (slotW - colW) / 2f + hMarginPx
-                            } else {
-                                val colW = outerColumnWidthDp * density.density
-                                (fullWidthPx - colW) / 2f + hMarginPx
-                            },
-                            y = topMarginPx
-                        )
-                        geom.rects.forEach { r ->
-                            minL = minOf(minL, r.left + origin.x)
-                            minT = minOf(minT, r.top + origin.y)
-                            maxR = maxOf(maxR, r.right + origin.x)
-                            maxB = maxOf(maxB, r.bottom + origin.y)
-                            found = true
-                        }
-                    }
-                }
-                if (found) {
-                    latestAnchorCallback(
-                        SelectionAnchor(minL, minT, maxR, maxB, fullWidthPx, fullHeightPx)
-                    )
-                } else if (sel.text.isBlank()) {
-                    latestAnchorCallback(null)
-                }
-            }
-
-            // Reset drag offset when page changes (aligned with new page composition)
-            LaunchedEffect(renderState.chapterIndex, renderState.currentPage, renderState.layoutRevision) {
-                dragOffsetX.snapTo(0f)
-                if (latestPendingTocClose && visiblePages.isNotEmpty()) {
-                    latestOnJumpCompleted()
-                }
-            }
-
-            // Preload adjacent pages' images into the session LRU cache
-            LaunchedEffect(renderState.chapterIndex, renderState.currentPage, renderState.layoutRevision, prevPages.size, nextPages.size) {
-                (prevPages + nextPages).forEach { frag ->
-                    collectImageRequests(frag).forEach { (path, w, h) ->
-                        loadBitmap(path, w, h)
-                    }
-                }
-            }
-
-            // Helper to map a box-local pointer offset to the hit (pageIdx, fragment, canvasLocalX, canvasLocalY)
-            fun mapOffsetToPage(offset: Offset): Triple<Int, PageFragmentResult, Offset>? {
-                val pages = latestVisiblePages
-                if (pages.isEmpty()) return null
-                val slotW = fullWidthPx / pages.size
-                val idx = (offset.x / slotW).toInt().coerceIn(0, pages.lastIndex)
-                val origin = pageOrigins[idx] ?: Offset(
-                    x = idx * slotW + (slotW - outerColumnWidthDp * density.density) / 2f + hMarginPx,
-                    y = topMarginPx
-                )
-                return Triple(idx, pages[idx], Offset(offset.x - origin.x, offset.y - origin.y))
-            }
-
-            var isDraggingHandle by remember { mutableStateOf(false) }
-
-            // Single unified gesture container — NO competing child detectTapGestures!
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    // 1. Handle dragging has priority when touching start/end selection handles
-                    .pointerInput(renderState.chapterIndex, renderState.currentPage, renderState.layoutRevision, isDual) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            val curSel = latestSelection ?: return@awaitEachGesture
-                            val mapped = mapOffsetToPage(down.position) ?: return@awaitEachGesture
-                            val (pageIdx, _, localDown) = mapped
-                            val geom = latestVisibleGeoms.getOrNull(pageIdx) ?: return@awaitEachGesture
-                            val dStart = geom.startHandle?.let { hypot(localDown.x - it.x, localDown.y - it.y) } ?: Float.MAX_VALUE
-                            val dEnd = geom.endHandle?.let { hypot(localDown.x - it.x, localDown.y - it.y) } ?: Float.MAX_VALUE
-                            val handle = when {
-                                dStart <= handleHitPx && dStart <= dEnd -> DraggingHandle.START
-                                dEnd <= handleHitPx -> DraggingHandle.END
-                                else -> DraggingHandle.NONE
-                            }
-                            if (handle == DraggingHandle.NONE) return@awaitEachGesture
-                            isDraggingHandle = true
-                            down.consume()
-                            try {
-                                drag(down.id) { change ->
-                                    change.consume()
-                                    val curMapped = mapOffsetToPage(change.position) ?: return@drag
-                                    val hit = hitTestCodePoint(curMapped.second, curMapped.third.x, curMapped.third.y)
-                                    if (hit != null) {
-                                        val s = latestSelection ?: return@drag
-                                        if (handle == DraggingHandle.START) {
-                                            session.updateSelection(curSel.chapterIndex, hit.second, s.endOffsetCp)
-                                        } else {
-                                            session.updateSelection(curSel.chapterIndex, s.startOffsetCp, hit.second)
-                                        }
-                                    }
-                                }
-                            } finally {
-                                isDraggingHandle = false
-                            }
-                        }
-                    }
-                    // 2. Unified tap + longPress (fixes horizontal paging tap swallowing!)
-                    .pointerInput(renderState.chapterIndex, renderState.currentPage, renderState.layoutRevision, isDual) {
-                        detectTapGestures(
-                            onTap = { offset ->
-                                if (latestSelection != null) {
-                                    session.clearSelection()
-                                    return@detectTapGestures
-                                }
-                                if (latestControlsVisible) {
-                                    latestOnCenterTap()
-                                    return@detectTapGestures
-                                }
-                                if (offset.x < edgeReservePx) return@detectTapGestures
-                                val ratio = if (size.width > 0) offset.x / size.width.toFloat() else 0.5f
-                                when {
-                                    ratio < 0.30f -> session.previousPage()
-                                    ratio > 0.70f -> session.nextPage()
-                                    else -> latestOnCenterTap()
-                                }
-                            },
-                            onLongPress = { offset ->
-                                if (latestControlsVisible) return@detectTapGestures
-                                val mapped = mapOffsetToPage(offset) ?: return@detectTapGestures
-                                session.onLongPress(mapped.second, mapped.third.x, mapped.third.y)
-                            }
-                        )
-                    }
-                    // 3. Horizontal page drag
-                    .pointerInput(renderState.chapterIndex, renderState.currentPage, renderState.layoutRevision, isDual) {
-                        detectHorizontalDragGestures(
-                            onDragEnd = {
-                                if (isDraggingHandle || latestControlsVisible || latestSelection != null) {
-                                    scope.launch { dragOffsetX.animateTo(0f, YueduMotion.emphasized(180)) }
-                                    return@detectHorizontalDragGestures
-                                }
-                                val threshold = fullWidthPx * 0.16f
-                                val currentOffset = dragOffsetX.value
-                                when {
-                                    currentOffset < -threshold && latestNextPages.isNotEmpty() -> {
-                                        scope.launch {
-                                            dragOffsetX.animateTo(-fullWidthPx, YueduMotion.emphasized(200))
-                                            session.nextPage()
-                                        }
-                                    }
-                                    currentOffset > threshold && latestPrevPages.isNotEmpty() -> {
-                                        scope.launch {
-                                            dragOffsetX.animateTo(fullWidthPx, YueduMotion.emphasized(200))
-                                            session.previousPage()
-                                        }
-                                    }
-                                    else -> {
-                                        scope.launch { dragOffsetX.animateTo(0f, YueduMotion.emphasized(200)) }
-                                    }
-                                }
-                            },
-                            onDragCancel = {
-                                scope.launch { dragOffsetX.animateTo(0f, YueduMotion.emphasized(180)) }
-                            },
-                            onHorizontalDrag = { _, amount ->
-                                if (isDraggingHandle || latestControlsVisible || latestSelection != null) {
-                                    return@detectHorizontalDragGestures
-                                }
-                                val target = (dragOffsetX.value + amount).coerceIn(-fullWidthPx, fullWidthPx)
-                                val clamped = when {
-                                    target > 0f && latestPrevPages.isEmpty() -> target * 0.15f
-                                    target < 0f && latestNextPages.isEmpty() -> target * 0.15f
-                                    else -> target
-                                }
-                                scope.launch { dragOffsetX.snapTo(clamped) }
-                            }
-                        )
-                    }
-                    .padding(top = prefs.topMarginDp.dp, bottom = prefs.bottomMarginDp.dp)
-            ) {
-                val tx = dragOffsetX.value
-
-                if (tx > 0f && prevPages.isNotEmpty()) {
-                    PageSpreadRow(
-                        pages = prevPages,
-                        pageKeyPrefix = "prev-${renderState.chapterIndex}-${renderState.currentPage}",
-                        outerColumnWidthDp = outerColumnWidthDp,
-                        hMarginDp = hMarginDp,
-                        topMarginPx = topMarginPx,
-                        layoutRevision = renderState.layoutRevision,
-                        prefs = prefs,
-                        selection = null,
-                        painter = painter,
-                        pictureCache = pictureCache,
-                        bitmapCache = bitmapCache,
-                        collectImageRequests = ::collectImageRequests,
-                        loadBitmap = ::loadBitmap,
-                        onCanvasPositioned = null,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { translationX = tx - fullWidthPx }
-                    )
-                }
-
-                PageSpreadRow(
-                    pages = visiblePages,
-                    pageKeyPrefix = "cur-${renderState.chapterIndex}-${renderState.currentPage}",
-                    outerColumnWidthDp = outerColumnWidthDp,
-                    hMarginDp = hMarginDp,
-                    topMarginPx = topMarginPx,
-                    layoutRevision = renderState.layoutRevision,
-                    prefs = prefs,
-                    selection = selection,
-                    painter = painter,
-                    pictureCache = pictureCache,
-                    bitmapCache = bitmapCache,
-                    collectImageRequests = ::collectImageRequests,
-                    loadBitmap = ::loadBitmap,
-                    onCanvasPositioned = { idx, origin ->
-                        pageOrigins[idx] = origin
-                    },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { translationX = tx }
-                )
-
-                if (tx < 0f && nextPages.isNotEmpty()) {
-                    PageSpreadRow(
-                        pages = nextPages,
-                        pageKeyPrefix = "next-${renderState.chapterIndex}-${renderState.currentPage}",
-                        outerColumnWidthDp = outerColumnWidthDp,
-                        hMarginDp = hMarginDp,
-                        topMarginPx = topMarginPx,
-                        layoutRevision = renderState.layoutRevision,
-                        prefs = prefs,
-                        selection = null,
-                        painter = painter,
-                        pictureCache = pictureCache,
-                        bitmapCache = bitmapCache,
-                        collectImageRequests = ::collectImageRequests,
-                        loadBitmap = ::loadBitmap,
-                        onCanvasPositioned = null,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { translationX = tx + fullWidthPx }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PageSpreadRow(
-    pages: List<PageFragmentResult>,
-    pageKeyPrefix: String,
-    outerColumnWidthDp: Float,
-    hMarginDp: Float,
-    topMarginPx: Float,
-    layoutRevision: Int,
-    prefs: ReaderPreferences,
-    selection: TextSelection?,
-    painter: DisplayListPainter,
-    pictureCache: LinkedHashMap<String, Picture>,
-    bitmapCache: LruCache<String, Bitmap>,
-    collectImageRequests: (PageFragmentResult) -> List<Triple<String, Int, Int>>,
-    loadBitmap: suspend (String, Int, Int) -> Bitmap?,
-    onCanvasPositioned: ((Int, Offset) -> Unit)?,
-    modifier: Modifier = Modifier
-) {
-    val density = LocalDensity.current
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        pages.forEachIndexed { idx, fragment ->
-            val fragmentKey = "${fragment.startCharOffset}-${fragment.endCharOffset}-${fragment.items.size}-${fragment.usedHeightPx.toInt()}-$layoutRevision-${prefs.fontKey}-${prefs.fontSizeSp}-${prefs.lineHeightMultiplier}-${prefs.themeIndex}"
-            val pageKey = "$pageKeyPrefix-$idx-$fragmentKey"
-            val latestFragment by rememberUpdatedState(fragment)
-            val loadedImages = remember(fragmentKey) {
-                mutableStateMapOf<String, Bitmap>().also { map ->
-                    collectImageRequests(fragment).forEach { (path, _, _) ->
-                        bitmapCache.get(path)?.let { map[path] = it }
-                    }
-                }
-            }
-            val imagesVersion = remember(fragmentKey) { mutableIntStateOf(0) }
-            val selGeom = remember(fragment, selection) {
-                computePageSelectionGeometry(fragment, selection)
-            }
-
-            LaunchedEffect(fragmentKey) {
-                collectImageRequests(fragment).forEach { (path, w, h) ->
-                    if (!loadedImages.containsKey(path)) {
-                        loadBitmap(path, w, h)?.let {
-                            loadedImages[path] = it
-                            imagesVersion.intValue++
-                        }
-                    }
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .widthIn(max = outerColumnWidthDp.dp)
-                        .fillMaxWidth()
-                        .padding(horizontal = hMarginDp.dp)
-                        .onGloballyPositioned { coords ->
-                            if (onCanvasPositioned != null) {
-                                val pos = coords.positionInParent()
-                                val slotX = idx * (coords.parentCoordinates?.size?.width ?: coords.size.width)
-                                val canvasX = slotX + pos.x
-                                onCanvasPositioned(idx, Offset(canvasX, topMarginPx + pos.y))
-                            }
-                        }
-                ) {
-                    val picKey = "$fragmentKey-img${loadedImages.size}-v${imagesVersion.intValue}-${size.width.toInt()}x${size.height.toInt()}"
-                    val picture = pictureCache[picKey] ?: run {
-                        val p = Picture()
-                        val recCanvas = p.beginRecording(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
-                        painter.drawFragment(
-                            canvas = recCanvas,
-                            fragment = latestFragment,
-                            images = loadedImages,
-                            fontKey = prefs.fontKey,
-                            fontFilePath = prefs.fontFilePath
-                        )
-                        p.endRecording()
-                        if (pictureCache.size > 12) pictureCache.keys.firstOrNull()?.let(pictureCache::remove)
-                        pictureCache[picKey] = p
-                        p
-                    }
-                    drawIntoCanvas { canvas ->
-                        // Draw selection highlight behind recorded page text, then crisp handles on top
-                        if (selGeom.rects.isNotEmpty()) {
-                            painter.drawSelectionHighlights(
-                                canvas = canvas.nativeCanvas,
-                                rects = selGeom.rects,
-                                isDarkTheme = prefs.themeIndex == 3
-                            )
-                        }
-                        canvas.nativeCanvas.drawPicture(picture)
-                        if (selGeom.rects.isNotEmpty()) {
-                            painter.drawSelectionHandles(
-                                canvas = canvas.nativeCanvas,
-                                startHandle = selGeom.startHandle,
-                                endHandle = selGeom.endHandle,
-                                density = density.density,
-                                isDarkTheme = prefs.themeIndex == 3
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private class DisplayListPainter {
+internal class DisplayListPainter {
     private val paintCache = HashMap<Int, TextPaint>()
     private val typefaceCache = HashMap<String, Typeface>()
     private val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val handlePath = Path()
     private val tempRect = RectF()
-    private val LINK_BLUE = 0xFF0B57D0.toInt()
-    private val LINK_BLUE_DARK = 0xFFA8C7FA.toInt()
 
     fun drawSelectionHighlights(
         canvas: android.graphics.Canvas,
         rects: List<FloatRect>,
-        isDarkTheme: Boolean
+        palette: ReaderPalette
     ) {
         if (rects.isEmpty()) return
-        shapePaint.color = if (isDarkTheme) 0x52A8C7FA.toInt() else 0x3D0B57D0
+        shapePaint.color = palette.colorFor(ColorRole.SELECTION)
         shapePaint.style = Paint.Style.FILL
         for (r in rects) {
             tempRect.set(r.left, r.top + 1f, r.right, r.bottom - 1f)
@@ -12234,19 +12464,17 @@ private class DisplayListPainter {
         startHandle: Offset?,
         endHandle: Offset?,
         density: Float,
-        isDarkTheme: Boolean
+        palette: ReaderPalette
     ) {
-        val color = if (isDarkTheme) LINK_BLUE_DARK else LINK_BLUE
+        val color = palette.colorFor(ColorRole.HANDLE)
         val radius = 7.5f * density
         val strokeW = 2f * density
         shapePaint.color = color
         shapePaint.style = Paint.Style.FILL
 
         startHandle?.let { p ->
-            // Vertical caret bar
             shapePaint.strokeWidth = strokeW
             canvas.drawLine(p.x, p.y - 22f * density, p.x, p.y, shapePaint)
-            // Teardrop bulb pointing up-right at bottom-left
             handlePath.reset()
             handlePath.addCircle(p.x - radius * 0.85f, p.y + radius, radius, Path.Direction.CW)
             handlePath.moveTo(p.x, p.y)
@@ -12322,17 +12550,27 @@ private class DisplayListPainter {
         return paint
     }
 
+    private fun applyAlpha(colorInt: Int, alpha: Float): Int {
+        if (alpha >= 0.999f) return colorInt
+        val origA = (colorInt ushr 24) and 0xFF
+        val nextA = (origA * alpha.coerceIn(0f, 1f)).toInt().coerceIn(0, 255)
+        return (nextA shl 24) or (colorInt and 0x00FFFFFF)
+    }
+
     fun drawFragment(
         canvas: android.graphics.Canvas,
         fragment: PageFragmentResult,
         images: Map<String, Bitmap>,
         fontKey: String,
-        fontFilePath: String?
+        fontFilePath: String?,
+        palette: ReaderPalette
     ) {
         for (item in fragment.items) {
             when (item) {
                 is DrawItem.Background -> {
-                    shapePaint.color = item.colorArgb.toInt()
+                    val color = palette.resolve(item.ink, isForeground = false)
+                    if (((color ushr 24) and 0xFF) == 0) continue
+                    shapePaint.color = color
                     shapePaint.style = Paint.Style.FILL
                     tempRect.set(item.rect.left, item.rect.top, item.rect.right, item.rect.bottom)
                     if (item.cornerRadiusPx > 0f) {
@@ -12343,7 +12581,7 @@ private class DisplayListPainter {
                 }
                 is DrawItem.Border -> {
                     if (item.borderStyle == BorderStyle.NONE) continue
-                    shapePaint.color = item.colorArgb.toInt()
+                    shapePaint.color = palette.resolve(item.ink, isForeground = true)
                     val sw = item.strokeWidthPx.coerceAtLeast(1f)
                     if (item.cornerRadiusPx > 0f) {
                         shapePaint.style = Paint.Style.STROKE
@@ -12397,7 +12635,7 @@ private class DisplayListPainter {
                     }
                 }
                 is DrawItem.Decoration -> {
-                    shapePaint.color = item.colorArgb.toInt()
+                    shapePaint.color = palette.resolve(item.ink, isForeground = true)
                     shapePaint.strokeWidth = item.strokeWidthPx
                     canvas.drawLine(item.rect.left, item.rect.top, item.rect.right, item.rect.top, shapePaint)
                 }
@@ -12412,11 +12650,12 @@ private class DisplayListPainter {
                         tempRect.set(left, top, left + drawW, top + drawH)
                         canvas.drawBitmap(bmp, null, tempRect, null)
                     } else if (item.rect.width > 12f && item.rect.height > 12f) {
+                        val phColor = palette.colorFor(ColorRole.PLACEHOLDER)
                         tempRect.set(item.rect.left, item.rect.top, item.rect.right, item.rect.bottom)
-                        shapePaint.color = 0x1A808080
+                        shapePaint.color = applyAlpha(phColor, 0.12f)
                         shapePaint.style = Paint.Style.FILL
                         canvas.drawRoundRect(tempRect, 8f, 8f, shapePaint)
-                        shapePaint.color = 0x66808080
+                        shapePaint.color = applyAlpha(phColor, 0.40f)
                         shapePaint.style = Paint.Style.STROKE
                         shapePaint.strokeWidth = 1.5f
                         canvas.drawRoundRect(tempRect, 8f, 8f, shapePaint)
@@ -12424,9 +12663,9 @@ private class DisplayListPainter {
                         val label = item.alt.ifBlank { "图片" }
                         val phPaint = paintFor(
                             fontKey, fontFilePath,
-                            fontSizePx = (item.rect.height * 0.16f).coerceIn(18f, 34f),
+                            fontSizePx = (item.rect.height * 0.16f).coerceIn(14f, 32f),
                             bold = false, italic = false, monospace = false,
-                            colorInt = 0xFF757575.toInt(),
+                            colorInt = phColor,
                             underline = false, strikethrough = false
                         )
                         val maxTextW = (item.rect.width - 24f).coerceAtLeast(16f)
@@ -12443,7 +12682,7 @@ private class DisplayListPainter {
                         canvas.drawText(drawLabel, tx, ty, phPaint)
                     }
                 }
-                is DrawItem.TextItem -> drawTextItem(canvas, item, images, fontKey, fontFilePath)
+                is DrawItem.TextItem -> drawTextItem(canvas, item, images, fontKey, fontFilePath, palette)
             }
         }
     }
@@ -12467,7 +12706,8 @@ private class DisplayListPainter {
     private fun resolveStyleAt(
         item: DrawItem.TextItem,
         index: Int,
-        isDarkText: Boolean
+        baseTextColor: Int,
+        palette: ReaderPalette
     ): ResolvedCharStyle {
         val active = item.spans
         var bold = item.bold
@@ -12496,14 +12736,22 @@ private class DisplayListPainter {
                 if (s.subscript) isSub = true
                 if (s.colorArgb != null) overrideColor = s.colorArgb
                 if (s.backgroundArgb != null) bgArgb = s.backgroundArgb
-                if (s.fontScale != 1f && s.fontScale > 0f) fontScale *= s.fontScale
+                if (s.superscript || s.subscript) {
+                    // Single 0.72 scale matching EpubLayoutEngine.runStyleAt (fixes 0.72 * 0.72 bug)
+                    fontScale = minOf(fontScale, 0.72f)
+                } else if (s.fontScale != 1f && s.fontScale > 0f) {
+                    fontScale = s.fontScale
+                }
                 if (s.letterSpacingEm != 0f) letterSpacingEm = s.letterSpacingEm
                 if (s.smallCaps) smallCaps = true
                 if (s.textTransform != null) textTransform = s.textTransform
             }
         }
-        val colorInt = overrideColor?.toInt()
-            ?: if (isLink) (if (isDarkText) LINK_BLUE_DARK else LINK_BLUE) else item.colorArgb.toInt()
+        val colorInt = when {
+            overrideColor != null -> palette.resolve(InkColor.Book(overrideColor, on = bgArgb), isForeground = true)
+            isLink -> palette.colorFor(ColorRole.LINK)
+            else -> baseTextColor
+        }
         return ResolvedCharStyle(
             bold = bold,
             italic = italic,
@@ -12512,7 +12760,7 @@ private class DisplayListPainter {
             strikethrough = strikethrough,
             isSup = isSup,
             isSub = isSub,
-            colorInt = colorInt,
+            colorInt = applyAlpha(colorInt, item.alpha),
             fontScale = fontScale.coerceIn(0.5f, 2.5f),
             backgroundArgb = bgArgb,
             letterSpacingEm = letterSpacingEm,
@@ -12526,20 +12774,21 @@ private class DisplayListPainter {
         item: DrawItem.TextItem,
         images: Map<String, Bitmap>,
         fontKey: String,
-        fontFilePath: String?
+        fontFilePath: String?,
+        palette: ReaderPalette
     ) {
         val text = item.text
         if (text.isEmpty()) return
         val hasSpans = item.spans.isNotEmpty()
         val hasPositions = item.charPositions.size >= text.length
-        val isDarkText = isLightColor(item.colorArgb.toInt())
+        val baseTextColor = applyAlpha(palette.resolve(item.ink, isForeground = true), item.alpha)
 
         if (!hasSpans && !item.isJustified) {
             val effectiveSize = if (item.smallCaps) item.fontSizePx * 0.88f else item.fontSizePx
-            val displayText = applyTextTransform(text, item.textTransform, item.smallCaps)
+            val displayText = EpubLayoutEngine.applyTextTransformForLayout(text, item.textTransform, item.smallCaps)
             val paint = paintFor(
                 fontKey, fontFilePath, effectiveSize, item.bold, item.italic,
-                item.monospace, item.colorArgb.toInt(), item.underline, item.strikethrough,
+                item.monospace, baseTextColor, item.underline, item.strikethrough,
                 letterSpacingPx = item.letterSpacingPx
             )
             canvas.drawText(displayText, item.x, item.baseline, paint)
@@ -12549,14 +12798,14 @@ private class DisplayListPainter {
         if (!item.isJustified) {
             var runStart = 0
             while (runStart < text.length) {
-                val style = resolveStyleAt(item, runStart, isDarkText)
+                val style = resolveStyleAt(item, runStart, baseTextColor, palette)
                 var runEnd = runStart + Character.charCount(text.codePointAt(runStart))
                 while (runEnd < text.length) {
-                    val nextStyle = resolveStyleAt(item, runEnd, isDarkText)
+                    val nextStyle = resolveStyleAt(item, runEnd, baseTextColor, palette)
                     if (nextStyle != style) break
                     runEnd += Character.charCount(text.codePointAt(runEnd))
                 }
-                val sizePx = item.fontSizePx * style.fontScale * (if (style.isSup || style.isSub) 0.72f else 1f)
+                val sizePx = item.fontSizePx * style.fontScale
                 val baseline = when {
                     style.isSup -> item.baseline - item.fontSizePx * 0.34f
                     style.isSub -> item.baseline + item.fontSizePx * 0.16f
@@ -12571,17 +12820,20 @@ private class DisplayListPainter {
                     letterSpacingPx = lsPx
                 )
                 style.backgroundArgb?.let { bg ->
-                    val runWidth = if (hasPositions && runEnd < text.length) {
-                        (item.charPositions[runEnd] - x).coerceAtLeast(paint.measureText(text, runStart, runEnd))
-                    } else {
-                        paint.measureText(text, runStart, runEnd)
+                    val resolvedBg = palette.resolve(InkColor.Book(bg), isForeground = false)
+                    if (((resolvedBg ushr 24) and 0xFF) != 0) {
+                        val runWidth = if (hasPositions && runEnd < text.length) {
+                            (item.charPositions[runEnd] - x).coerceAtLeast(paint.measureText(text, runStart, runEnd))
+                        } else {
+                            paint.measureText(text, runStart, runEnd)
+                        }
+                        shapePaint.color = resolvedBg
+                        shapePaint.style = Paint.Style.FILL
+                        val top = baseline - sizePx * 0.92f
+                        val bottom = baseline + sizePx * 0.24f
+                        tempRect.set(x, top, x + runWidth, bottom)
+                        canvas.drawRoundRect(tempRect, 4f, 4f, shapePaint)
                     }
-                    shapePaint.color = bg.toInt()
-                    shapePaint.style = Paint.Style.FILL
-                    val top = baseline - sizePx * 0.92f
-                    val bottom = baseline + sizePx * 0.24f
-                    tempRect.set(x, top, x + runWidth, bottom)
-                    canvas.drawRoundRect(tempRect, 4f, 4f, shapePaint)
                 }
                 val runText = text.substring(runStart, runEnd)
                 if (runText.contains('\uFFFC')) {
@@ -12606,7 +12858,7 @@ private class DisplayListPainter {
                         ci += cc
                     }
                 } else {
-                    val transformed = applyTextTransform(runText, style.textTransform, style.smallCaps)
+                    val transformed = EpubLayoutEngine.applyTextTransformForLayout(runText, style.textTransform, style.smallCaps)
                     canvas.drawText(transformed, x, baseline, paint)
                 }
                 runStart = runEnd
@@ -12620,10 +12872,10 @@ private class DisplayListPainter {
             val charCount = Character.charCount(cp)
             val end = (i + charCount).coerceAtMost(text.length)
 
-            val style = if (hasSpans) resolveStyleAt(item, i, isDarkText)
-            else ResolvedCharStyle(item.bold, item.italic, item.monospace, item.underline, item.strikethrough, false, false, item.colorArgb.toInt())
+            val style = if (hasSpans) resolveStyleAt(item, i, baseTextColor, palette)
+            else ResolvedCharStyle(item.bold, item.italic, item.monospace, item.underline, item.strikethrough, false, false, baseTextColor)
 
-            val sizePx = item.fontSizePx * style.fontScale * (if (style.isSup || style.isSub) 0.72f else 1f)
+            val sizePx = item.fontSizePx * style.fontScale
             val baseline = when {
                 style.isSup -> item.baseline - item.fontSizePx * 0.34f
                 style.isSub -> item.baseline + item.fontSizePx * 0.16f
@@ -12638,11 +12890,14 @@ private class DisplayListPainter {
                 letterSpacingPx = lsPx
             )
             style.backgroundArgb?.let { bg ->
-                val glyphW = paint.measureText(text, i, end)
-                shapePaint.color = bg.toInt()
-                shapePaint.style = Paint.Style.FILL
-                tempRect.set(x, baseline - sizePx * 0.92f, x + glyphW, baseline + sizePx * 0.24f)
-                canvas.drawRect(tempRect, shapePaint)
+                val resolvedBg = palette.resolve(InkColor.Book(bg), isForeground = false)
+                if (((resolvedBg ushr 24) and 0xFF) != 0) {
+                    val glyphW = paint.measureText(text, i, end)
+                    shapePaint.color = resolvedBg
+                    shapePaint.style = Paint.Style.FILL
+                    tempRect.set(x, baseline - sizePx * 0.92f, x + glyphW, baseline + sizePx * 0.24f)
+                    canvas.drawRect(tempRect, shapePaint)
+                }
             }
             if (cp == 0xFFFC) {
                 val imgSpan = item.spans.firstOrNull { i in it.start until it.end && it.inlineImagePath != null }
@@ -12655,31 +12910,877 @@ private class DisplayListPainter {
                     canvas.drawBitmap(bmp, null, tempRect, null)
                 }
             } else {
-                val glyph = applyTextTransform(text.substring(i, end), style.textTransform, style.smallCaps)
+                val glyph = EpubLayoutEngine.applyTextTransformForLayout(text.substring(i, end), style.textTransform, style.smallCaps)
                 canvas.drawText(glyph, x, baseline, paint)
             }
             i = end
         }
     }
+}
+```
 
-    private fun applyTextTransform(text: String, transform: String?, smallCaps: Boolean): String = when {
-        smallCaps || transform == "uppercase" -> text.uppercase()
-        transform == "lowercase" -> text.lowercase()
-        transform == "capitalize" -> text.replace(Regex("(?<=^|[\\s\\p{Punct}])[a-z]")) { it.value.uppercase() }
-        else -> text
+<a id="appsrcmainjavacomyuedureaderuireadingpagerendererkt"></a>
+## 30. `app/src/main/java/com/yuedu/reader/ui/reading/PageRenderer.kt`
+
+```kotlin
+package com.yuedu.reader.ui.reading
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Picture
+import android.util.LruCache
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import com.yuedu.reader.engine.BookSession
+import com.yuedu.reader.engine.DrawItem
+import com.yuedu.reader.engine.PageFragmentResult
+import com.yuedu.reader.engine.PageKey
+import com.yuedu.reader.engine.ReaderPalette
+import com.yuedu.reader.engine.ReaderPreferences
+import com.yuedu.reader.engine.TextSelection
+import kotlin.math.hypot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.withContext
+
+private data class PagerSlot(
+    val pageKey: PageKey,
+    val pages: List<PageFragmentResult>,
+    val isCurrent: Boolean,
+    val isPrev: Boolean,
+    val isNext: Boolean
+)
+
+/**
+ * Dedicated UI renderer for immutable [PageFragmentResult] display lists.
+ *
+ * Key architecture guarantees:
+ * - Horizontal paging uses [HorizontalPager] keyed by stable [PageKey] so drag offset stays
+ *   inside the layout/draw phase without manual `snapTo(0f)` flicker.
+ * - `Picture` page cache is keyed by `(PageKey, themeId, width, height, imgVersion)` — never by
+ *   content-length string without chapter index.
+ * - Vertical scroll renders ~1-screen-high slices inside [LazyColumn] and reports
+ *   `(sliceIndex, offsetPx)` only on scroll stop or throttled at >=250ms.
+ * - All colors resolve dynamically via [ReaderPalette]; changing theme clears only the
+ *   `Picture` cache without re-paginating or clearing layout caches.
+ */
+@Composable
+fun ReaderPageView(
+    session: BookSession,
+    isWide: Boolean,
+    palette: ReaderPalette = ReaderPalette.LIGHT,
+    controlsVisible: Boolean = false,
+    modifier: Modifier = Modifier,
+    onSelectionAnchorChanged: (SelectionAnchor?) -> Unit = {},
+    onCenterTap: () -> Unit
+) {
+    val renderState by session.renderState.collectAsState()
+    val prefs by session.preferences.collectAsState()
+    val selection by session.selection.collectAsState()
+    val density = LocalDensity.current
+    val painter = remember { DisplayListPainter() }
+    val bitmapCache = remember(session.bookId) {
+        val maxBytes = (24 * 1024 * 1024)
+        object : LruCache<String, Bitmap>(maxBytes) {
+            override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount.coerceAtLeast(1)
+        }
+    }
+    val pictureCache = remember(session.bookId) { LinkedHashMap<String, Picture>(12, 0.75f, true) }
+    val latestControlsVisible by rememberUpdatedState(controlsVisible)
+    val latestOnCenterTap by rememberUpdatedState(onCenterTap)
+    val latestSelection by rememberUpdatedState(selection)
+    val latestAnchorCallback by rememberUpdatedState(onSelectionAnchorChanged)
+    val latestPalette by rememberUpdatedState(palette)
+
+    LaunchedEffect(selection) {
+        if (selection == null) {
+            latestAnchorCallback(null)
+        }
     }
 
-    private fun isLightColor(argb: Int): Boolean {
-        val r = (argb shr 16) and 0xFF
-        val g = (argb shr 8) and 0xFF
-        val b = argb and 0xFF
-        return (0.299 * r + 0.587 * g + 0.114 * b) > 150
+    suspend fun loadBitmap(entryPath: String, targetW: Int, targetH: Int): Bitmap? {
+        bitmapCache.get(entryPath)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            val bytes = session.readImageBytes(entryPath) ?: return@withContext null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            val reqW = targetW.coerceAtLeast(128)
+            val reqH = targetH.coerceAtLeast(128)
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= reqW && bounds.outHeight / (sample * 2) >= reqH) {
+                sample *= 2
+            }
+            BitmapFactory.decodeByteArray(
+                bytes,
+                0,
+                bytes.size,
+                BitmapFactory.Options().apply { inSampleSize = sample }
+            )?.also { bmp ->
+                bitmapCache.put(entryPath, bmp)
+            }
+        }
+    }
+
+    fun collectImageRequests(fragment: PageFragmentResult): List<Triple<String, Int, Int>> {
+        val reqs = mutableListOf<Triple<String, Int, Int>>()
+        for (item in fragment.items) {
+            when (item) {
+                is DrawItem.ImageItem -> {
+                    reqs += Triple(item.entryPath, item.rect.width.toInt(), item.rect.height.toInt())
+                }
+                is DrawItem.TextItem -> {
+                    for (span in item.spans) {
+                        val path = span.inlineImagePath ?: continue
+                        val h = item.fontSizePx.toInt().coerceAtLeast(24)
+                        val w = (h * (span.inlineImageAspect?.coerceIn(0.25f, 4f) ?: 1f)).toInt().coerceAtLeast(24)
+                        reqs += Triple(path, w, h)
+                    }
+                }
+                else -> Unit
+            }
+        }
+        return reqs
+    }
+
+    // Theme changes only clear recorded Pictures; pagination/layoutRevision stays intact!
+    LaunchedEffect(renderState.layoutRevision, prefs.fontKey, palette.id) {
+        pictureCache.clear()
+    }
+
+    BoxWithConstraints(modifier = modifier.clipToBounds()) {
+        val fullWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+        val fullHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
+        val isDual = isWide && !prefs.isVerticalScroll && maxWidth >= 720.dp
+        val hMarginDp = if (isDual) 36f else prefs.horizontalMarginDp
+        val hMarginPx = hMarginDp * density.density
+        val topMarginPx = prefs.topMarginDp * density.density
+        val columnWidthDp = if (isDual) (maxWidth / 2f) else maxWidth
+        val outerColumnWidthDp = columnWidthDp.value.coerceAtMost(640f)
+        val innerContentWidthPx = ((outerColumnWidthDp - hMarginDp * 2f) * density.density)
+            .coerceAtLeast(160f * density.density)
+        val innerContentHeightPx = ((maxHeight.value - prefs.topMarginDp - prefs.bottomMarginDp) * density.density)
+            .coerceAtLeast(220f * density.density)
+
+        LaunchedEffect(innerContentWidthPx, innerContentHeightPx, density.density, isDual) {
+            session.updateViewport(innerContentWidthPx, innerContentHeightPx, density.density, isDual)
+        }
+
+        if (renderState.isVerticalScroll) {
+            val listState = rememberLazyListState()
+            val chunkTopInViewport = remember { mutableStateMapOf<String, Float>() }
+            val chunkLeftInViewport = remember { mutableStateMapOf<String, Float>() }
+
+            val pendingCmd = renderState.scrollCommand
+            LaunchedEffect(pendingCmd?.seq, renderState.scrollChunks, renderState.layoutRevision) {
+                val cmd = pendingCmd ?: return@LaunchedEffect
+                val targetIndex = renderState.scrollChunks.indexOfFirst {
+                    it.chapterIndex == cmd.chapterIndex && it.sliceIndex == cmd.targetSliceIndex
+                }.takeIf { it >= 0 }
+                    ?: renderState.scrollChunks.indexOfFirst { it.chapterIndex == cmd.chapterIndex }
+                if (targetIndex < 0) return@LaunchedEffect
+                val chunk = renderState.scrollChunks[targetIndex]
+                if (chunk.fragment.items.isNotEmpty() || cmd.targetCharOffsetCp == 0) {
+                    val offsetPx = if (cmd.targetCharOffsetCp > 0) {
+                        chunk.fragment.findYForCharOffset(cmd.targetCharOffsetCp)
+                    } else 0
+                    listState.scrollToItem(targetIndex, offsetPx)
+                    session.consumeScrollCommand(cmd.seq)
+                }
+            }
+
+            // Record only (sliceIndex, offsetPx); report to session on scroll stop or throttled >=250ms
+            LaunchedEffect(listState, renderState.scrollChunks) {
+                if (renderState.scrollChunks.isEmpty()) return@LaunchedEffect
+                var lastEmitMs = 0L
+                snapshotFlow {
+                    Triple(
+                        listState.isScrollInProgress,
+                        listState.firstVisibleItemIndex,
+                        listState.firstVisibleItemScrollOffset
+                    )
+                }
+                    .distinctUntilChanged()
+                    .collect { (isScrolling, idx, offsetPx) ->
+                        val now = System.currentTimeMillis()
+                        if (!isScrolling || (now - lastEmitMs >= 250L)) {
+                            val chunk = renderState.scrollChunks.getOrNull(idx) ?: return@collect
+                            lastEmitMs = now
+                            session.onVisibleSlice(chunk.chapterIndex, chunk.sliceIndex, offsetPx)
+                        }
+                    }
+            }
+
+            // Recompute selection anchor when selection or slices update
+            LaunchedEffect(selection, renderState.scrollChunks, chunkTopInViewport.size) {
+                val sel = selection ?: run {
+                    latestAnchorCallback(null)
+                    return@LaunchedEffect
+                }
+                val chunk = renderState.scrollChunks.firstOrNull {
+                    it.chapterIndex == sel.chapterIndex &&
+                        sel.startOffsetCp < it.fragment.endCharOffset &&
+                        sel.endOffsetCp >= it.fragment.startCharOffset
+                } ?: return@LaunchedEffect
+                val geom = computePageSelectionGeometry(chunk.fragment, sel)
+                if (geom.rects.isNotEmpty()) {
+                    val offsetX = chunkLeftInViewport[chunk.key] ?: ((fullWidthPx - innerContentWidthPx) / 2f)
+                    val offsetY = (chunkTopInViewport[chunk.key] ?: 0f) + topMarginPx
+                    val left = geom.rects.minOf { it.left } + offsetX
+                    val right = geom.rects.maxOf { it.right } + offsetX
+                    val top = geom.rects.minOf { it.top } + offsetY
+                    val bottom = geom.rects.maxOf { it.bottom } + offsetY
+                    latestAnchorCallback(SelectionAnchor(left, top, right, bottom, fullWidthPx, fullHeightPx))
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = {
+                                if (latestSelection != null) session.clearSelection()
+                                else latestOnCenterTap()
+                            }
+                        )
+                    }
+                    .padding(top = prefs.topMarginDp.dp, bottom = prefs.bottomMarginDp.dp),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .widthIn(max = outerColumnWidthDp.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = hMarginDp.dp)
+                ) {
+                    itemsIndexed(renderState.scrollChunks, key = { _, c -> c.key }) { _, chunk ->
+                        val latestChunk by rememberUpdatedState(chunk)
+                        val loadedImages = remember(chunk.key) {
+                            mutableStateMapOf<String, Bitmap>().also { map ->
+                                collectImageRequests(chunk.fragment).forEach { (path, _, _) ->
+                                    bitmapCache.get(path)?.let { map[path] = it }
+                                }
+                            }
+                        }
+                        val selGeom = remember(chunk.fragment, selection) {
+                            computePageSelectionGeometry(chunk.fragment, selection)
+                        }
+                        LaunchedEffect(chunk.key, renderState.layoutRevision, chunk.fragment.items.size) {
+                            collectImageRequests(chunk.fragment).forEach { (path, w, h) ->
+                                loadBitmap(path, w, h)?.let { loadedImages[path] = it }
+                            }
+                        }
+                        val hDp = with(density) { chunk.fragment.usedHeightPx.toDp() }.coerceAtLeast(16.dp)
+                        val handleHitPx = with(density) { 28.dp.toPx() }
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(hDp)
+                                .onGloballyPositioned { coords ->
+                                    val pos = coords.positionInParent()
+                                    chunkTopInViewport[chunk.key] = pos.y
+                                    chunkLeftInViewport[chunk.key] = (fullWidthPx - coords.size.width) / 2f
+                                }
+                                .pointerInput(chunk.key, renderState.layoutRevision) {
+                                    detectTapGestures(
+                                        onTap = {
+                                            if (latestSelection != null) session.clearSelection()
+                                            else latestOnCenterTap()
+                                        },
+                                        onLongPress = { offset ->
+                                            if (!latestControlsVisible) {
+                                                session.onLongPress(latestChunk.fragment, offset.x, offset.y)
+                                            }
+                                        }
+                                    )
+                                }
+                                .pointerInput(chunk.key, selection?.chapterIndex) {
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        val curSel = latestSelection ?: return@awaitEachGesture
+                                        if (curSel.chapterIndex != latestChunk.chapterIndex) return@awaitEachGesture
+                                        val geom = computePageSelectionGeometry(latestChunk.fragment, curSel)
+                                        val dStart = geom.startHandle?.let { hypot(down.position.x - it.x, down.position.y - it.y) } ?: Float.MAX_VALUE
+                                        val dEnd = geom.endHandle?.let { hypot(down.position.x - it.x, down.position.y - it.y) } ?: Float.MAX_VALUE
+                                        val handle = when {
+                                            dStart <= handleHitPx && dStart <= dEnd -> DraggingHandle.START
+                                            dEnd <= handleHitPx -> DraggingHandle.END
+                                            else -> DraggingHandle.NONE
+                                        }
+                                        if (handle == DraggingHandle.NONE) return@awaitEachGesture
+                                        down.consume()
+                                        drag(down.id) { change ->
+                                            change.consume()
+                                            val hit = hitTestCodePoint(latestChunk.fragment, change.position.x, change.position.y)
+                                            if (hit != null) {
+                                                val s = latestSelection ?: return@drag
+                                                if (handle == DraggingHandle.START) {
+                                                    session.updateSelection(s.chapterIndex, hit.second, s.endOffsetCp)
+                                                } else {
+                                                    session.updateSelection(s.chapterIndex, s.startOffsetCp, hit.second)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                        ) {
+                            drawIntoCanvas { canvas ->
+                                painter.drawSelectionHighlights(
+                                    canvas = canvas.nativeCanvas,
+                                    rects = selGeom.rects,
+                                    palette = latestPalette
+                                )
+                                painter.drawFragment(
+                                    canvas = canvas.nativeCanvas,
+                                    fragment = latestChunk.fragment,
+                                    images = loadedImages,
+                                    fontKey = prefs.fontKey,
+                                    fontFilePath = prefs.fontFilePath,
+                                    palette = latestPalette
+                                )
+                                painter.drawSelectionHandles(
+                                    canvas = canvas.nativeCanvas,
+                                    startHandle = selGeom.startHandle,
+                                    endHandle = selGeom.endHandle,
+                                    density = density.density,
+                                    palette = latestPalette
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            val edgeReservePx = with(density) { 16.dp.toPx() }
+            val handleHitPx = with(density) { 30.dp.toPx() }
+            val visiblePages = renderState.visiblePages
+            val prevPages = renderState.prevPages
+            val nextPages = renderState.nextPages
+            val latestVisiblePages by rememberUpdatedState(visiblePages)
+
+            // Build pager slots keyed by stable PageKey (chapterIndex, pageIndex, layoutRevision).
+            val slots = remember(
+                renderState.chapterIndex,
+                renderState.currentPage,
+                renderState.layoutRevision,
+                prevPages,
+                visiblePages,
+                nextPages
+            ) {
+                buildList {
+                    if (prevPages.isNotEmpty()) {
+                        add(
+                            PagerSlot(
+                                pageKey = PageKey(renderState.prevChapterIndex, renderState.prevPageIndex, renderState.layoutRevision),
+                                pages = prevPages,
+                                isCurrent = false,
+                                isPrev = true,
+                                isNext = false
+                            )
+                        )
+                    }
+                    add(
+                        PagerSlot(
+                            pageKey = PageKey(renderState.chapterIndex, renderState.currentPage, renderState.layoutRevision),
+                            pages = visiblePages,
+                            isCurrent = true,
+                            isPrev = false,
+                            isNext = false
+                        )
+                    )
+                    if (nextPages.isNotEmpty()) {
+                        add(
+                            PagerSlot(
+                                pageKey = PageKey(renderState.nextChapterIndex, renderState.nextPageIndex, renderState.layoutRevision),
+                                pages = nextPages,
+                                isCurrent = false,
+                                isPrev = false,
+                                isNext = true
+                            )
+                        )
+                    }
+                }
+            }
+            val currentSlotIdx = slots.indexOfFirst { it.isCurrent }.coerceAtLeast(0)
+            val pagerState = rememberPagerState(
+                initialPage = currentSlotIdx,
+                pageCount = { slots.size.coerceAtLeast(1) }
+            )
+
+            // Re-center pager atomically whenever the session updates the active page.
+            LaunchedEffect(currentSlotIdx, slots.size, renderState.chapterIndex, renderState.currentPage, renderState.layoutRevision) {
+                if (pagerState.currentPage != currentSlotIdx) {
+                    pagerState.scrollToPage(currentSlotIdx)
+                }
+            }
+
+            // Trigger session page turn once pager settles on a neighbor slot.
+            LaunchedEffect(pagerState, slots) {
+                snapshotFlow { pagerState.settledPage }
+                    .distinctUntilChanged()
+                    .collect { settled ->
+                        val slot = slots.getOrNull(settled) ?: return@collect
+                        when {
+                            slot.isPrev -> session.previousPage()
+                            slot.isNext -> session.nextPage()
+                        }
+                    }
+            }
+
+            val pageOrigins = remember { mutableStateMapOf<Int, Offset>() }
+            val visibleGeoms = remember(visiblePages, selection) {
+                visiblePages.map { computePageSelectionGeometry(it, selection) }
+            }
+            val latestVisibleGeoms by rememberUpdatedState(visibleGeoms)
+
+            LaunchedEffect(visibleGeoms, pageOrigins.size, selection) {
+                val sel = selection ?: run {
+                    latestAnchorCallback(null)
+                    return@LaunchedEffect
+                }
+                var minL = Float.MAX_VALUE
+                var minT = Float.MAX_VALUE
+                var maxR = Float.MIN_VALUE
+                var maxB = Float.MIN_VALUE
+                var found = false
+                visibleGeoms.forEachIndexed { idx, geom ->
+                    if (geom.rects.isNotEmpty()) {
+                        val origin = pageOrigins[idx] ?: Offset(
+                            x = if (isDual) {
+                                val slotW = fullWidthPx / 2f
+                                val colW = outerColumnWidthDp * density.density
+                                idx * slotW + (slotW - colW) / 2f + hMarginPx
+                            } else {
+                                val colW = outerColumnWidthDp * density.density
+                                (fullWidthPx - colW) / 2f + hMarginPx
+                            },
+                            y = topMarginPx
+                        )
+                        geom.rects.forEach { r ->
+                            minL = minOf(minL, r.left + origin.x)
+                            minT = minOf(minT, r.top + origin.y)
+                            maxR = maxOf(maxR, r.right + origin.x)
+                            maxB = maxOf(maxB, r.bottom + origin.y)
+                            found = true
+                        }
+                    }
+                }
+                if (found) {
+                    latestAnchorCallback(SelectionAnchor(minL, minT, maxR, maxB, fullWidthPx, fullHeightPx))
+                } else if (sel.text.isBlank()) {
+                    latestAnchorCallback(null)
+                }
+            }
+
+            // Preload adjacent pages' images into LRU cache.
+            LaunchedEffect(renderState.chapterIndex, renderState.currentPage, renderState.layoutRevision, prevPages.size, nextPages.size) {
+                (prevPages + nextPages).forEach { frag ->
+                    collectImageRequests(frag).forEach { (path, w, h) ->
+                        loadBitmap(path, w, h)
+                    }
+                }
+            }
+
+            fun mapOffsetToPage(offset: Offset): Triple<Int, PageFragmentResult, Offset>? {
+                val pages = latestVisiblePages
+                if (pages.isEmpty()) return null
+                val slotW = fullWidthPx / pages.size
+                val idx = (offset.x / slotW).toInt().coerceIn(0, pages.lastIndex)
+                val origin = pageOrigins[idx] ?: Offset(
+                    x = idx * slotW + (slotW - outerColumnWidthDp * density.density) / 2f + hMarginPx,
+                    y = topMarginPx
+                )
+                return Triple(idx, pages[idx], Offset(offset.x - origin.x, offset.y - origin.y))
+            }
+
+            var isDraggingHandle by remember { mutableStateOf(false) }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(renderState.chapterIndex, renderState.currentPage, renderState.layoutRevision, isDual) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val curSel = latestSelection ?: return@awaitEachGesture
+                            val mapped = mapOffsetToPage(down.position) ?: return@awaitEachGesture
+                            val (pageIdx, _, localDown) = mapped
+                            val geom = latestVisibleGeoms.getOrNull(pageIdx) ?: return@awaitEachGesture
+                            val dStart = geom.startHandle?.let { hypot(localDown.x - it.x, localDown.y - it.y) } ?: Float.MAX_VALUE
+                            val dEnd = geom.endHandle?.let { hypot(localDown.x - it.x, localDown.y - it.y) } ?: Float.MAX_VALUE
+                            val handle = when {
+                                dStart <= handleHitPx && dStart <= dEnd -> DraggingHandle.START
+                                dEnd <= handleHitPx -> DraggingHandle.END
+                                else -> DraggingHandle.NONE
+                            }
+                            if (handle == DraggingHandle.NONE) return@awaitEachGesture
+                            isDraggingHandle = true
+                            down.consume()
+                            try {
+                                drag(down.id) { change ->
+                                    change.consume()
+                                    val curMapped = mapOffsetToPage(change.position) ?: return@drag
+                                    val hit = hitTestCodePoint(curMapped.second, curMapped.third.x, curMapped.third.y)
+                                    if (hit != null) {
+                                        val s = latestSelection ?: return@drag
+                                        if (handle == DraggingHandle.START) {
+                                            session.updateSelection(curSel.chapterIndex, hit.second, s.endOffsetCp)
+                                        } else {
+                                            session.updateSelection(curSel.chapterIndex, s.startOffsetCp, hit.second)
+                                        }
+                                    }
+                                }
+                            } finally {
+                                isDraggingHandle = false
+                            }
+                        }
+                    }
+                    .pointerInput(renderState.chapterIndex, renderState.currentPage, renderState.layoutRevision, isDual) {
+                        detectTapGestures(
+                            onTap = { offset ->
+                                if (latestSelection != null) {
+                                    session.clearSelection()
+                                    return@detectTapGestures
+                                }
+                                if (latestControlsVisible) {
+                                    latestOnCenterTap()
+                                    return@detectTapGestures
+                                }
+                                if (offset.x < edgeReservePx) return@detectTapGestures
+                                val ratio = if (size.width > 0) offset.x / size.width.toFloat() else 0.5f
+                                when {
+                                    ratio < 0.30f -> session.previousPage()
+                                    ratio > 0.70f -> session.nextPage()
+                                    else -> latestOnCenterTap()
+                                }
+                            },
+                            onLongPress = { offset ->
+                                if (latestControlsVisible) return@detectTapGestures
+                                val mapped = mapOffsetToPage(offset) ?: return@detectTapGestures
+                                session.onLongPress(mapped.second, mapped.third.x, mapped.third.y)
+                            }
+                        )
+                    }
+                    .padding(top = prefs.topMarginDp.dp, bottom = prefs.bottomMarginDp.dp)
+            ) {
+                HorizontalPager(
+                    state = pagerState,
+                    key = { idx ->
+                        val slot = slots.getOrNull(idx)
+                        if (slot != null) "${slot.pageKey.chapterIndex}-${slot.pageKey.pageIndex}-${slot.pageKey.layoutRevision}"
+                        else "empty-$idx"
+                    },
+                    userScrollEnabled = !isDraggingHandle && !controlsVisible && selection == null,
+                    beyondViewportPageCount = 1,
+                    modifier = Modifier.fillMaxSize()
+                ) { slotIdx ->
+                    val slot = slots.getOrNull(slotIdx) ?: return@HorizontalPager
+                    PageSpreadRow(
+                        pages = slot.pages,
+                        pageKey = slot.pageKey,
+                        outerColumnWidthDp = outerColumnWidthDp,
+                        hMarginDp = hMarginDp,
+                        topMarginPx = topMarginPx,
+                        prefs = prefs,
+                        palette = palette,
+                        selection = if (slot.isCurrent) selection else null,
+                        painter = painter,
+                        pictureCache = pictureCache,
+                        bitmapCache = bitmapCache,
+                        collectImageRequests = ::collectImageRequests,
+                        loadBitmap = ::loadBitmap,
+                        onCanvasPositioned = if (slot.isCurrent) {
+                            { idx, origin -> pageOrigins[idx] = origin }
+                        } else null,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageSpreadRow(
+    pages: List<PageFragmentResult>,
+    pageKey: PageKey,
+    outerColumnWidthDp: Float,
+    hMarginDp: Float,
+    topMarginPx: Float,
+    prefs: ReaderPreferences,
+    palette: ReaderPalette,
+    selection: TextSelection?,
+    painter: DisplayListPainter,
+    pictureCache: LinkedHashMap<String, Picture>,
+    bitmapCache: LruCache<String, Bitmap>,
+    collectImageRequests: (PageFragmentResult) -> List<Triple<String, Int, Int>>,
+    loadBitmap: suspend (String, Int, Int) -> Bitmap?,
+    onCanvasPositioned: ((Int, Offset) -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        pages.forEachIndexed { idx, fragment ->
+            val stablePageKey = PageKey(pageKey.chapterIndex, pageKey.pageIndex + idx, pageKey.layoutRevision)
+            val cacheKey = "ch${stablePageKey.chapterIndex}-p${stablePageKey.pageIndex}-r${stablePageKey.layoutRevision}-${palette.id}"
+            val latestFragment by rememberUpdatedState(fragment)
+            val loadedImages = remember(cacheKey) {
+                mutableStateMapOf<String, Bitmap>().also { map ->
+                    collectImageRequests(fragment).forEach { (path, _, _) ->
+                        bitmapCache.get(path)?.let { map[path] = it }
+                    }
+                }
+            }
+            val imagesVersion = remember(cacheKey) { mutableIntStateOf(0) }
+            val selGeom = remember(fragment, selection) {
+                computePageSelectionGeometry(fragment, selection)
+            }
+
+            LaunchedEffect(cacheKey) {
+                collectImageRequests(fragment).forEach { (path, w, h) ->
+                    if (!loadedImages.containsKey(path)) {
+                        loadBitmap(path, w, h)?.let {
+                            loadedImages[path] = it
+                            imagesVersion.intValue++
+                        }
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .widthIn(max = outerColumnWidthDp.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = hMarginDp.dp)
+                        .onGloballyPositioned { coords ->
+                            if (onCanvasPositioned != null) {
+                                val pos = coords.positionInParent()
+                                val slotX = idx * (coords.parentCoordinates?.size?.width ?: coords.size.width)
+                                val canvasX = slotX + pos.x
+                                onCanvasPositioned(idx, Offset(canvasX, topMarginPx + pos.y))
+                            }
+                        }
+                ) {
+                    val picKey = "$cacheKey-img${loadedImages.size}-v${imagesVersion.intValue}-${size.width.toInt()}x${size.height.toInt()}"
+                    val picture = pictureCache[picKey] ?: run {
+                        val p = Picture()
+                        val recCanvas = p.beginRecording(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
+                        painter.drawFragment(
+                            canvas = recCanvas,
+                            fragment = latestFragment,
+                            images = loadedImages,
+                            fontKey = prefs.fontKey,
+                            fontFilePath = prefs.fontFilePath,
+                            palette = palette
+                        )
+                        p.endRecording()
+                        if (pictureCache.size > 16) pictureCache.keys.firstOrNull()?.let(pictureCache::remove)
+                        pictureCache[picKey] = p
+                        p
+                    }
+                    drawIntoCanvas { canvas ->
+                        if (selGeom.rects.isNotEmpty()) {
+                            painter.drawSelectionHighlights(
+                                canvas = canvas.nativeCanvas,
+                                rects = selGeom.rects,
+                                palette = palette
+                            )
+                        }
+                        canvas.nativeCanvas.drawPicture(picture)
+                        if (selGeom.rects.isNotEmpty()) {
+                            painter.drawSelectionHandles(
+                                canvas = canvas.nativeCanvas,
+                                startHandle = selGeom.startHandle,
+                                endHandle = selGeom.endHandle,
+                                density = density.density,
+                                palette = palette
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 ```
 
+<a id="appsrcmainjavacomyuedureaderuireadingselectiongeometrykt"></a>
+## 31. `app/src/main/java/com/yuedu/reader/ui/reading/SelectionGeometry.kt`
+
+```kotlin
+package com.yuedu.reader.ui.reading
+
+import androidx.compose.ui.geometry.Offset
+import com.yuedu.reader.engine.ChineseTextLayout
+import com.yuedu.reader.engine.DrawItem
+import com.yuedu.reader.engine.FloatRect
+import com.yuedu.reader.engine.PageFragmentResult
+import com.yuedu.reader.engine.TextSelection
+import kotlin.math.abs
+
+/**
+ * Screen-relative bounding box of the currently selected text range,
+ * used to anchor the floating selection action bar right above/below the selection.
+ */
+data class SelectionAnchor(
+    val leftPx: Float,
+    val topPx: Float,
+    val rightPx: Float,
+    val bottomPx: Float,
+    val containerWidthPx: Float,
+    val containerHeightPx: Float
+)
+
+internal enum class DraggingHandle { NONE, START, END }
+
+internal data class PageSelectionGeometry(
+    val rects: List<FloatRect>,
+    val startHandle: Offset?,
+    val endHandle: Offset?
+)
+
+internal fun computePageSelectionGeometry(
+    fragment: PageFragmentResult,
+    selection: TextSelection?
+): PageSelectionGeometry {
+    if (selection == null) return PageSelectionGeometry(emptyList(), null, null)
+    val selStart = minOf(selection.startOffsetCp, selection.endOffsetCp)
+    val selEnd = maxOf(selection.startOffsetCp, selection.endOffsetCp)
+    if (selEnd <= selStart) return PageSelectionGeometry(emptyList(), null, null)
+
+    val rects = mutableListOf<FloatRect>()
+    var startHandle: Offset? = null
+    var endHandle: Offset? = null
+
+    for (item in fragment.items) {
+        if (item !is DrawItem.TextItem) continue
+        if (item.chapterIndex != selection.chapterIndex) continue
+        val text = item.text
+        if (text.isEmpty()) continue
+        val itemLenCp = text.codePointCount(0, text.length)
+        val itemStartCp = item.sourceStartOffset
+        val itemEndCp = itemStartCp + itemLenCp
+        val ovStart = maxOf(selStart, itemStartCp)
+        val ovEnd = minOf(selEnd, itemEndCp)
+        if (ovEnd <= ovStart) continue
+
+        val startUtf16 = ChineseTextLayout.codePointToUtf16Index(text, ovStart - itemStartCp)
+        val endUtf16 = ChineseTextLayout.codePointToUtf16Index(text, ovEnd - itemStartCp)
+        val positions = item.charPositions
+        val left = if (startUtf16 in positions.indices) positions[startUtf16] else item.x
+        val right = when {
+            endUtf16 in positions.indices -> positions[endUtf16]
+            positions.isNotEmpty() -> positions.last()
+            else -> item.rect.right
+        }.coerceAtLeast(left + 2f)
+
+        val rect = FloatRect(left, item.rect.top, right, item.rect.bottom)
+        rects += rect
+        if (ovStart == selStart && startHandle == null) {
+            startHandle = Offset(left, item.rect.bottom)
+        }
+        if (ovEnd == selEnd) {
+            endHandle = Offset(right, item.rect.bottom)
+        }
+    }
+
+    if (startHandle == null && rects.isNotEmpty()) {
+        val first = rects.first()
+        startHandle = Offset(first.left, first.bottom)
+    }
+    if (endHandle == null && rects.isNotEmpty()) {
+        val last = rects.last()
+        endHandle = Offset(last.right, last.bottom)
+    }
+    return PageSelectionGeometry(rects, startHandle, endHandle)
+}
+
+internal fun hitTestCodePoint(
+    fragment: PageFragmentResult,
+    x: Float,
+    y: Float
+): Pair<Int, Int>? {
+    val textItems = fragment.items.filterIsInstance<DrawItem.TextItem>()
+    if (textItems.isEmpty()) return null
+    val item = textItems.firstOrNull { y >= it.rect.top && y <= it.rect.bottom }
+        ?: textItems.minByOrNull { line ->
+            val cy = (line.rect.top + line.rect.bottom) / 2f
+            abs(y - cy)
+        } ?: return null
+
+    val text = item.text
+    if (text.isEmpty()) return item.chapterIndex to item.sourceStartOffset
+    val positions = item.charPositions
+    var bestUtf16 = 0
+    if (positions.size >= text.length) {
+        var bestDist = Float.MAX_VALUE
+        for (i in 0..text.length) {
+            val px = positions.getOrElse(i) { positions.last() }
+            val d = abs(x - px)
+            if (d < bestDist) {
+                bestDist = d
+                bestUtf16 = i
+            }
+        }
+    }
+    val cpInLine = ChineseTextLayout.utf16ToCodePointIndex(text, bestUtf16.coerceIn(0, text.length))
+    return item.chapterIndex to (item.sourceStartOffset + cpInLine)
+}
+```
+
 <a id="appsrcmainjavacomyuedureaderuiscreenslibraryanddetailscreenskt"></a>
-## 28. `app/src/main/java/com/yuedu/reader/ui/screens/LibraryAndDetailScreens.kt`
+## 32. `app/src/main/java/com/yuedu/reader/ui/screens/LibraryAndDetailScreens.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.screens
@@ -13176,7 +14277,7 @@ fun BookDetailScreen(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuiscreensreadingandnotesscreenskt"></a>
-## 29. `app/src/main/java/com/yuedu/reader/ui/screens/ReadingAndNotesScreens.kt`
+## 33. `app/src/main/java/com/yuedu/reader/ui/screens/ReadingAndNotesScreens.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.screens
@@ -13209,6 +14310,11 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13295,6 +14401,7 @@ import com.yuedu.reader.R
 import com.yuedu.reader.data.OverlayState
 import com.yuedu.reader.data.Screen
 import com.yuedu.reader.engine.BookSession
+import com.yuedu.reader.engine.ReaderPalette
 import com.yuedu.reader.ui.ReaderAction
 import com.yuedu.reader.ui.ReaderActions
 import com.yuedu.reader.ui.ReaderUiState
@@ -13332,13 +14439,10 @@ fun ReaderScreen(
     // Intercept back inside ReaderScreen (deeper than NavDisplay) so predictive back
     // from TOC/controls/selection previews the reading screen instead of BookDetailScreen.
     val contentsBackProgress = remember { Animatable(0f) }
+    val contentsBackResetScope = rememberCoroutineScope()
     var contentsBackSwipeEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
-
-    LaunchedEffect(uiState.contentsVisible) {
-        if (!uiState.contentsVisible) {
-            contentsBackProgress.snapTo(0f)
-        }
-    }
+    // contentsBackProgress resets inside ContentsScreen's DisposableEffect.onDispose
+    // so the exit animation never snaps back to scale 1f before leaving composition.
 
     PredictiveBackHandler(enabled = uiState.contentsVisible && uiState.overlay == null) { progressFlow ->
         try {
@@ -13359,9 +14463,14 @@ fun ReaderScreen(
         actions.dispatch(ReaderAction.Back)
     }
 
-    // Compute effective theme index ONCE and pass it to BOTH background and reader engine!
-    val dark = uiState.darkModeIndex == 2
-    val effectiveThemeIndex = if (dark && uiState.readerThemeIndex == 0) 3 else uiState.readerThemeIndex
+    // Single authoritative source for effective theme (handles follow-system dark mode too).
+    val systemDark = isSystemInDarkTheme()
+    val effectiveThemeIndex = ReaderPalette.resolveEffectiveThemeIndex(
+        readerThemeIndex = uiState.readerThemeIndex,
+        darkModeSetting = uiState.darkModeIndex,
+        isSystemDark = systemDark
+    )
+    val palette = ReaderPalette.forIndex(effectiveThemeIndex)
     val rt = uiState.readerThemes.getOrElse(effectiveThemeIndex) { uiState.readerThemes.first() }
 
     LaunchedEffect(effectiveThemeIndex) {
@@ -13429,10 +14538,9 @@ fun ReaderScreen(
                         session = session,
                         isWide = isWide,
                         controlsVisible = uiState.controlsVisible,
-                        pendingTocClose = uiState.pendingTocClose,
+                        palette = palette,
                         modifier = Modifier.fillMaxSize(),
                         onSelectionAnchorChanged = { selectionAnchor = it },
-                        onJumpCompleted = { actions.dispatch(ReaderAction.CloseContentsAfterJump) },
                         onCenterTap = { actions.dispatch(ReaderAction.ToggleReaderControls) }
                     )
                 }
@@ -13515,6 +14623,11 @@ fun ReaderScreen(
                 scaleOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs), targetScale = 0.96f),
             modifier = Modifier.fillMaxSize()
         ) {
+            DisposableEffect(Unit) {
+                onDispose {
+                    contentsBackResetScope.launch { contentsBackProgress.snapTo(0f) }
+                }
+            }
             ContentsScreen(
                 uiState = uiState,
                 actions = actions,
@@ -13631,10 +14744,9 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 fun ContentsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val activeOriginalIdx = uiState.tocItems.indexOfLast { item ->
-        item.index == uiState.chapterIndex &&
-            (uiState.currentTocFragment.isBlank() || item.fragment == uiState.currentTocFragment)
-    }.takeIf { it >= 0 }
-        ?: uiState.tocItems.indexOfLast { it.index <= uiState.chapterIndex }.coerceAtLeast(0)
+        item.index < uiState.chapterIndex ||
+            (item.index == uiState.chapterIndex && item.charOffset <= uiState.currentCharOffset)
+    }.coerceAtLeast(0)
     val rows = uiState.tocRows
     val activeRowIdx = rows.indexOfFirst { it.originalIndex == activeOriginalIdx }
     val listState = rememberLazyListState()
@@ -13645,7 +14757,13 @@ fun ContentsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Mod
         }
     }
 
-    Column(modifier.fillMaxSize().background(c.bg)) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(c.bg)
+            // Consume all pointer events on blank areas so taps never turn the page underneath.
+            .pointerInput(Unit) { detectTapGestures { } }
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -13658,6 +14776,13 @@ fun ContentsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Mod
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = c.on)
             }
             Text(uiState.currentBook?.title.orEmpty(), fontSize = 22.sp, color = c.on, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (uiState.isNavigatingToToc) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = c.pri,
+                trackColor = c.sc
+            )
         }
         LazyColumn(
             state = listState,
@@ -13790,7 +14915,7 @@ fun NoteEditScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Mod
 ```
 
 <a id="appsrcmainjavacomyuedureaderuiscreenssettingsandsyncscreenskt"></a>
-## 30. `app/src/main/java/com/yuedu/reader/ui/screens/SettingsAndSyncScreens.kt`
+## 34. `app/src/main/java/com/yuedu/reader/ui/screens/SettingsAndSyncScreens.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.screens
@@ -14154,7 +15279,7 @@ fun FontsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Modifi
 ```
 
 <a id="appsrcmainjavacomyuedureaderuithememotionkt"></a>
-## 31. `app/src/main/java/com/yuedu/reader/ui/theme/Motion.kt`
+## 35. `app/src/main/java/com/yuedu/reader/ui/theme/Motion.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.theme
@@ -14208,7 +15333,7 @@ val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { nu
 ```
 
 <a id="appsrcmainjavacomyuedureaderuithemethemekt"></a>
-## 32. `app/src/main/java/com/yuedu/reader/ui/theme/Theme.kt`
+## 36. `app/src/main/java/com/yuedu/reader/ui/theme/Theme.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.theme
@@ -14363,7 +15488,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresvaluesstringsxml"></a>
-## 33. `app/src/main/res/values/strings.xml`
+## 37. `app/src/main/res/values/strings.xml`
 
 ```xml
 <resources>
@@ -14490,6 +15615,8 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
     <string name="reader_line_height">行距 %1$.1f</string>
     <string name="reader_horizontal_pages">水平翻页</string>
     <string name="reader_vertical_scroll">竖直滚动</string>
+    <string name="reader_use_book_styles">使用原书排版</string>
+    <string name="reader_use_book_styles_desc">保留书籍自带字体大小、颜色、边距与装饰样式</string>
     <string name="thought_optional">补充说明（可不填）</string>
     <string name="write_thought">写下补充说明</string>
     <string name="cancel">取消</string>
@@ -14567,7 +15694,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresvaluesthemesxml"></a>
-## 34. `app/src/main/res/values/themes.xml`
+## 38. `app/src/main/res/values/themes.xml`
 
 ```xml
 <resources>
@@ -14575,8 +15702,20 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 </resources>
 ```
 
+<a id="appsrcmainresvaluesnightthemesxml"></a>
+## 39. `app/src/main/res/values-night/themes.xml`
+
+```xml
+<resources>
+    <style name="Theme.YueduReader" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackground">@android:color/black</item>
+    </style>
+</resources>
+```
+
 <a id="appsrcmainresxmlbackuprulesxml"></a>
-## 35. `app/src/main/res/xml/backup_rules.xml`
+## 40. `app/src/main/res/xml/backup_rules.xml`
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -14588,7 +15727,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresxmldataextractionrulesxml"></a>
-## 36. `app/src/main/res/xml/data_extraction_rules.xml`
+## 41. `app/src/main/res/xml/data_extraction_rules.xml`
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -14607,7 +15746,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrctestjavacomyuedureaderenginerealreaderenginetestkt"></a>
-## 37. `app/src/test/java/com/yuedu/reader/engine/RealReaderEngineTest.kt`
+## 42. `app/src/test/java/com/yuedu/reader/engine/RealReaderEngineTest.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -15111,6 +16250,124 @@ class RealReaderEngineTest {
         }
     }
 
+    @Test
+    fun codePointIndexRoundTripsSurrogatePairsInLogTime() {
+        val text = "甲😀乙𠀀丙🚀丁"
+        val index = CodePointIndex(text)
+        assertEquals(7, index.totalCodePoints)
+        assertEquals('甲', text[index.codePointToUtf16(0)])
+        assertEquals('乙', text[index.codePointToUtf16(2)])
+        assertEquals('丙', text[index.codePointToUtf16(4)])
+        assertEquals('丁', text[index.codePointToUtf16(6)])
+        assertEquals(4, index.utf16ToCodePoint(index.codePointToUtf16(4)))
+        assertEquals(7, index.utf16ToCodePoint(text.length))
+    }
+
+    @Test
+    fun readerPaletteResolvesSystemDarkAndPreservesReadableColors() {
+        assertEquals(3, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 0, isSystemDark = true))
+        assertEquals(0, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 0, isSystemDark = false))
+        assertEquals(0, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 1, isSystemDark = true))
+        assertEquals(3, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 2, isSystemDark = false))
+
+        // White text on dark background already passes 4.5:1 and must be preserved verbatim
+        val white = 0xFFFFFFFFL
+        val darkBg = 0xFF121212L
+        assertEquals(white, ReaderPalette.adaptForContrast(white, 0xFFE3E3E3L, darkBg))
+
+        // Dark gray text on dark background is adjusted until contrast >= 4.5:1
+        val adjusted = ReaderPalette.adaptForContrast(0xFF222222L, 0xFFE3E3E3L, darkBg)
+        val ratio = ReaderPalette.contrastRatio(
+            ReaderPalette.relativeLuminance(adjusted),
+            ReaderPalette.relativeLuminance(darkBg)
+        )
+        assertTrue("Expected adjusted contrast >= 4.5, got $ratio", ratio >= 4.5)
+    }
+
+    @Test
+    fun cssLexerHandlesCharsetImportsMediaAndDropsUnsupportedPseudoClasses() {
+        val css = """
+            @charset "utf-8";
+            @import url("sub.css");
+            @media print { p { color: #00ff00; } }
+            p:hover { color: #ff0000; }
+            p.lead::first-line { font-weight: bold; }
+            p.ok { color: #123456; }
+        """
+        val sheet = CssStylesheet.parse(listOf(css))
+        assertEquals(listOf("sub.css"), sheet.imports)
+        assertTrue("Print-only rule should be skipped", sheet.rules.none { r -> r.declarations.any { it.value.equals("#00ff00", true) } })
+        assertTrue("Unsupported :hover selector should be dropped", sheet.rules.none { r -> r.declarations.any { it.value.equals("#ff0000", true) } })
+        assertTrue("Unsupported ::first-line selector should be dropped", sheet.rules.none { r -> r.declarations.any { it.property == "font-weight" } })
+        assertTrue("Valid rule should be preserved", sheet.rules.any { r -> r.declarations.any { it.value == "#123456" } })
+    }
+
+    @Test
+    fun listItemContainingParagraphPreservesListMarker() {
+        val chapter1 = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>列表</title></head>
+<body><ul><li><p>第一项内容</p><p>第一项续段</p></li></ul></body></html>"""
+        val file = createEpub(chapter1Override = chapter1)
+        try {
+            val parsed = EpubPackageParser.parse(file)
+            assertTrue(parsed is EpubPackageParser.ParseResult.Success)
+            val ch = (parsed as EpubPackageParser.ParseResult.Success).book.chapters.first()
+            val listItem = ch.blocks.filterIsInstance<EpubBlock.ListItem>().firstOrNull()
+            assertNotNull("Expected first li>p to emit EpubBlock.ListItem", listItem)
+            assertTrue(listItem!!.marker.isNotBlank())
+            assertTrue(listItem.text.contains("第一项内容"))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun headingKeepsDefaultScaleWhenBodySetsFontSize() {
+        val css = "body { font-size: 16px; }"
+        val opf = """<?xml version="1.0"?>
+<package><metadata><dc:title xmlns:dc="http://purl.org/dc/elements/1.1/">标题层级</dc:title></metadata>
+<manifest>
+<item id="css" href="style.css" media-type="text/css"/>
+<item id="c1" href="chapter1.xhtml" media-type="application/xhtml+xml"/>
+</manifest>
+<spine><itemref idref="c1"/></spine></package>"""
+        val chapter1 = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><title>标题</title><link rel="stylesheet" href="style.css"/></head>
+<body><h1>大标题</h1><p>正文内容</p></body></html>"""
+        val file = createEpub(
+            extraEntries = mapOf("OEBPS/style.css" to css),
+            chapter1Override = chapter1,
+            opfOverride = opf
+        )
+        try {
+            val parsed = EpubPackageParser.parse(file)
+            assertTrue(parsed is EpubPackageParser.ParseResult.Success)
+            val ch = (parsed as EpubPackageParser.ParseResult.Success).book.chapters.first()
+            val heading = ch.blocks.filterIsInstance<EpubBlock.Heading>().first()
+            assertTrue("Expected h1 to stay larger than body text, got scale=${heading.style.fontSizeScale}",
+                heading.style.fontSizeScale > 1.2f)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun suspendingGoToReturnsNavResultArrived() = runBlocking {
+        val file = createEpub()
+        try {
+            val result = RealReaderEngine { JvmFallbackTextShaper() }.open(file)
+            assertTrue(result is OpenResult.Success)
+            val session = (result as OpenResult.Success).session
+            val nav = session.goTo(Locator("chapter-1", 0, 0f))
+            assertTrue(nav is NavResult.Arrived)
+            assertEquals("chapter-1", (nav as NavResult.Arrived).position.locator.chapterId)
+            session.close()
+        } finally {
+            file.delete()
+        }
+    }
+
     private fun createEpub(
         extraEntries: Map<String, String> = emptyMap(),
         chapter1Override: String? = null,
@@ -15157,7 +16414,7 @@ class RealReaderEngineTest {
 ```
 
 <a id="appsrctestjavacomyuedureaderenginesyncmergeandstoretestkt"></a>
-## 38. `app/src/test/java/com/yuedu/reader/engine/SyncMergeAndStoreTest.kt`
+## 43. `app/src/test/java/com/yuedu/reader/engine/SyncMergeAndStoreTest.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -15306,7 +16563,7 @@ class SyncMergeAndStoreTest {
 ```
 
 <a id="appsrctestjavacomyuedureaderenginewebdavsyncenginetestkt"></a>
-## 39. `app/src/test/java/com/yuedu/reader/engine/WebDavSyncEngineTest.kt`
+## 44. `app/src/test/java/com/yuedu/reader/engine/WebDavSyncEngineTest.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -15457,7 +16714,7 @@ class WebDavSyncEngineTest {
 ```
 
 <a id="buildgradlekts"></a>
-## 40. `build.gradle.kts`
+## 45. `build.gradle.kts`
 
 ```kotlin
 plugins {
@@ -15467,7 +16724,7 @@ plugins {
 ```
 
 <a id="gradlelibsversionstoml"></a>
-## 41. `gradle/libs.versions.toml`
+## 46. `gradle/libs.versions.toml`
 
 ```toml
 [versions]
@@ -15542,7 +16799,7 @@ hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ```
 
 <a id="gradleproperties"></a>
-## 42. `gradle.properties`
+## 47. `gradle.properties`
 
 ```properties
 org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
@@ -15552,7 +16809,7 @@ android.nonTransitiveRClass=true
 ```
 
 <a id="settingsgradlekts"></a>
-## 43. `settings.gradle.kts`
+## 48. `settings.gradle.kts`
 
 ```kotlin
 pluginManagement {
