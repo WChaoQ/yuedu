@@ -11,7 +11,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -332,13 +334,21 @@ fun ReaderScreen(
             }
         }
 
-        // Full-screen TOC overlay so returning keeps ReaderPageView & caches alive!
+        // Full-screen TOC overlay using MD3 Shared Axis X transition so returning to ReaderScreen
+        // follows directional spatial hierarchy while keeping ReaderPageView & caches alive.
         AnimatedVisibility(
             visible = uiState.contentsVisible,
-            enter = fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +
-                scaleIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs), initialScale = 0.96f),
-            exit = fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs)) +
-                scaleOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs), targetScale = 0.96f),
+            enter = fadeIn(YueduMotion.emphasizedEnter(YueduMotion.SharedAxisEnterMs)) +
+                slideInHorizontally(YueduMotion.slideOffsetEnter(YueduMotion.SharedAxisEnterMs)) { fullWidth ->
+                    (fullWidth * 0.14f).roundToInt()
+                } +
+                scaleIn(YueduMotion.emphasizedEnter(YueduMotion.SharedAxisEnterMs), initialScale = 0.97f),
+            exit = fadeOut(YueduMotion.emphasizedExit(YueduMotion.SharedAxisExitMs)) +
+                slideOutHorizontally(YueduMotion.slideOffsetExit(YueduMotion.SharedAxisExitMs)) { fullWidth ->
+                    val dir = if (contentsBackSwipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
+                    (fullWidth * 0.22f * dir).roundToInt()
+                } +
+                scaleOut(YueduMotion.emphasizedExit(YueduMotion.SharedAxisExitMs), targetScale = 0.95f),
             modifier = Modifier.fillMaxSize()
         ) {
             DisposableEffect(Unit) {

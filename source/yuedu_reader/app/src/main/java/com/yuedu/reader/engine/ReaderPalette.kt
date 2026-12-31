@@ -138,7 +138,8 @@ data class ReaderPalette(
             placeholder = 0xFF9AA0A6.toInt()
         )
 
-        val ALL: List<ReaderPalette> = listOf(LIGHT, WARM, EYE_CARE, DARK)
+        // Index mapping matches ReaderOptions.readerThemes: 0=系统(跟随深浅模式), 1=浅色, 2=暖色, 3=深色
+        val ALL: List<ReaderPalette> = listOf(LIGHT, LIGHT, WARM, DARK)
 
         fun forIndex(themeIndex: Int): ReaderPalette = ALL.getOrElse(themeIndex) { LIGHT }
 
@@ -159,7 +160,11 @@ data class ReaderPalette(
             isSystemDark: Boolean
         ): Int {
             val isDark = resolveEffectiveDark(darkModeSetting, isSystemDark)
-            return if (isDark && readerThemeIndex == 0) 3 else readerThemeIndex.coerceIn(0, ALL.lastIndex)
+            return if (readerThemeIndex == 0) {
+                if (isDark) 3 else 1
+            } else {
+                readerThemeIndex.coerceIn(1, ALL.lastIndex)
+            }
         }
 
         fun isLightColor(argb: Long): Boolean {

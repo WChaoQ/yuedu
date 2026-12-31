@@ -7,8 +7,12 @@ import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.security.SecureRandom
+import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
+import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -356,12 +360,27 @@ class WebDavSyncEngine(
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val EPUB_MEDIA_TYPE = "application/epub+zip".toMediaType()
 
-        private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .writeTimeout(60, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .build()
+        /**
+         * TODO(security): 临时忽略 WebDAV TLS 证书与主机名校验，仅用于自签证书联调，正式发布前务必恢复默认校验。
+         */
+        private fun defaultClient(): OkHttpClient {
+            val trustAllManager = object : X509TrustManager {
+                override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
+                override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
+                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+            }
+            val sslContext = SSLContext.getInstance("TLS").apply {
+                init(null, arrayOf(trustAllManager), SecureRandom())
+            }
+            return OkHttpClient.Builder()
+                .sslSocketFactory(sslContext.socketFactory, trustAllManager)
+                .hostnameVerifier { _, _ -> true }
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .writeTimeout(60, TimeUnit.SECONDS)
+                .followRedirects(true)
+                .build()
+        }
 
         fun serializeSnapshot(snapshot: SyncSnapshot): String {
             val root = JSONObject()

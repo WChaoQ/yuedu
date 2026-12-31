@@ -20,6 +20,8 @@ object YueduMotion {
     const val ContainerTransformMs = 420
     const val ScreenEnterMs = 360
     const val ScreenExitMs = 220
+    const val SharedAxisEnterMs = 300
+    const val SharedAxisExitMs = 210
     const val CrossfadeMs = 240
     const val ControlEnterMs = 240
     const val ControlExitMs = 180

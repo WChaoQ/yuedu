@@ -9,9 +9,9 @@
     <string name="filter_unread">未读</string>
     <string name="filter_read">已读</string>
     <string name="filter_not_downloaded">未下载</string>
+    <string name="theme_system">系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_warm">暖色</string>
-    <string name="theme_eye_care">护眼</string>
     <string name="theme_dark">深色</string>
     <string name="translate_auto">自动</string>
     <string name="translate_google">Google 翻译</string>

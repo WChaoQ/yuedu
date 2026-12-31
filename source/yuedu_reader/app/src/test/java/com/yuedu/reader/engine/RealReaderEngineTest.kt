@@ -515,9 +515,10 @@ class RealReaderEngineTest {
     @Test
     fun readerPaletteResolvesSystemDarkAndPreservesReadableColors() {
         assertEquals(3, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 0, isSystemDark = true))
-        assertEquals(0, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 0, isSystemDark = false))
-        assertEquals(0, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 1, isSystemDark = true))
+        assertEquals(1, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 0, isSystemDark = false))
+        assertEquals(1, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 1, isSystemDark = true))
         assertEquals(3, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 2, isSystemDark = false))
+        assertEquals(2, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 2, darkModeSetting = 2, isSystemDark = true))
 
         // White text on dark background already passes 4.5:1 and must be preserved verbatim
         val white = 0xFFFFFFFFL

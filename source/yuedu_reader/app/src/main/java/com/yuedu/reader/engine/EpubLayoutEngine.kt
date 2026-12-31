@@ -308,6 +308,18 @@ class EpubLayoutEngine(
             if (shouldCancel()) break
             val block = blocks[bIdx]
             val style = if (space.useBookStyles) block.style else block.style.copy(
+                fontSizeScale = if (block is EpubBlock.Heading) block.style.fontSizeScale else 1f,
+                lineHeightRatio = null,
+                letterSpacingEm = 0f,
+                maxWidthRatio = null,
+                marginLeftEm = if (block is EpubBlock.BlockQuote || block is EpubBlock.ListItem) block.style.marginLeftEm.coerceIn(0f, 1.8f) else 0f,
+                marginRightEm = 0f,
+                marginLeftAuto = false,
+                marginRightAuto = false,
+                paddingLeftEm = if (block is EpubBlock.Preformatted) 0.75f else 0f,
+                paddingRightEm = if (block is EpubBlock.Preformatted) 0.75f else 0f,
+                paddingTopEm = if (block is EpubBlock.Preformatted) 0.6f else 0f,
+                paddingBottomEm = if (block is EpubBlock.Preformatted) 0.6f else 0f,
                 colorArgb = null,
                 backgroundColorArgb = null,
                 borderStyle = BorderStyle.NONE,
@@ -371,8 +383,9 @@ class EpubLayoutEngine(
                         else -> null
                     }
                     // No artificial 48dp/64dp minimum floor: preserve small ornaments/icons, scale down only to fit viewport.
-                    var targetW = if (block.widthRatio != null) {
-                        (availW * block.widthRatio).coerceIn(1f, availW)
+                    val effectiveWidthRatio = block.widthRatio ?: style.maxWidthRatio
+                    var targetW = if (effectiveWidthRatio != null) {
+                        (availW * effectiveWidthRatio).coerceIn(1f, availW)
                     } else if (intrinsic != null && intrinsic.first > 0) {
                         (intrinsic.first * space.density).coerceIn(1f, availW)
                     } else {
@@ -396,9 +409,13 @@ class EpubLayoutEngine(
                         nextToken = BreakToken(bIdx, 0)
                         break
                     }
-                    val imgLeft = when (style.textAlign) {
-                        TextAlignMode.CENTER -> leftMargin + (availW - targetW) / 2f
-                        TextAlignMode.END -> space.widthPx - rightMargin - targetW
+                    val imgLeft = when {
+                        style.marginLeftAuto && style.marginRightAuto && targetW < space.widthPx ->
+                            ((space.widthPx - targetW) / 2f).coerceAtLeast(0f)
+                        style.marginLeftAuto && targetW < space.widthPx ->
+                            (space.widthPx - targetW - rightMargin).coerceAtLeast(0f)
+                        style.textAlign == TextAlignMode.CENTER -> leftMargin + (availW - targetW) / 2f
+                        style.textAlign == TextAlignMode.END -> space.widthPx - rightMargin - targetW
                         else -> leftMargin
                     }
                     val imgRight = (imgLeft + targetW).coerceAtLeast(imgLeft + 1f)

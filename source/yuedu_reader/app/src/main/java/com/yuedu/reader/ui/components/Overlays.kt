@@ -32,6 +32,8 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Icon
@@ -41,11 +43,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -65,6 +64,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -89,7 +90,10 @@ import com.yuedu.reader.ui.theme.sc
 import com.yuedu.reader.ui.theme.variant
 import com.yuedu.reader.ui.theme.ReaderFontSerif
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Material 3 Expressive connected button group (Compose Material 3 1.5.0).
+ * Uses [ToggleButton] with [ButtonGroupDefaults] connected shapes and spacing.
+ */
 @Composable
 private fun ConnectedChoiceButtonGroup(
     options: List<String>,
@@ -99,19 +103,30 @@ private fun ConnectedChoiceButtonGroup(
     minimumItemWidth: Dp? = null,
     equalWidthItems: Boolean = false
 ) {
-    SingleChoiceSegmentedButtonRow(modifier) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+    ) {
         options.forEachIndexed { index, label ->
-            SegmentedButton(
-                selected = selectedIndex == index,
-                onClick = { onSelected(index) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                modifier = when {
-                    minimumItemWidth != null -> Modifier.widthIn(min = minimumItemWidth)
-                    equalWidthItems -> Modifier.weight(1f)
-                    else -> Modifier
-                },
-                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            )
+            val shapes = when (index) {
+                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+            }
+            val itemModifier = when {
+                minimumItemWidth != null -> Modifier.widthIn(min = minimumItemWidth)
+                equalWidthItems -> Modifier.weight(1f)
+                else -> Modifier
+            }.semantics { role = Role.RadioButton }
+
+            ToggleButton(
+                checked = selectedIndex == index,
+                onCheckedChange = { checked -> if (checked) onSelected(index) },
+                shapes = shapes,
+                modifier = itemModifier
+            ) {
+                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
@@ -131,8 +146,28 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                         uiState.readerThemes.forEachIndexed { idx, theme ->
                             val on = uiState.readerThemeIndex == idx
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.width(72.dp).clickable { actions.dispatch(ReaderAction.SetReaderTheme(idx)) }) {
-                                Box(Modifier.size(56.dp).clip(CircleShape).background(theme.bg).border(if (on) 3.dp else 1.dp, if (on) c.pri else c.out, CircleShape), contentAlignment = Alignment.Center) {
-                                    Text(stringResource(R.string.reader_theme_sample), fontSize = 18.sp, color = theme.fg)
+                                Box(
+                                    Modifier
+                                        .size(56.dp)
+                                        .clip(CircleShape)
+                                        .background(theme.bg)
+                                        .border(if (on) 3.dp else 1.dp, if (on) c.pri else c.out, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (idx == 0) {
+                                        Row(Modifier.fillMaxSize()) {
+                                            Box(Modifier.weight(1f).fillMaxSize().background(Color(com.yuedu.reader.engine.ReaderPalette.LIGHT.background)))
+                                            Box(Modifier.weight(1f).fillMaxSize().background(Color(com.yuedu.reader.engine.ReaderPalette.DARK.background)))
+                                        }
+                                        Text(
+                                            stringResource(R.string.reader_theme_sample),
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = c.pri
+                                        )
+                                    } else {
+                                        Text(stringResource(R.string.reader_theme_sample), fontSize = 18.sp, color = theme.fg)
+                                    }
                                 }
                                 Text(stringResource(theme.labelRes), fontSize = 12.sp, color = c.on)
                             }

@@ -439,6 +439,40 @@ class CssStylesheet(
         declarations["padding-right"]?.let { parseEm(it)?.let { v -> style = style.copy(paddingRightEm = v.coerceIn(0f, 4f)) } }
         declarations["padding-bottom"]?.let { parseEm(it)?.let { v -> style = style.copy(paddingBottomEm = v.coerceIn(0f, 4f)) } }
         declarations["padding-left"]?.let { parseEm(it)?.let { v -> style = style.copy(paddingLeftEm = v.coerceIn(0f, 4f)) } }
+        declarations["margin-inline"]?.let { value ->
+            val parts = value.trim().split(Regex("\s+")).filter { it.isNotEmpty() }
+            if (parts.size in 1..2) {
+                val startRaw = parts[0]
+                val endRaw = if (parts.size == 2) parts[1] else parts[0]
+                style = style.copy(
+                    marginLeftEm = if (startRaw.equals("auto", true)) 0f else (parseEm(startRaw)?.coerceIn(-3f, 6f) ?: style.marginLeftEm),
+                    marginRightEm = if (endRaw.equals("auto", true)) 0f else (parseEm(endRaw)?.coerceIn(-3f, 6f) ?: style.marginRightEm),
+                    marginLeftAuto = startRaw.equals("auto", true),
+                    marginRightAuto = endRaw.equals("auto", true)
+                )
+            }
+        }
+        declarations["margin-inline-start"]?.let { value ->
+            if (value.trim().equals("auto", true)) style = style.copy(marginLeftAuto = true, marginLeftEm = 0f)
+            else parseEm(value)?.let { v -> style = style.copy(marginLeftEm = v.coerceIn(-3f, 6f), marginLeftAuto = false) }
+        }
+        declarations["margin-inline-end"]?.let { value ->
+            if (value.trim().equals("auto", true)) style = style.copy(marginRightAuto = true, marginRightEm = 0f)
+            else parseEm(value)?.let { v -> style = style.copy(marginRightEm = v.coerceIn(-3f, 6f), marginRightAuto = false) }
+        }
+        declarations["padding-inline"]?.let { value ->
+            val parts = value.trim().split(Regex("\s+")).filter { it.isNotEmpty() }
+            if (parts.size in 1..2) {
+                val startVal = parseEm(parts[0])?.coerceIn(0f, 4f)
+                val endVal = parseEm(if (parts.size == 2) parts[1] else parts[0])?.coerceIn(0f, 4f)
+                style = style.copy(
+                    paddingLeftEm = startVal ?: style.paddingLeftEm,
+                    paddingRightEm = endVal ?: style.paddingRightEm
+                )
+            }
+        }
+        declarations["padding-inline-start"]?.let { parseEm(it)?.let { v -> style = style.copy(paddingLeftEm = v.coerceIn(0f, 4f)) } }
+        declarations["padding-inline-end"]?.let { parseEm(it)?.let { v -> style = style.copy(paddingRightEm = v.coerceIn(0f, 4f)) } }
         declarations["color"]?.let { value ->
             parseColorArgb(value)?.let { style = style.copy(colorArgb = it) }
         }
@@ -621,7 +655,9 @@ class CssStylesheet(
             "text-align", "text-indent", "text-decoration", "text-transform",
             "line-height", "letter-spacing", "opacity", "width", "max-width",
             "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
+            "margin-inline", "margin-inline-start", "margin-inline-end",
             "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
+            "padding-inline", "padding-inline-start", "padding-inline-end",
             "color", "background-color", "background",
             "border", "border-top", "border-right", "border-bottom", "border-left",
             "border-width", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
