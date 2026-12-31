@@ -440,7 +440,7 @@ class CssStylesheet(
         declarations["padding-bottom"]?.let { parseEm(it)?.let { v -> style = style.copy(paddingBottomEm = v.coerceIn(0f, 4f)) } }
         declarations["padding-left"]?.let { parseEm(it)?.let { v -> style = style.copy(paddingLeftEm = v.coerceIn(0f, 4f)) } }
         declarations["margin-inline"]?.let { value ->
-            val parts = value.trim().split(Regex("\s+")).filter { it.isNotEmpty() }
+            val parts = value.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }
             if (parts.size in 1..2) {
                 val startRaw = parts[0]
                 val endRaw = if (parts.size == 2) parts[1] else parts[0]
@@ -461,7 +461,7 @@ class CssStylesheet(
             else parseEm(value)?.let { v -> style = style.copy(marginRightEm = v.coerceIn(-3f, 6f), marginRightAuto = false) }
         }
         declarations["padding-inline"]?.let { value ->
-            val parts = value.trim().split(Regex("\s+")).filter { it.isNotEmpty() }
+            val parts = value.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }
             if (parts.size in 1..2) {
                 val startVal = parseEm(parts[0])?.coerceIn(0f, 4f)
                 val endVal = parseEm(if (parts.size == 2) parts[1] else parts[0])?.coerceIn(0f, 4f)
