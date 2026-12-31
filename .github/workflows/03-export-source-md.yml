@@ -1,0 +1,54 @@
+name: 3 - Export current source tree to Markdown
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "source/**"
+      - ".github/scripts/export_source_to_md.py"
+      - ".github/workflows/03-export-source-md.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout current branch source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Generate source Markdown
+        run: python3 .github/scripts/export_source_to_md.py
+
+      - name: Commit Markdown to the current branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch="$GITHUB_REF_NAME"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add yuedu-source-code.md
+          if ! git diff --cached --quiet; then
+            git commit -m "Export current Android source to Markdown"
+            git pull --rebase origin "$branch"
+            git push origin "HEAD:$branch"
+          else
+            echo "Source Markdown is already up to date."
+          fi
+
+      - name: Upload Markdown artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yuedu-source-code
+          path: yuedu-source-code.md
+          if-no-files-found: error
