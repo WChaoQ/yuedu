@@ -1,8 +1,8 @@
 # Yuedu Reader — 完整工程源代码
 
 - 工程目录：`source/yuedu_reader`
-- Git commit：`1b36a823f0747ba1f8cff2613fa118986317fa98`
-- 生成时间：2026-12-31 09:11:46 UTC
+- Git commit：`ad5cb72621cb294e8c7601133a4a14f92c09c5c5`
+- 生成时间：2026-12-31 11:51:14 UTC
 - 文件数量：48
 
 > 本文由 GitHub Actions 根据 source/yuedu_reader 当前提交的源码生成。
@@ -900,9 +900,9 @@ import com.yuedu.reader.engine.ReaderPalette
 
 object ReaderOptions {
     val readerThemes = listOf(
+        ReaderThemeSpec(R.string.theme_system, Color(ReaderPalette.LIGHT.background), Color(ReaderPalette.LIGHT.text)),
         ReaderThemeSpec(R.string.theme_light, Color(ReaderPalette.LIGHT.background), Color(ReaderPalette.LIGHT.text)),
         ReaderThemeSpec(R.string.theme_warm, Color(ReaderPalette.WARM.background), Color(ReaderPalette.WARM.text)),
-        ReaderThemeSpec(R.string.theme_eye_care, Color(ReaderPalette.EYE_CARE.background), Color(ReaderPalette.EYE_CARE.text)),
         ReaderThemeSpec(R.string.theme_dark, Color(ReaderPalette.DARK.background), Color(ReaderPalette.DARK.text))
     )
 
@@ -1716,6 +1716,40 @@ class CssStylesheet(
         declarations["padding-right"]?.let { parseEm(it)?.let { v -> style = style.copy(paddingRightEm = v.coerceIn(0f, 4f)) } }
         declarations["padding-bottom"]?.let { parseEm(it)?.let { v -> style = style.copy(paddingBottomEm = v.coerceIn(0f, 4f)) } }
         declarations["padding-left"]?.let { parseEm(it)?.let { v -> style = style.copy(paddingLeftEm = v.coerceIn(0f, 4f)) } }
+        declarations["margin-inline"]?.let { value ->
+            val parts = value.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }
+            if (parts.size in 1..2) {
+                val startRaw = parts[0]
+                val endRaw = if (parts.size == 2) parts[1] else parts[0]
+                style = style.copy(
+                    marginLeftEm = if (startRaw.equals("auto", true)) 0f else (parseEm(startRaw)?.coerceIn(-3f, 6f) ?: style.marginLeftEm),
+                    marginRightEm = if (endRaw.equals("auto", true)) 0f else (parseEm(endRaw)?.coerceIn(-3f, 6f) ?: style.marginRightEm),
+                    marginLeftAuto = startRaw.equals("auto", true),
+                    marginRightAuto = endRaw.equals("auto", true)
+                )
+            }
+        }
+        declarations["margin-inline-start"]?.let { value ->
+            if (value.trim().equals("auto", true)) style = style.copy(marginLeftAuto = true, marginLeftEm = 0f)
+            else parseEm(value)?.let { v -> style = style.copy(marginLeftEm = v.coerceIn(-3f, 6f), marginLeftAuto = false) }
+        }
+        declarations["margin-inline-end"]?.let { value ->
+            if (value.trim().equals("auto", true)) style = style.copy(marginRightAuto = true, marginRightEm = 0f)
+            else parseEm(value)?.let { v -> style = style.copy(marginRightEm = v.coerceIn(-3f, 6f), marginRightAuto = false) }
+        }
+        declarations["padding-inline"]?.let { value ->
+            val parts = value.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }
+            if (parts.size in 1..2) {
+                val startVal = parseEm(parts[0])?.coerceIn(0f, 4f)
+                val endVal = parseEm(if (parts.size == 2) parts[1] else parts[0])?.coerceIn(0f, 4f)
+                style = style.copy(
+                    paddingLeftEm = startVal ?: style.paddingLeftEm,
+                    paddingRightEm = endVal ?: style.paddingRightEm
+                )
+            }
+        }
+        declarations["padding-inline-start"]?.let { parseEm(it)?.let { v -> style = style.copy(paddingLeftEm = v.coerceIn(0f, 4f)) } }
+        declarations["padding-inline-end"]?.let { parseEm(it)?.let { v -> style = style.copy(paddingRightEm = v.coerceIn(0f, 4f)) } }
         declarations["color"]?.let { value ->
             parseColorArgb(value)?.let { style = style.copy(colorArgb = it) }
         }
@@ -1898,7 +1932,9 @@ class CssStylesheet(
             "text-align", "text-indent", "text-decoration", "text-transform",
             "line-height", "letter-spacing", "opacity", "width", "max-width",
             "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
+            "margin-inline", "margin-inline-start", "margin-inline-end",
             "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
+            "padding-inline", "padding-inline-start", "padding-inline-end",
             "color", "background-color", "background",
             "border", "border-top", "border-right", "border-bottom", "border-left",
             "border-width", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
@@ -2987,6 +3023,18 @@ class EpubLayoutEngine(
             if (shouldCancel()) break
             val block = blocks[bIdx]
             val style = if (space.useBookStyles) block.style else block.style.copy(
+                fontSizeScale = if (block is EpubBlock.Heading) block.style.fontSizeScale else 1f,
+                lineHeightRatio = null,
+                letterSpacingEm = 0f,
+                maxWidthRatio = null,
+                marginLeftEm = if (block is EpubBlock.BlockQuote || block is EpubBlock.ListItem) block.style.marginLeftEm.coerceIn(0f, 1.8f) else 0f,
+                marginRightEm = 0f,
+                marginLeftAuto = false,
+                marginRightAuto = false,
+                paddingLeftEm = if (block is EpubBlock.Preformatted) 0.75f else 0f,
+                paddingRightEm = if (block is EpubBlock.Preformatted) 0.75f else 0f,
+                paddingTopEm = if (block is EpubBlock.Preformatted) 0.6f else 0f,
+                paddingBottomEm = if (block is EpubBlock.Preformatted) 0.6f else 0f,
                 colorArgb = null,
                 backgroundColorArgb = null,
                 borderStyle = BorderStyle.NONE,
@@ -3050,8 +3098,9 @@ class EpubLayoutEngine(
                         else -> null
                     }
                     // No artificial 48dp/64dp minimum floor: preserve small ornaments/icons, scale down only to fit viewport.
-                    var targetW = if (block.widthRatio != null) {
-                        (availW * block.widthRatio).coerceIn(1f, availW)
+                    val effectiveWidthRatio = block.widthRatio ?: style.maxWidthRatio
+                    var targetW = if (effectiveWidthRatio != null) {
+                        (availW * effectiveWidthRatio).coerceIn(1f, availW)
                     } else if (intrinsic != null && intrinsic.first > 0) {
                         (intrinsic.first * space.density).coerceIn(1f, availW)
                     } else {
@@ -3075,9 +3124,13 @@ class EpubLayoutEngine(
                         nextToken = BreakToken(bIdx, 0)
                         break
                     }
-                    val imgLeft = when (style.textAlign) {
-                        TextAlignMode.CENTER -> leftMargin + (availW - targetW) / 2f
-                        TextAlignMode.END -> space.widthPx - rightMargin - targetW
+                    val imgLeft = when {
+                        style.marginLeftAuto && style.marginRightAuto && targetW < space.widthPx ->
+                            ((space.widthPx - targetW) / 2f).coerceAtLeast(0f)
+                        style.marginLeftAuto && targetW < space.widthPx ->
+                            (space.widthPx - targetW - rightMargin).coerceAtLeast(0f)
+                        style.textAlign == TextAlignMode.CENTER -> leftMargin + (availW - targetW) / 2f
+                        style.textAlign == TextAlignMode.END -> space.widthPx - rightMargin - targetW
                         else -> leftMargin
                     }
                     val imgRight = (imgLeft + targetW).coerceAtLeast(imgLeft + 1f)
@@ -7105,8 +7158,12 @@ import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.security.SecureRandom
+import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
+import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -7454,12 +7511,27 @@ class WebDavSyncEngine(
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val EPUB_MEDIA_TYPE = "application/epub+zip".toMediaType()
 
-        private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .writeTimeout(60, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .build()
+        /**
+         * TODO(security): 临时忽略 WebDAV TLS 证书与主机名校验，仅用于自签证书联调，正式发布前务必恢复默认校验。
+         */
+        private fun defaultClient(): OkHttpClient {
+            val trustAllManager = object : X509TrustManager {
+                override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
+                override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
+                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+            }
+            val sslContext = SSLContext.getInstance("TLS").apply {
+                init(null, arrayOf(trustAllManager), SecureRandom())
+            }
+            return OkHttpClient.Builder()
+                .sslSocketFactory(sslContext.socketFactory, trustAllManager)
+                .hostnameVerifier { _, _ -> true }
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .writeTimeout(60, TimeUnit.SECONDS)
+                .followRedirects(true)
+                .build()
+        }
 
         fun serializeSnapshot(snapshot: SyncSnapshot): String {
             val root = JSONObject()
@@ -8028,7 +8100,8 @@ data class ReaderPalette(
             placeholder = 0xFF9AA0A6.toInt()
         )
 
-        val ALL: List<ReaderPalette> = listOf(LIGHT, WARM, EYE_CARE, DARK)
+        // Index mapping matches ReaderOptions.readerThemes: 0=系统(跟随深浅模式), 1=浅色, 2=暖色, 3=深色
+        val ALL: List<ReaderPalette> = listOf(LIGHT, LIGHT, WARM, DARK)
 
         fun forIndex(themeIndex: Int): ReaderPalette = ALL.getOrElse(themeIndex) { LIGHT }
 
@@ -8049,7 +8122,11 @@ data class ReaderPalette(
             isSystemDark: Boolean
         ): Int {
             val isDark = resolveEffectiveDark(darkModeSetting, isSystemDark)
-            return if (isDark && readerThemeIndex == 0) 3 else readerThemeIndex.coerceIn(0, ALL.lastIndex)
+            return if (readerThemeIndex == 0) {
+                if (isDark) 3 else 1
+            } else {
+                readerThemeIndex.coerceIn(1, ALL.lastIndex)
+            }
         }
 
         fun isLightColor(argb: Long): Boolean {
@@ -12100,6 +12177,8 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Icon
@@ -12109,11 +12188,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -12133,6 +12209,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -12157,7 +12235,10 @@ import com.yuedu.reader.ui.theme.sc
 import com.yuedu.reader.ui.theme.variant
 import com.yuedu.reader.ui.theme.ReaderFontSerif
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Material 3 Expressive connected button group (Compose Material 3 1.5.0).
+ * Uses [ToggleButton] with [ButtonGroupDefaults] connected shapes and spacing.
+ */
 @Composable
 private fun ConnectedChoiceButtonGroup(
     options: List<String>,
@@ -12167,19 +12248,30 @@ private fun ConnectedChoiceButtonGroup(
     minimumItemWidth: Dp? = null,
     equalWidthItems: Boolean = false
 ) {
-    SingleChoiceSegmentedButtonRow(modifier) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+    ) {
         options.forEachIndexed { index, label ->
-            SegmentedButton(
-                selected = selectedIndex == index,
-                onClick = { onSelected(index) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                modifier = when {
-                    minimumItemWidth != null -> Modifier.widthIn(min = minimumItemWidth)
-                    equalWidthItems -> Modifier.weight(1f)
-                    else -> Modifier
-                },
-                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            )
+            val shapes = when (index) {
+                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+            }
+            val itemModifier = when {
+                minimumItemWidth != null -> Modifier.widthIn(min = minimumItemWidth)
+                equalWidthItems -> Modifier.weight(1f)
+                else -> Modifier
+            }.semantics { role = Role.RadioButton }
+
+            ToggleButton(
+                checked = selectedIndex == index,
+                onCheckedChange = { checked -> if (checked) onSelected(index) },
+                shapes = shapes,
+                modifier = itemModifier
+            ) {
+                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
@@ -12199,8 +12291,28 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                         uiState.readerThemes.forEachIndexed { idx, theme ->
                             val on = uiState.readerThemeIndex == idx
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.width(72.dp).clickable { actions.dispatch(ReaderAction.SetReaderTheme(idx)) }) {
-                                Box(Modifier.size(56.dp).clip(CircleShape).background(theme.bg).border(if (on) 3.dp else 1.dp, if (on) c.pri else c.out, CircleShape), contentAlignment = Alignment.Center) {
-                                    Text(stringResource(R.string.reader_theme_sample), fontSize = 18.sp, color = theme.fg)
+                                Box(
+                                    Modifier
+                                        .size(56.dp)
+                                        .clip(CircleShape)
+                                        .background(theme.bg)
+                                        .border(if (on) 3.dp else 1.dp, if (on) c.pri else c.out, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (idx == 0) {
+                                        Row(Modifier.fillMaxSize()) {
+                                            Box(Modifier.weight(1f).fillMaxSize().background(Color(com.yuedu.reader.engine.ReaderPalette.LIGHT.background)))
+                                            Box(Modifier.weight(1f).fillMaxSize().background(Color(com.yuedu.reader.engine.ReaderPalette.DARK.background)))
+                                        }
+                                        Text(
+                                            stringResource(R.string.reader_theme_sample),
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = c.pri
+                                        )
+                                    } else {
+                                        Text(stringResource(R.string.reader_theme_sample), fontSize = 18.sp, color = theme.fg)
+                                    }
                                 }
                                 Text(stringResource(theme.labelRes), fontSize = 12.sp, color = c.on)
                             }
@@ -14293,7 +14405,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14614,13 +14728,21 @@ fun ReaderScreen(
             }
         }
 
-        // Full-screen TOC overlay so returning keeps ReaderPageView & caches alive!
+        // Full-screen TOC overlay using MD3 Shared Axis X transition so returning to ReaderScreen
+        // follows directional spatial hierarchy while keeping ReaderPageView & caches alive.
         AnimatedVisibility(
             visible = uiState.contentsVisible,
-            enter = fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +
-                scaleIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs), initialScale = 0.96f),
-            exit = fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs)) +
-                scaleOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs), targetScale = 0.96f),
+            enter = fadeIn(YueduMotion.emphasizedEnter(YueduMotion.SharedAxisEnterMs)) +
+                slideInHorizontally(YueduMotion.slideOffsetEnter(YueduMotion.SharedAxisEnterMs)) { fullWidth ->
+                    (fullWidth * 0.14f).roundToInt()
+                } +
+                scaleIn(YueduMotion.emphasizedEnter(YueduMotion.SharedAxisEnterMs), initialScale = 0.97f),
+            exit = fadeOut(YueduMotion.emphasizedExit(YueduMotion.SharedAxisExitMs)) +
+                slideOutHorizontally(YueduMotion.slideOffsetExit(YueduMotion.SharedAxisExitMs)) { fullWidth ->
+                    val dir = if (contentsBackSwipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
+                    (fullWidth * 0.22f * dir).roundToInt()
+                } +
+                scaleOut(YueduMotion.emphasizedExit(YueduMotion.SharedAxisExitMs), targetScale = 0.95f),
             modifier = Modifier.fillMaxSize()
         ) {
             DisposableEffect(Unit) {
@@ -15304,6 +15426,8 @@ object YueduMotion {
     const val ContainerTransformMs = 420
     const val ScreenEnterMs = 360
     const val ScreenExitMs = 220
+    const val SharedAxisEnterMs = 300
+    const val SharedAxisExitMs = 210
     const val CrossfadeMs = 240
     const val ControlEnterMs = 240
     const val ControlExitMs = 180
@@ -15502,9 +15626,9 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
     <string name="filter_unread">未读</string>
     <string name="filter_read">已读</string>
     <string name="filter_not_downloaded">未下载</string>
+    <string name="theme_system">系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_warm">暖色</string>
-    <string name="theme_eye_care">护眼</string>
     <string name="theme_dark">深色</string>
     <string name="translate_auto">自动</string>
     <string name="translate_google">Google 翻译</string>
@@ -16266,9 +16390,10 @@ class RealReaderEngineTest {
     @Test
     fun readerPaletteResolvesSystemDarkAndPreservesReadableColors() {
         assertEquals(3, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 0, isSystemDark = true))
-        assertEquals(0, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 0, isSystemDark = false))
-        assertEquals(0, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 1, isSystemDark = true))
+        assertEquals(1, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 0, isSystemDark = false))
+        assertEquals(1, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 1, isSystemDark = true))
         assertEquals(3, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 0, darkModeSetting = 2, isSystemDark = false))
+        assertEquals(2, ReaderPalette.resolveEffectiveThemeIndex(readerThemeIndex = 2, darkModeSetting = 2, isSystemDark = true))
 
         // White text on dark background already passes 4.5:1 and must be preserved verbatim
         val white = 0xFFFFFFFFL
@@ -16736,7 +16861,7 @@ compileSdk = "37"
 minSdk = "26"
 targetSdk = "36"
 compose-bom = "2025.12.00"
-material3 = "1.4.0"
+material3 = "1.5.0"
 material3-adaptive = "1.2.0"
 navigation3 = "1.2.2"
 activity = "1.13.1"
