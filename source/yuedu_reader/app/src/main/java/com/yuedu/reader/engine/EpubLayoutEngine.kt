@@ -1491,7 +1491,7 @@ class EpubLayoutEngine(
             val transformed = when (textTransform?.lowercase(Locale.ROOT)) {
                 "uppercase" -> text.uppercase(Locale.ROOT)
                 "lowercase" -> text.lowercase(Locale.ROOT)
-                "capitalize" -> text.replace(Regex("(?<=^|[\s\p{Punct}])(\p{Ll})")) { it.value.uppercase(Locale.ROOT) }
+                "capitalize" -> text.replace(Regex("""(?<=^|[\s\p{Punct}])(\p{Ll})""")) { it.value.uppercase(Locale.ROOT) }
                 else -> text
             }
             return if (smallCaps) transformed.uppercase(Locale.ROOT) else transformed
