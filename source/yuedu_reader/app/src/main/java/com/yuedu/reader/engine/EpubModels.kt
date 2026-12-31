@@ -70,7 +70,15 @@ data class InlineSpan(
     val inlineImageAspect: Float? = null,
     val letterSpacingEm: Float = 0f,
     val smallCaps: Boolean = false,
-    val textTransform: String? = null
+    val textTransform: String? = null,
+    val imageWidthEm: Float? = null,
+    val imageHeightEm: Float? = null,
+    val verticalAlign: String? = null,
+    val footnoteId: String? = null,
+    val footnoteText: String? = null,
+    val isFootnoteRef: Boolean = false,
+    val rubyText: String? = null,
+    val emphasisDot: Boolean = false
 )
 
 enum class TextAlignMode {
@@ -124,7 +132,9 @@ data class BlockStyle(
     val textTransform: String? = null,
     val smallCaps: Boolean = false,
     val opacity: Float = 1f,
-    val listStyleType: String? = null
+    val listStyleType: String? = null,
+    val emphasisDot: Boolean = false,
+    val floatMode: String? = null
 )
 
 data class EpubTableCell(
@@ -184,7 +194,9 @@ sealed interface EpubBlock {
         val spans: List<InlineSpan> = emptyList(),
         override val style: BlockStyle = BlockStyle(),
         override val anchorIds: Set<String> = emptySet(),
-        override val charOffset: Int = 0
+        override val charOffset: Int = 0,
+        val isBlankSpacer: Boolean = false,
+        val isCaption: Boolean = false
     ) : EpubBlock {
         override val plainText: String get() = text
         override val codePointLength: Int get() = text.codePointCount(0, text.length)
@@ -293,6 +305,38 @@ sealed interface EpubBlock {
         override val plainText: String get() = ""
         override val codePointLength: Int get() = 0
     }
+
+    data class ContainerBox(
+        override val id: String,
+        val children: List<EpubBlock>,
+        override val style: BlockStyle = BlockStyle(
+            textAlign = TextAlignMode.START,
+            marginTopEm = 0.5f,
+            marginBottomEm = 0.65f
+        ),
+        override val anchorIds: Set<String> = emptySet(),
+        override val charOffset: Int = 0
+    ) : EpubBlock {
+        override val plainText: String get() = children.joinToString("\n") { it.plainText }
+        override val offsetText: String get() = children.joinToString("") { it.offsetText }
+        override val codePointLength: Int get() = children.sumOf { it.codePointLength }
+    }
+
+    data class MediaPlaceholder(
+        override val id: String,
+        val mediaKind: String, // "audio" or "video"
+        val label: String,
+        override val style: BlockStyle = BlockStyle(
+            textAlign = TextAlignMode.CENTER,
+            marginTopEm = 0.5f,
+            marginBottomEm = 0.5f
+        ),
+        override val anchorIds: Set<String> = emptySet(),
+        override val charOffset: Int = 0
+    ) : EpubBlock {
+        override val plainText: String get() = label
+        override val codePointLength: Int get() = 0
+    }
 }
 
 data class EpubChapter(
@@ -300,7 +344,8 @@ data class EpubChapter(
     val href: String,
     val title: String,
     val blocks: List<EpubBlock>,
-    val textLength: Int = blocks.sumOf { it.codePointLength }
+    val textLength: Int = blocks.sumOf { it.codePointLength },
+    val footnotes: Map<String, List<EpubBlock>> = emptyMap()
 ) {
     /** Plain paragraph texts for sentence iteration and search. */
     val paragraphs: List<String>

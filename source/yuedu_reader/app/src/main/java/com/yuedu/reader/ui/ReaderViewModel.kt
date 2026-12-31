@@ -114,7 +114,6 @@ class ReaderViewModel @JvmOverloads constructor(
     private var fontSizeSp = 18
     private var lineHeightRatio = 1.9f
     private var isVerticalScroll = false
-    private var useBookStyles = true
     private var isDualPage = false
 
     private var hasAccount = false
@@ -204,7 +203,6 @@ class ReaderViewModel @JvmOverloads constructor(
                 fontSizeSp = persisted.fontSizeSp.coerceIn(14, 26)
                 lineHeightRatio = persisted.lineHeightRatio.coerceIn(1.4f, 2.4f)
                 isVerticalScroll = persisted.isVerticalScroll
-                useBookStyles = persisted.useBookStyles
                 translateToolIndex = persisted.translateToolIndex
                 darkModeIndex = persisted.darkModeIndex
                 switches = persisted.switches
@@ -353,7 +351,6 @@ class ReaderViewModel @JvmOverloads constructor(
             fontSizeSp = fontSizeSp,
             lineHeightRatio = lineHeightRatio,
             isVerticalScroll = isVerticalScroll,
-            useBookStyles = useBookStyles,
             translateToolIndex = translateToolIndex,
             darkModeIndex = darkModeIndex,
             switches = switches,
@@ -475,11 +472,6 @@ class ReaderViewModel @JvmOverloads constructor(
             }
             is ReaderAction.SetVerticalScroll -> {
                 isVerticalScroll = action.enabled
-                applyReaderPreferences()
-                schedulePersist()
-            }
-            is ReaderAction.SetUseBookStyles -> {
-                useBookStyles = action.enabled
                 applyReaderPreferences()
                 schedulePersist()
             }
@@ -722,8 +714,7 @@ class ReaderViewModel @JvmOverloads constructor(
             longPressSelect = switches.longPressSelect,
             fontKey = fontKey,
             fontFilePath = fontPath,
-            themeIndex = effectiveThemeIndex,
-            useBookStyles = useBookStyles
+            themeIndex = effectiveThemeIndex
         )
     }
 
@@ -800,7 +791,6 @@ class ReaderViewModel @JvmOverloads constructor(
             fontSizeSp = fontSizeSp,
             lineHeightRatio = lineHeightRatio,
             isVerticalScroll = isVerticalScroll,
-            useBookStyles = useBookStyles,
             hasAccount = hasAccount,
             provider = SyncProvider.WEBDAV,
             syncStatus = syncStatus,

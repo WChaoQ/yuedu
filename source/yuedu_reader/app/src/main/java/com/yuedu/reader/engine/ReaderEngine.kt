@@ -126,8 +126,7 @@ data class ReaderPreferences(
     val longPressSelect: Boolean = true,
     val fontKey: String = FONT_SERIF,
     val fontFilePath: String? = null,
-    val themeIndex: Int = 0,
-    val useBookStyles: Boolean = true
+    val themeIndex: Int = 0
 ) {
     companion object {
         const val FONT_SERIF = "serif"

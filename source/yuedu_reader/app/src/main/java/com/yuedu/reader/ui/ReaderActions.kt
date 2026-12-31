@@ -63,7 +63,6 @@ sealed interface ReaderAction {
     data class SetFontSize(val size: Int) : ReaderAction
     data class SetLineHeight(val ratio: Float) : ReaderAction
     data class SetVerticalScroll(val enabled: Boolean) : ReaderAction
-    data class SetUseBookStyles(val enabled: Boolean) : ReaderAction
 
     data object OpenNoteSearch : ReaderAction
     data object CloseNoteSearch : ReaderAction

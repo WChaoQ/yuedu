@@ -75,7 +75,6 @@ data class ReaderUiState(
     val fontSizeSp: Int = 18,
     val lineHeightRatio: Float = 1.9f,
     val isVerticalScroll: Boolean = false,
-    val useBookStyles: Boolean = true,
     val hasAccount: Boolean = false,
     val provider: SyncProvider = SyncProvider.WEBDAV,
     val syncStatus: SyncStatus = SyncStatus.UNSET,

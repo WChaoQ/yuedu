@@ -35,7 +35,6 @@ data class PersistedAppState(
     val fontSizeSp: Int = 18,
     val lineHeightRatio: Float = 1.9f,
     val isVerticalScroll: Boolean = false,
-    val useBookStyles: Boolean = true,
     val translateToolIndex: Int = 0,
     val darkModeIndex: Int = 0,
     val switches: SwitchSettings = SwitchSettings(),
@@ -296,7 +295,6 @@ class LocalStore(private val context: Context) {
                         fontSizeSp = root.optInt("fontSizeSp", 18).coerceIn(14, 26),
                         lineHeightRatio = root.optDouble("lineHeightRatio", 1.9).toFloat().coerceIn(1.4f, 2.4f),
                         isVerticalScroll = root.optBoolean("isVerticalScroll", false),
-                        useBookStyles = root.optBoolean("useBookStyles", true),
                         translateToolIndex = root.optInt("translateToolIndex", 0),
                         darkModeIndex = root.optInt("darkModeIndex", 0),
                         switches = switches,
@@ -380,7 +378,6 @@ class LocalStore(private val context: Context) {
             root.put("fontSizeSp", state.fontSizeSp)
             root.put("lineHeightRatio", state.lineHeightRatio.toDouble())
             root.put("isVerticalScroll", state.isVerticalScroll)
-            root.put("useBookStyles", state.useBookStyles)
             root.put("translateToolIndex", state.translateToolIndex)
             root.put("darkModeIndex", state.darkModeIndex)
             root.put("hasAccount", state.hasAccount)

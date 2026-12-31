@@ -62,17 +62,46 @@ data class ReaderPalette(
      *   On dark / eye-care themes, only adjusts when contrast against its actual background
      *   ([InkColor.Book.on] or this palette's [background]) is below 4.5:1.
      */
+    fun adaptBackgroundForTheme(bgArgb: Long): Long {
+        if (!isDark) return bgArgb
+        val a = (bgArgb shr 24) and 0xFF
+        if (a < 0x10L) return bgArgb
+        if (!isLightColor(bgArgb) && relativeLuminance(bgArgb) <= 0.35) return bgArgb
+        // Darken light author backgrounds consistently on dark theme instead of dropping them,
+        // keeping a subtle tinted dark surface so card boundaries remain legible.
+        val r = ((bgArgb shr 16) and 0xFF).toInt()
+        val g = ((bgArgb shr 8) and 0xFF).toInt()
+        val b = (bgArgb and 0xFF).toInt()
+        val baseR = 0x24
+        val baseG = 0x24
+        val baseB = 0x28
+        val nr = (baseR + (r - baseR) * 0.16f).toInt().coerceIn(0, 255)
+        val ng = (baseG + (g - baseG) * 0.16f).toInt().coerceIn(0, 255)
+        val nb = (baseB + (b - baseB) * 0.16f).toInt().coerceIn(0, 255)
+        val outA = maxOf(a, 0xE6L)
+        return (outA shl 24) or (nr.toLong() shl 16) or (ng.toLong() shl 8) or nb.toLong()
+    }
+
     fun resolve(ink: InkColor, isForeground: Boolean = true): Int = when (ink) {
         is InkColor.Role -> colorFor(ink.role)
         is InkColor.Book -> {
             if (!isForeground) {
-                if (isDark && isLightColor(ink.argb)) 0x00000000 else ink.argb.toInt()
-            } else if (!isDark && id != "eye_care") {
-                // Light/warm themes preserve original book colors by default.
-                ink.argb.toInt()
+                adaptBackgroundForTheme(ink.argb).toInt()
             } else {
-                val effectiveBg = ink.on ?: (background.toLong() and 0xFFFFFFFFL)
-                adaptForContrast(ink.argb, text.toLong() and 0xFFFFFFFFL, effectiveBg).toInt()
+                // Pair foreground with the ACTUAL adapted background on ALL themes.
+                val effectiveBg = ink.on?.let { adaptBackgroundForTheme(it) }
+                    ?: (background.toLong() and 0xFFFFFFFFL)
+                // Near-black body text on default background adopts the theme text color.
+                if (ink.on == null && StylePolicy.isNearBlack(ink.argb)) {
+                    text
+                } else {
+                    val fgCandidate = if (StylePolicy.isNearBlack(ink.argb) && isDark) {
+                        text.toLong() and 0xFFFFFFFFL
+                    } else {
+                        ink.argb
+                    }
+                    adaptForContrast(fgCandidate, text.toLong() and 0xFFFFFFFFL, effectiveBg).toInt()
+                }
             }
         }
     }

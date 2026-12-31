@@ -229,7 +229,7 @@ class CssStylesheet(
             merged.putAll(own)
             own["font-size"]?.let { rawFs ->
                 parseScale(rawFs, currentFontScale)?.let { computed ->
-                    currentFontScale = computed.coerceIn(0.5f, 3.0f)
+                    currentFontScale = computed.coerceIn(0.2f, 6.0f)
                     merged["font-size"] = "${currentFontScale}rem"
                 }
             }
@@ -319,7 +319,7 @@ class CssStylesheet(
 
         declarations["font-size"]?.let { value ->
             parseScale(value, base.fontSizeScale)?.let { scale ->
-                style = style.copy(fontSizeScale = scale.coerceIn(0.65f, 2.8f))
+                style = style.copy(fontSizeScale = scale.coerceIn(0.2f, 6.0f))
             }
         }
         declarations["font-weight"]?.let { value ->
@@ -366,6 +366,27 @@ class CssStylesheet(
             } else {
                 if (v.contains("underline")) style = style.copy(underline = true)
                 if (v.contains("line-through")) style = style.copy(strikethrough = true)
+            }
+        }
+        (declarations["text-emphasis"]
+            ?: declarations["text-emphasis-style"]
+            ?: declarations["-webkit-text-emphasis"]
+            ?: declarations["-webkit-text-emphasis-style"])?.let { value ->
+            val v = value.lowercase(Locale.ROOT)
+            style = when {
+                v.contains("none") -> style.copy(emphasisDot = false)
+                v.contains("dot") || v.contains("circle") || v.contains("sesame") ||
+                    v.contains("triangle") || v.contains("filled") || v.contains("open") ->
+                    style.copy(emphasisDot = true)
+                else -> style
+            }
+        }
+        declarations["float"]?.let { value ->
+            val v = value.trim().lowercase(Locale.ROOT)
+            style = when (v) {
+                "left", "right" -> style.copy(floatMode = v)
+                "none" -> style.copy(floatMode = null)
+                else -> style
             }
         }
         declarations["text-transform"]?.let { value ->
@@ -664,7 +685,9 @@ class CssStylesheet(
             "border-color", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
             "border-style", "border-radius", "list-style-type", "list-style",
             "page-break-before", "break-before", "page-break-after", "break-after",
-            "display", "visibility", "vertical-align", "white-space", "font"
+            "display", "visibility", "vertical-align", "white-space", "font",
+            "text-emphasis", "text-emphasis-style", "-webkit-text-emphasis", "-webkit-text-emphasis-style",
+            "float"
         )
 
         private val IGNORED_QUIET_PROPS: Set<String> = setOf(
@@ -675,7 +698,8 @@ class CssStylesheet(
         val INHERITED_PROPS: Set<String> = setOf(
             "color", "font-family", "font-size", "font-style", "font-weight",
             "font-variant", "line-height", "letter-spacing", "text-align",
-            "text-indent", "text-transform", "direction", "list-style-type", "visibility"
+            "text-indent", "text-transform", "direction", "list-style-type", "visibility",
+            "text-emphasis", "text-emphasis-style", "-webkit-text-emphasis", "-webkit-text-emphasis-style"
         )
 
         private fun parseBorderStyle(raw: String): BorderStyle? = when (raw.trim().lowercase(Locale.ROOT).split(Regex("\\s+")).firstOrNull()) {

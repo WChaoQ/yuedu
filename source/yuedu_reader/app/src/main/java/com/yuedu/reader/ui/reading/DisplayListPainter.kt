@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
@@ -271,6 +273,20 @@ internal class DisplayListPainter {
                         canvas.drawText(drawLabel, tx, ty, phPaint)
                     }
                 }
+                is DrawItem.ScrollTable -> {
+                    canvas.save()
+                    canvas.clipRect(item.rect.left, item.rect.top, item.rect.right, item.rect.bottom)
+                    canvas.translate(item.rect.left, item.rect.top)
+                    drawFragment(
+                        canvas = canvas,
+                        fragment = PageFragmentResult(item.items, 0, 0, item.rect.height, null),
+                        images = images,
+                        fontKey = fontKey,
+                        fontFilePath = fontFilePath,
+                        palette = palette
+                    )
+                    canvas.restore()
+                }
                 is DrawItem.TextItem -> drawTextItem(canvas, item, images, fontKey, fontFilePath, palette)
             }
         }
@@ -435,11 +451,7 @@ internal class DisplayListPainter {
                             val imgSpan = item.spans.firstOrNull { ci in it.start until it.end && it.inlineImagePath != null }
                             val bmp = imgSpan?.inlineImagePath?.let { images[it] }
                             if (bmp != null) {
-                                val drawH = sizePx * 1.1f
-                                val aspect = imgSpan.inlineImageAspect?.takeIf { it > 0f } ?: (bmp.width.toFloat() / bmp.height.coerceAtLeast(1))
-                                val drawW = drawH * aspect.coerceIn(0.25f, 4f)
-                                tempRect.set(cx, baseline - drawH * 0.85f, cx + drawW, baseline + drawH * 0.15f)
-                                canvas.drawBitmap(bmp, null, tempRect, null)
+                                drawInlineBitmap(canvas, bmp, imgSpan, cx, baseline, sizePx, baseTextColor, palette.isDark)
                             }
                         } else {
                             canvas.drawText(text, ci, ci + cc, cx, baseline, paint)
@@ -452,6 +464,7 @@ internal class DisplayListPainter {
                 }
                 runStart = runEnd
             }
+            drawRubyAndEmphasis(canvas, item, fontKey, fontFilePath, baseTextColor)
             return
         }
 
@@ -492,17 +505,90 @@ internal class DisplayListPainter {
                 val imgSpan = item.spans.firstOrNull { i in it.start until it.end && it.inlineImagePath != null }
                 val bmp = imgSpan?.inlineImagePath?.let { images[it] }
                 if (bmp != null) {
-                    val drawH = sizePx * 1.1f
-                    val aspect = imgSpan.inlineImageAspect?.takeIf { it > 0f } ?: (bmp.width.toFloat() / bmp.height.coerceAtLeast(1))
-                    val drawW = drawH * aspect.coerceIn(0.25f, 4f)
-                    tempRect.set(x, baseline - drawH * 0.85f, x + drawW, baseline + drawH * 0.15f)
-                    canvas.drawBitmap(bmp, null, tempRect, null)
+                    drawInlineBitmap(canvas, bmp, imgSpan, x, baseline, sizePx, baseTextColor, palette.isDark)
                 }
             } else {
                 val glyph = EpubLayoutEngine.applyTextTransformForLayout(text.substring(i, end), style.textTransform, style.smallCaps)
                 canvas.drawText(glyph, x, baseline, paint)
             }
             i = end
+        }
+        drawRubyAndEmphasis(canvas, item, fontKey, fontFilePath, baseTextColor)
+    }
+
+    private fun drawInlineBitmap(
+        canvas: android.graphics.Canvas,
+        bmp: Bitmap,
+        imgSpan: com.yuedu.reader.engine.InlineSpan,
+        x: Float,
+        baseline: Float,
+        sizePx: Float,
+        tintColor: Int,
+        isDark: Boolean
+    ) {
+        val drawH = (imgSpan.imageHeightEm ?: 1.0f) * sizePx
+        val aspect = imgSpan.inlineImageAspect?.takeIf { it > 0f }
+            ?: (bmp.width.toFloat() / bmp.height.coerceAtLeast(1))
+        val drawW = imgSpan.imageWidthEm?.let { it * sizePx } ?: (drawH * aspect.coerceIn(0.25f, 4f))
+        val top = when (imgSpan.verticalAlign) {
+            "middle" -> baseline - sizePx * 0.35f - drawH / 2f
+            "super" -> baseline - sizePx * 0.34f - drawH * 0.85f
+            "sub" -> baseline + sizePx * 0.16f - drawH * 0.85f
+            else -> baseline - drawH * 0.88f
+        }
+        tempRect.set(x, top, x + drawW, top + drawH)
+        if (isDark && bmp.width <= 128 && bmp.height <= 128 && bmp.hasAlpha()) {
+            val prevFilter = shapePaint.colorFilter
+            shapePaint.colorFilter = PorterDuffColorFilter(tintColor, PorterDuff.Mode.SRC_IN)
+            canvas.drawBitmap(bmp, null, tempRect, shapePaint)
+            shapePaint.colorFilter = prevFilter
+        } else {
+            canvas.drawBitmap(bmp, null, tempRect, null)
+        }
+    }
+
+    private fun drawRubyAndEmphasis(
+        canvas: android.graphics.Canvas,
+        item: DrawItem.TextItem,
+        fontKey: String,
+        fontFilePath: String?,
+        baseTextColor: Int
+    ) {
+        val text = item.text
+        if (item.spans.isEmpty() || item.charPositions.size < text.length) return
+        for (sp in item.spans) {
+            val s = sp.start.coerceIn(0, text.length - 1)
+            val e = sp.end.coerceIn(s + 1, text.length)
+            if (!sp.rubyText.isNullOrBlank()) {
+                val x0 = item.charPositions[s]
+                val x1 = if (e < item.charPositions.size) item.charPositions[e] else item.rect.right
+                val rubySize = (item.fontSizePx * 0.5f).coerceAtLeast(8f)
+                val rubyPaint = paintFor(
+                    fontKey, fontFilePath, rubySize,
+                    bold = false, italic = false, monospace = false,
+                    colorInt = baseTextColor, underline = false, strikethrough = false
+                )
+                val rw = rubyPaint.measureText(sp.rubyText)
+                val rx = x0 + ((x1 - x0) - rw) / 2f
+                val ry = item.baseline - item.fontSizePx * 0.92f
+                canvas.drawText(sp.rubyText, rx, ry, rubyPaint)
+            }
+            if (sp.emphasisDot) {
+                shapePaint.color = baseTextColor
+                shapePaint.style = Paint.Style.FILL
+                val dotRadius = (item.fontSizePx * 0.085f).coerceAtLeast(1.8f)
+                var ci = s
+                while (ci < e) {
+                    val cp = text.codePointAt(ci)
+                    val cc = Character.charCount(cp)
+                    if (!Character.isWhitespace(cp)) {
+                        val cx0 = item.charPositions[ci]
+                        val cx1 = if (ci + cc < item.charPositions.size) item.charPositions[ci + cc] else (cx0 + item.fontSizePx)
+                        canvas.drawCircle((cx0 + cx1) / 2f, item.baseline + item.fontSizePx * 0.24f, dotRadius, shapePaint)
+                    }
+                    ci += cc
+                }
+            }
         }
     }
 }

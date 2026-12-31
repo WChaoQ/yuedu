@@ -122,8 +122,6 @@
     <string name="reader_line_height">行距 %1$.1f</string>
     <string name="reader_horizontal_pages">水平翻页</string>
     <string name="reader_vertical_scroll">竖直滚动</string>
-    <string name="reader_use_book_styles">使用原书排版</string>
-    <string name="reader_use_book_styles_desc">保留书籍自带字体大小、颜色、边距与装饰样式</string>
     <string name="thought_optional">补充说明（可不填）</string>
     <string name="write_thought">写下补充说明</string>
     <string name="cancel">取消</string>

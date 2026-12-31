@@ -548,7 +548,7 @@ class RealReaderEngineTest {
         assertEquals(listOf("sub.css"), sheet.imports)
         assertTrue("Print-only rule should be skipped", sheet.rules.none { r -> r.declarations.any { it.value.equals("#00ff00", true) } })
         assertTrue("Unsupported :hover selector should be dropped", sheet.rules.none { r -> r.declarations.any { it.value.equals("#ff0000", true) } })
-        assertTrue("Unsupported ::first-line selector should be dropped", sheet.rules.none { r -> r.declarations.any { it.property == "font-weight" } })
+        assertTrue("Unsupported ::first-line selector should be dropped", sheet.rules.none { r -> r.declarations.any { it.key == "font-weight" } })
         assertTrue("Valid rule should be preserved", sheet.rules.any { r -> r.declarations.any { it.value == "#123456" } })
     }
 
@@ -659,5 +659,53 @@ class RealReaderEngineTest {
             extraEntries.forEach(::put)
         }
         return file
+    }
+
+    @Test
+    fun stylePolicyNormalizesAndCompressesFontScales() {
+        assertEquals(0.75f, StylePolicy.displayScale(0.5f, 1.0f), 0.001f)
+        assertEquals(1.2f, StylePolicy.displayScale(1.2f, 1.0f), 0.001f)
+        assertEquals(1.4125f, StylePolicy.displayScale(1.45f, 1.0f), 0.001f)
+        assertEquals(1.55f, StylePolicy.displayScale(2.0f, 1.0f), 0.001f)
+        assertEquals(1.6f, StylePolicy.displayScale(2.8f, 1.0f), 0.001f)
+        assertEquals(1.0f, StylePolicy.displayScale(0.8f, 0.8f), 0.001f)
+    }
+
+    @Test
+    fun stylePolicyNearBlackAndMarginClamps() {
+        assertTrue(StylePolicy.isNearBlack(0xFF000000L))
+        assertTrue(StylePolicy.isNearBlack(0xFF333333L))
+        assertFalse(StylePolicy.isNearBlack(0xFF0B57D0L))
+        val (l, r) = StylePolicy.clampHorizontalMargins(120f, 120f, 400f)
+        assertEquals(100f, l + r, 0.01f)
+        val v = StylePolicy.clampVerticalMargin(200f, 16f, 600f)
+        assertEquals(32f, v, 0.01f)
+    }
+
+    @Test
+    fun darkThemeAdaptsLightBackgroundInsteadOfDroppingIt() {
+        val adaptedBg = ReaderPalette.DARK.adaptBackgroundForTheme(0xFFF5F5F5L)
+        val bgAlpha = (adaptedBg ushr 24) and 0xFFL
+        assertTrue("Adapted background must remain visible in dark theme", bgAlpha >= 0xE0L)
+        val fg = ReaderPalette.DARK.resolve(InkColor.Book(0xFF111111L, on = 0xFFF5F5F5L), isForeground = true)
+        val contrast = ReaderPalette.contrastRatio(
+            ReaderPalette.relativeLuminance(fg.toLong() and 0xFFFFFFFFL),
+            ReaderPalette.relativeLuminance(adaptedBg)
+        )
+        assertTrue("Dark theme fg/bg contrast should be >= 4.5, got $contrast", contrast >= 4.5)
+    }
+
+    @Test
+    fun inlineFontSizeIsNotDoubleMultiplied() {
+        val xhtml = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><body>
+<p style="font-size:1.25em"><b>粗体字</b></p>
+</body></html>"""
+        val parsed = ChapterXhtmlParser.parse(xhtml, CssStylesheet(), 0) { null }
+        val p = parsed.blocks.first() as EpubBlock.Paragraph
+        assertEquals(1.25f, p.style.fontSizeScale, 0.01f)
+        val boldSpan = p.spans.firstOrNull { it.bold }
+        assertNotNull(boldSpan)
+        assertEquals(1.0f, boldSpan!!.fontScale, 0.01f)
     }
 }

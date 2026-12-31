@@ -193,8 +193,7 @@ private data class LayoutKey(
     val fontSizeSp: Float,
     val lineHeightMultiplier: Float,
     val isVerticalScroll: Boolean,
-    val fontKey: String,
-    val useBookStyles: Boolean = true
+    val fontKey: String
 )
 
 private data class ViewportState(
@@ -365,8 +364,7 @@ private class RealBookSession(
             fontSizeSp = prefs.fontSizeSp,
             lineHeightMultiplier = prefs.lineHeightMultiplier,
             isVerticalScroll = prefs.isVerticalScroll,
-            fontKey = prefs.fontKey,
-            useBookStyles = prefs.useBookStyles
+            fontKey = prefs.fontKey
         )
     }
 
@@ -381,7 +379,7 @@ private class RealBookSession(
             themeFgArgb = base.text.toLong() and 0xFFFFFFFFL,
             themeBgArgb = base.background.toLong() and 0xFFFFFFFFL,
             ignoreBreaksAndOrphans = key.isVerticalScroll,
-            useBookStyles = key.useBookStyles
+            bookContext = currentBookContext
         )
     }
 
@@ -577,7 +575,7 @@ private class RealBookSession(
                 joined.substring(probeUtf16, (probeUtf16 + probe.length).coerceAtMost(joined.length))
             } else ""
             if (atOffset != probe) {
-                val foundUtf16 = joined.indexOf(probe)
+                val foundUtf16 = findClosestIndex(joined, probe, loc.charOffset)
                 if (foundUtf16 >= 0) {
                     anchorOffsetCp = cpIdx?.utf16ToCodePoint(foundUtf16)
                         ?: ChineseTextLayout.utf16ToCodePointIndex(joined, foundUtf16)
@@ -1263,5 +1261,46 @@ private class RealBookSession(
         chapterBlocksById.clear()
         lazyArchive.close()
         onClosed(bookId)
+    }
+
+    /** Computes and caches the book's body baseline font-size scale from initial chapters (>= 2000 chars). */
+    fun updateBookContextBaseline(chapters: List<EpubChapter>) {
+        val baseline = StylePolicy.computeBaseline(chapters)
+        currentBookContext = BookContext(baselineFontScale = baseline)
+    }
+
+    /** Resolves a footnote href (same-file `#id` or cross-file `notes.xhtml#n3`). */
+    fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? {
+        val frag = href.substringAfter('#', "").trim()
+        val filePart = href.substringBefore('#', "").trim()
+        val handle = openHandle ?: return null
+        val targetChapter = if (filePart.isEmpty()) {
+            loadChapter(currentChapterIndex)
+        } else {
+            val resolvedIdx = handle.resolveHrefToChapterIndex(filePart) ?: currentChapterIndex
+            loadChapter(resolvedIdx)
+        } ?: return null
+        if (frag.isNotEmpty()) {
+            targetChapter.footnotes[frag]?.let { return it }
+            targetChapter.blocks.firstOrNull { frag in it.anchorIds }?.let { return listOf(it) }
+        }
+        return null
+    }
+
+    /** Finds the occurrence of [probe] in [haystack] closest to [targetOffset] (Section 6). */
+    private fun findClosestIndex(haystack: String, probe: String, targetOffset: Int): Int {
+        if (probe.isEmpty() || haystack.isEmpty()) return -1
+        var bestIdx = -1
+        var bestDist = Int.MAX_VALUE
+        var idx = haystack.indexOf(probe)
+        while (idx >= 0) {
+            val dist = kotlin.math.abs(idx - targetOffset)
+            if (dist < bestDist) {
+                bestDist = dist
+                bestIdx = idx
+            }
+            idx = haystack.indexOf(probe, idx + 1)
+        }
+        return bestIdx
     }
 }
