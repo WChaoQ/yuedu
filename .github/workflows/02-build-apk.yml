@@ -1,10 +1,6 @@
 name: 2 - Build Android source and publish APK
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "source/**"
   workflow_dispatch:
 
 permissions:
