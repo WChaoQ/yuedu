@@ -1690,7 +1690,7 @@ class EpubLayoutEngine(
         } else 0f
         val remainingExtra = (extra - perSpaceExtra * spaceIndices.size).coerceAtLeast(0f)
         val perCjkGapExtra = if (cjkBoundaryIndices.isNotEmpty()) {
-            (remainingExtra / cjkBoundaryIndices.size).coerceAtMost(fontSizePx * 0.35f)
+            remainingExtra / cjkBoundaryIndices.size
         } else 0f
 
         val pos = FloatArray(text.length + 1)
