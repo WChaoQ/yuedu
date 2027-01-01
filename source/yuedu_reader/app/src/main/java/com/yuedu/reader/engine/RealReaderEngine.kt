@@ -584,62 +584,19 @@ private class RealBookSession(
      */
     private fun resolvePendingAnchorIfNeeded(chapterIdx: Int) {
         val ch = chapterCache[chapterIdx] ?: return
-        val joined = chapterJoinedText[chapterIdx].orEmpty()
-        val cpIdx = chapterCodePointIndex[chapterIdx]
 
-        // 1. Text snippet match (before/after context)
-        val probeAfter = pendingLocatorAfter.take(12)
-        val probeBefore = anchorBefore.takeLast(12)
-        if (probeAfter.isNotBlank() || probeBefore.isNotBlank()) {
-            val probeUtf16 = cpIdx?.codePointToUtf16(anchorOffsetCp)
-                ?: ChineseTextLayout.codePointToUtf16Index(joined, anchorOffsetCp)
-            var matched = false
-            if (probeAfter.isNotBlank()) {
-                val atOffset = if (probeUtf16 in joined.indices) {
-                    joined.substring(probeUtf16, (probeUtf16 + probeAfter.length).coerceAtMost(joined.length))
-                } else ""
-                if (atOffset == probeAfter) {
-                    matched = true
-                } else {
-                    val foundUtf16 = findClosestIndex(joined, probeAfter, probeUtf16)
-                    if (foundUtf16 >= 0) {
-                        anchorOffsetCp = cpIdx?.utf16ToCodePoint(foundUtf16)
-                            ?: ChineseTextLayout.utf16ToCodePointIndex(joined, foundUtf16)
-                        matched = true
-                    }
-                }
-            }
-            if (!matched && probeBefore.isNotBlank()) {
-                val foundBeforeUtf16 = findClosestIndex(joined, probeBefore, (probeUtf16 - probeBefore.length).coerceAtLeast(0))
-                if (foundBeforeUtf16 >= 0) {
-                    val afterBeforeUtf16 = (foundBeforeUtf16 + probeBefore.length).coerceAtMost(joined.length)
-                    anchorOffsetCp = cpIdx?.utf16ToCodePoint(afterBeforeUtf16)
-                        ?: ChineseTextLayout.utf16ToCodePointIndex(joined, afterBeforeUtf16)
-                    matched = true
-                }
-            }
-            if (matched) {
-                pendingLocatorAfter = ""
-                pendingLocatorProgression = 0f
-                return
-            }
-        }
-
-        // 2. HTML ID fragment match
-        if (anchorFragment.isNotBlank()) {
+        // This app restores a locator into the exact same local EPUB file. Its code-point
+        // offset is authoritative; fuzzy context matching can pick a later duplicate
+        // sentence and make the reading position drift forward on every reopen.
+        // Only resolve an explicit fragment when the saved locator has no text offset.
+        if (anchorOffsetCp <= 0 && anchorFragment.isNotBlank()) {
             val block = ch.blocks.firstOrNull { anchorFragment in it.anchorIds }
             if (block != null) {
                 anchorOffsetCp = block.charOffset
-                pendingLocatorAfter = ""
-                pendingLocatorProgression = 0f
-                return
             }
         }
 
-        // 3. Progression fallback
-        if (pendingLocatorProgression > 0f && anchorOffsetCp > ch.textLength) {
-            anchorOffsetCp = (ch.textLength * pendingLocatorProgression).toInt().coerceIn(0, ch.textLength)
-        }
+        anchorOffsetCp = anchorOffsetCp.coerceIn(0, ch.textLength.coerceAtLeast(0))
         pendingLocatorAfter = ""
         pendingLocatorProgression = 0f
     }
