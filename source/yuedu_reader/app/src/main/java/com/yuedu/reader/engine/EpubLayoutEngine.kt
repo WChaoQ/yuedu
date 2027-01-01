@@ -1570,7 +1570,7 @@ class EpubLayoutEngine(
                 // indentation; keep their source offsets attached to the preceding line.
                 while (end < len) {
                     val cp = text.codePointAt(end)
-                    if (!Character.isWhitespace(cp) || cp == '\\n'.code || cp == '\\r'.code) break
+                    if (!Character.isWhitespace(cp) || cp == '\n'.code || cp == '\r'.code) break
                     end += Character.charCount(cp)
                 }
                 // Apply CLREQ kinsoku rules: pull back if next char is forbidden at line start
