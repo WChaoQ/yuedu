@@ -245,8 +245,8 @@ fun YueduAppScreen(
                                         val involvesReading = from == Screen.READING || to == Screen.READING
                                         when {
                                             involvesSharedCover || involvesReading -> {
-                                                fadeIn(YueduMotion.emphasizedEnter(YueduMotion.CrossfadeMs)) togetherWith
-                                                    fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs))
+                                                fadeIn(YueduMotion.emphasizedEnter(if (involvesReading) 520 else YueduMotion.CrossfadeMs)) togetherWith
+                                                    fadeOut(YueduMotion.emphasizedExit(if (involvesReading) 480 else YueduMotion.ScreenExitMs))
                                             }
                                             else -> {
                                                 (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +
@@ -263,8 +263,8 @@ fun YueduAppScreen(
                                         val involvesReading = from == Screen.READING || to == Screen.READING
                                         when {
                                             involvesSharedCover || involvesReading -> {
-                                                fadeIn(YueduMotion.emphasizedEnter(YueduMotion.CrossfadeMs)) togetherWith
-                                                    fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs))
+                                                fadeIn(YueduMotion.emphasizedEnter(if (involvesReading) 520 else YueduMotion.CrossfadeMs)) togetherWith
+                                                    fadeOut(YueduMotion.emphasizedExit(if (involvesReading) 480 else YueduMotion.ScreenExitMs))
                                             }
                                             else -> {
                                                 (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +
