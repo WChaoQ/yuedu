@@ -277,7 +277,7 @@ interface BookSession : AutoCloseable {
     fun updateSelection(chapterIndex: Int, startOffsetCp: Int, endOffsetCp: Int) {}
     fun clearSelection()
     fun sentences(from: Locator): Flow<Sentence>
-    fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? = null
+    suspend fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? = null
 }
 
 fun interface BookSessionFactory {
