@@ -1289,10 +1289,28 @@ internal object ChapterXhtmlParser {
         }
         val linkedRows = rows.count { it.plainText.isNotBlank() && hasLinkedEntries(it) }
         return if (linkedRows >= 5) {
-            blocks.take(titleIndex) + blocks.drop(titleIndex + 1 + rows.size)
+            val firstBodyIndex = titleIndex + 1 + rows.size
+            val removedCodePoints = blocks.subList(titleIndex, firstBodyIndex).sumOf { it.codePointLength }
+            blocks.take(titleIndex) + blocks.drop(firstBodyIndex).map { shiftBlockOffset(it, removedCodePoints) }
         } else {
             blocks
         }
+    }
+
+    private fun shiftBlockOffset(block: EpubBlock, delta: Int): EpubBlock = when (block) {
+        is EpubBlock.Heading -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.Paragraph -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.BlockQuote -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.ListItem -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.Preformatted -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.ImageBlock -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.Table -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.HorizontalRule -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.ContainerBox -> block.copy(
+            children = block.children.map { shiftBlockOffset(it, delta) },
+            charOffset = (block.charOffset - delta).coerceAtLeast(0)
+        )
+        is EpubBlock.MediaPlaceholder -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
     }
 
     private fun hasLinkedText(text: String, spans: List<InlineSpan>): Boolean {
