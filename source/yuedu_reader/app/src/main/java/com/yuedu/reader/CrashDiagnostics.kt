@@ -1,6 +1,7 @@
 package com.yuedu.reader
 
 import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.app.AlertDialog
 import android.app.Application
 import android.content.Intent
