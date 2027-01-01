@@ -1471,7 +1471,8 @@ class EpubLayoutEngine(
         baseStyle: BlockStyle? = null
     ): List<MeasuredLine> {
         val lines = mutableListOf<MeasuredLine>()
-        val lineBreakIterator = BreakIterator.getLineInstance(Locale.ROOT).apply { setText(text) }
+        // Character boundaries protect grapheme clusters; Latin word boundaries are selected
+        // explicitly below so a locale iterator cannot pull a whole word back unnecessarily.
         val charBreakIterator = BreakIterator.getCharacterInstance(Locale.ROOT).apply { setText(text) }
         val transformedText = applyTextTransformForLayout(text, baseStyle?.textTransform, baseStyle?.smallCaps == true)
         val widths = measureCharWidthsWithSpans(transformedText, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
@@ -1541,12 +1542,25 @@ class EpubLayoutEngine(
                     val prevGrapheme = charBreakIterator.preceding(end)
                     if (prevGrapheme > start) end = prevGrapheme
                 }
-                // Avoid splitting Latin/ASCII words mid-word using reused per-paragraph BreakIterator
-                if (isAsciiWordChar(text[end - 1]) && isAsciiWordChar(text[end])) {
-                    val prevBreak = lineBreakIterator.preceding(end)
-                    if (prevBreak > start) {
-                        end = prevBreak
+                // Prefer the last actual word boundary on this line. If the first word itself
+                // is wider than the viewport, fall back to a grapheme boundary rather than
+                // producing an empty line or looping forever.
+                if (end < len && end > start &&
+                    isAsciiWordChar(text[end - 1]) && isAsciiWordChar(text[end])
+                ) {
+                    var lastWordBoundary = -1
+                    var scan = start
+                    while (scan < end) {
+                        val cp = text.codePointAt(scan)
+                        val next = scan + Character.charCount(cp)
+                        if (Character.isWhitespace(cp) || cp == '-'.code || cp == '/'.code ||
+                            cp == 0x2010 || cp == 0x2013 || cp == 0x00AD
+                        ) {
+                            lastWordBoundary = next
+                        }
+                        scan = next
                     }
+                    if (lastWordBoundary > start) end = lastWordBoundary
                 }
                 // Apply CLREQ kinsoku rules: pull back if next char is forbidden at line start
                 // or previous char is forbidden at line end
