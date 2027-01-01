@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -97,6 +98,7 @@ fun ReaderPageView(
     val selection by session.selection.collectAsState()
     val density = LocalDensity.current
     val painter = remember { DisplayListPainter() }
+    var tableScrollRevision by remember { mutableIntStateOf(0) }
     val bitmapCache = remember(session.bookId) {
         val maxBytes = (24 * 1024 * 1024)
         object : LruCache<String, Bitmap>(maxBytes) {
@@ -306,6 +308,16 @@ fun ReaderPageView(
                                     chunkLeftInViewport[chunk.key] = (fullWidthPx - coords.size.width) / 2f
                                 }
                                 .pointerInput(chunk.key, renderState.layoutRevision) {
+                                    detectHorizontalDragGestures(
+                                        onHorizontalDrag = { change, dragAmount ->
+                                            if (painter.scrollTableAt(latestChunk.fragment, change.position.x, change.position.y, dragAmount)) {
+                                                tableScrollRevision++
+                                                change.consume()
+                                            }
+                                        }
+                                    )
+                                }
+                                .pointerInput(chunk.key, renderState.layoutRevision) {
                                     detectTapGestures(
                                         onTap = { offset ->
                                             if (latestSelection != null) {
@@ -353,7 +365,9 @@ fun ReaderPageView(
                                     }
                                 }
                         ) {
+                            val observedTableScrollRevision = tableScrollRevision
                             drawIntoCanvas { canvas ->
+                                if (observedTableScrollRevision < 0) return@drawIntoCanvas
                                 painter.drawSelectionHighlights(
                                     canvas = canvas.nativeCanvas,
                                     rects = selGeom.rects,
