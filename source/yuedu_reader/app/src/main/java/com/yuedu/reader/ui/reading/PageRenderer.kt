@@ -307,9 +307,14 @@ fun ReaderPageView(
                                 }
                                 .pointerInput(chunk.key, renderState.layoutRevision) {
                                     detectTapGestures(
-                                        onTap = {
-                                            if (latestSelection != null) session.clearSelection()
-                                            else latestOnCenterTap()
+                                        onTap = { offset ->
+                                            if (latestSelection != null) {
+                                                session.clearSelection()
+                                            } else {
+                                                val link = findLinkAt(latestChunk.fragment, offset.x, offset.y)
+                                                if (link != null) session.openLink(link.first, link.second)
+                                                else latestOnCenterTap()
+                                            }
                                         },
                                         onLongPress = { offset ->
                                             if (!latestControlsVisible) {
@@ -580,6 +585,13 @@ fun ReaderPageView(
                                     latestOnFootnoteTap(tappedFootnote.first, tappedFootnote.second, tappedFootnote.third)
                                     return@detectTapGestures
                                 }
+                                val tappedLink = mapOffsetToPage(offset)?.let { (_, frag, localPos) ->
+                                    findLinkAt(frag, localPos.x, localPos.y)
+                                }
+                                if (tappedLink != null) {
+                                    session.openLink(tappedLink.first, tappedLink.second)
+                                    return@detectTapGestures
+                                }
                                 if (offset.x < edgeReservePx) return@detectTapGestures
                                 val ratio = if (size.width > 0) offset.x / size.width.toFloat() else 0.5f
                                 when {
@@ -745,6 +757,40 @@ private fun PageSpreadRow(
             }
         }
     }
+}
+
+private fun findLinkAt(
+    fragment: PageFragmentResult,
+    tapX: Float,
+    tapY: Float
+): Pair<String, Int>? {
+    for (item in fragment.items) {
+        if (item !is DrawItem.TextItem || !item.rect.contains(tapX, tapY)) continue
+        val text = item.text
+        if (text.isEmpty()) continue
+        val positions = item.charPositions
+        var charIndex = 0
+        if (positions.size >= text.length) {
+            var best = Float.MAX_VALUE
+            for (i in 0 until text.length) {
+                val left = positions[i]
+                val right = positions.getOrElse(i + 1) { left + item.fontSizePx * 0.5f }
+                val distance = when {
+                    tapX < left -> left - tapX
+                    tapX > right -> tapX - right
+                    else -> 0f
+                }
+                if (distance < best) {
+                    best = distance
+                    charIndex = i
+                }
+            }
+        }
+        val href = item.spans.firstOrNull { charIndex in it.start until it.end }
+            ?.href?.takeIf { it.isNotBlank() } ?: continue
+        return href to item.chapterIndex
+    }
+    return null
 }
 
 private fun findFootnoteAt(
