@@ -1265,6 +1265,44 @@ internal object ChapterXhtmlParser {
     )
     private const val DEFAULT_MARK_BG = 0x40FFD54FL
 
+    /**
+     * Removes a duplicated printed TOC only when the first chapter begins with an explicit
+     * contents heading followed by a substantial consecutive run of linked entries.
+     * Ordinary prose, a single link, and TOCs later in the book are left untouched.
+     */
+    internal fun stripLeadingToc(blocks: List<EpubBlock>): List<EpubBlock> {
+        val titleIndex = blocks.indexOfFirst { it.plainText.isNotBlank() }
+        if (titleIndex < 0) return blocks
+        val title = blocks[titleIndex].plainText.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
+        val isTocTitle = title in setOf("contents", "table of contents", "contents page", "toc", "目录", "目 录", "目次", "目錄")
+        if (!isTocTitle) return blocks
+
+        fun hasLinkedEntries(block: EpubBlock): Boolean = when (block) {
+            is EpubBlock.Paragraph -> hasLinkedText(block.text, block.spans)
+            is EpubBlock.Heading -> hasLinkedText(block.text, block.spans)
+            is EpubBlock.ListItem -> hasLinkedText(block.text, block.spans)
+            is EpubBlock.ContainerBox -> block.children.any(::hasLinkedEntries)
+            else -> false
+        }
+        val rows = blocks.drop(titleIndex + 1).takeWhile { block ->
+            block.plainText.isBlank() || hasLinkedEntries(block)
+        }
+        val linkedRows = rows.count { it.plainText.isNotBlank() && hasLinkedEntries(it) }
+        return if (linkedRows >= 5) {
+            blocks.take(titleIndex) + blocks.drop(titleIndex + 1 + rows.size)
+        } else {
+            blocks
+        }
+    }
+
+    private fun hasLinkedText(text: String, spans: List<InlineSpan>): Boolean {
+        if (text.isBlank()) return false
+        val linkedLength = spans.asSequence()
+            .filter { !it.href.isNullOrBlank() }
+            .sumOf { (it.end - it.start).coerceAtLeast(0) }
+        return linkedLength >= (text.length * 0.3f).coerceAtLeast(1f)
+    }
+
     fun parse(
         xhtml: String,
         chapterBase: String,
