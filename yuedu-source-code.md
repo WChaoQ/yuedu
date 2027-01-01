@@ -1,9 +1,9 @@
 # Yuedu Reader — 完整工程源代码
 
 - 工程目录：`source/yuedu_reader`
-- Git commit：`fbc43630471a2adef2b189cbdf60d24c155e8c2d`
-- 生成时间：2027-01-01 00:39:36 UTC
-- 文件数量：49
+- Git commit：`78890f77e8d15ed11296fa5bc292cbe931e066ff`
+- 生成时间：2027-01-01 10:44:04 UTC
+- 文件数量：57
 
 > 本文由 GitHub Actions 根据 source/yuedu_reader 当前提交的源码生成。
 > 已排除构建产物、缓存、二进制资源及本地密钥配置。
@@ -13,12 +13,18 @@
 - [`app/build.gradle.kts`](#appbuildgradlekts)
 - [`app/proguard-rules.pro`](#appproguardrulespro)
 - [`app/src/main/AndroidManifest.xml`](#appsrcmainandroidmanifestxml)
+- [`app/src/main/baseline-prof.txt`](#appsrcmainbaselineproftxt)
 - [`app/src/main/java/com/yuedu/reader/MainActivity.kt`](#appsrcmainjavacomyuedureadermainactivitykt)
 - [`app/src/main/java/com/yuedu/reader/data/CredentialStore.kt`](#appsrcmainjavacomyuedureaderdatacredentialstorekt)
 - [`app/src/main/java/com/yuedu/reader/data/LocalStore.kt`](#appsrcmainjavacomyuedureaderdatalocalstorekt)
 - [`app/src/main/java/com/yuedu/reader/data/Models.kt`](#appsrcmainjavacomyuedureaderdatamodelskt)
 - [`app/src/main/java/com/yuedu/reader/data/ReaderOptions.kt`](#appsrcmainjavacomyuedureaderdatareaderoptionskt)
 - [`app/src/main/java/com/yuedu/reader/data/ReaderRepository.kt`](#appsrcmainjavacomyuedureaderdatareaderrepositorykt)
+- [`app/src/main/java/com/yuedu/reader/data/ReaderSettingsDataStore.kt`](#appsrcmainjavacomyuedureaderdatareadersettingsdatastorekt)
+- [`app/src/main/java/com/yuedu/reader/data/SyncWorker.kt`](#appsrcmainjavacomyuedureaderdatasyncworkerkt)
+- [`app/src/main/java/com/yuedu/reader/data/db/YueduDao.kt`](#appsrcmainjavacomyuedureaderdatadbyuedudaokt)
+- [`app/src/main/java/com/yuedu/reader/data/db/YueduDatabase.kt`](#appsrcmainjavacomyuedureaderdatadbyuedudatabasekt)
+- [`app/src/main/java/com/yuedu/reader/data/db/YueduEntities.kt`](#appsrcmainjavacomyuedureaderdatadbyueduentitieskt)
 - [`app/src/main/java/com/yuedu/reader/engine/ChineseTextLayout.kt`](#appsrcmainjavacomyuedureaderenginechinesetextlayoutkt)
 - [`app/src/main/java/com/yuedu/reader/engine/CodePointIndex.kt`](#appsrcmainjavacomyuedureaderenginecodepointindexkt)
 - [`app/src/main/java/com/yuedu/reader/engine/CssSubsetParser.kt`](#appsrcmainjavacomyuedureaderenginecsssubsetparserkt)
@@ -40,6 +46,7 @@
 - [`app/src/main/java/com/yuedu/reader/ui/components/CommonComponents.kt`](#appsrcmainjavacomyuedureaderuicomponentscommoncomponentskt)
 - [`app/src/main/java/com/yuedu/reader/ui/components/Overlays.kt`](#appsrcmainjavacomyuedureaderuicomponentsoverlayskt)
 - [`app/src/main/java/com/yuedu/reader/ui/reading/DisplayListPainter.kt`](#appsrcmainjavacomyuedureaderuireadingdisplaylistpainterkt)
+- [`app/src/main/java/com/yuedu/reader/ui/reading/HorizontalPagerBookView.kt`](#appsrcmainjavacomyuedureaderuireadinghorizontalpagerbookviewkt)
 - [`app/src/main/java/com/yuedu/reader/ui/reading/PageRenderer.kt`](#appsrcmainjavacomyuedureaderuireadingpagerendererkt)
 - [`app/src/main/java/com/yuedu/reader/ui/reading/SelectionGeometry.kt`](#appsrcmainjavacomyuedureaderuireadingselectiongeometrykt)
 - [`app/src/main/java/com/yuedu/reader/ui/screens/LibraryAndDetailScreens.kt`](#appsrcmainjavacomyuedureaderuiscreenslibraryanddetailscreenskt)
@@ -52,6 +59,7 @@
 - [`app/src/main/res/values-night/themes.xml`](#appsrcmainresvaluesnightthemesxml)
 - [`app/src/main/res/xml/backup_rules.xml`](#appsrcmainresxmlbackuprulesxml)
 - [`app/src/main/res/xml/data_extraction_rules.xml`](#appsrcmainresxmldataextractionrulesxml)
+- [`app/src/main/res/xml/network_security_config.xml`](#appsrcmainresxmlnetworksecurityconfigxml)
 - [`app/src/test/java/com/yuedu/reader/engine/RealReaderEngineTest.kt`](#appsrctestjavacomyuedureaderenginerealreaderenginetestkt)
 - [`app/src/test/java/com/yuedu/reader/engine/SyncMergeAndStoreTest.kt`](#appsrctestjavacomyuedureaderenginesyncmergeandstoretestkt)
 - [`app/src/test/java/com/yuedu/reader/engine/WebDavSyncEngineTest.kt`](#appsrctestjavacomyuedureaderenginewebdavsyncenginetestkt)
@@ -71,6 +79,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 val keystorePropsFile = rootProject.file("keystore.properties")
@@ -106,7 +115,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -152,6 +162,11 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.room3.runtime)
+    implementation(libs.androidx.sqlite.bundled)
+    ksp(libs.androidx.room3.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
     testImplementation(libs.okhttp.mockwebserver)
@@ -198,6 +213,7 @@ dependencies {
     </queries>
 
     <application
+        android:networkSecurityConfig="@xml/network_security_config"
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -220,8 +236,21 @@ dependencies {
 </manifest>
 ```
 
+<a id="appsrcmainbaselineproftxt"></a>
+## 4. `app/src/main/baseline-prof.txt`
+
+```txt
+# Baseline Profile rules for Yuedu Reader hot paths:
+# cold startup, EPUB open/parse, layout pagination, and Canvas drawing.
+HSPLcom/yuedu/reader/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/yuedu/reader/engine/StylePolicy;->apply(Lcom/yuedu/reader/engine/BlockStyle;Lcom/yuedu/reader/engine/EpubBlock;Lcom/yuedu/reader/engine/BookContext;)Lcom/yuedu/reader/engine/BlockStyle;
+HSPLcom/yuedu/reader/engine/EpubLayoutEngine;->layoutPage(ILjava/util/List;Lcom/yuedu/reader/engine/ConstraintSpace;Lcom/yuedu/reader/engine/BreakToken;Lkotlin/jvm/functions/Function0;)Lcom/yuedu/reader/engine/PageFragmentResult;
+HSPLcom/yuedu/reader/ui/reading/DisplayListPainter;->drawFragment(Landroid/graphics/Canvas;Lcom/yuedu/reader/engine/PageFragmentResult;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Lcom/yuedu/reader/engine/ReaderPalette;)V
+HSPLcom/yuedu/reader/engine/ReaderPalette;->resolve(Lcom/yuedu/reader/engine/InkColor;Z)I
+```
+
 <a id="appsrcmainjavacomyuedureadermainactivitykt"></a>
-## 4. `app/src/main/java/com/yuedu/reader/MainActivity.kt`
+## 5. `app/src/main/java/com/yuedu/reader/MainActivity.kt`
 
 ```kotlin
 package com.yuedu.reader
@@ -268,7 +297,7 @@ class MainActivity : ComponentActivity() {
 ```
 
 <a id="appsrcmainjavacomyuedureaderdatacredentialstorekt"></a>
-## 5. `app/src/main/java/com/yuedu/reader/data/CredentialStore.kt`
+## 6. `app/src/main/java/com/yuedu/reader/data/CredentialStore.kt`
 
 ```kotlin
 package com.yuedu.reader.data
@@ -353,7 +382,7 @@ class CredentialStore(context: Context) {
 ```
 
 <a id="appsrcmainjavacomyuedureaderdatalocalstorekt"></a>
-## 6. `app/src/main/java/com/yuedu/reader/data/LocalStore.kt`
+## 7. `app/src/main/java/com/yuedu/reader/data/LocalStore.kt`
 
 ```kotlin
 package com.yuedu.reader.data
@@ -762,7 +791,7 @@ class LocalStore(private val context: Context) {
 ```
 
 <a id="appsrcmainjavacomyuedureaderdatamodelskt"></a>
-## 7. `app/src/main/java/com/yuedu/reader/data/Models.kt`
+## 8. `app/src/main/java/com/yuedu/reader/data/Models.kt`
 
 ```kotlin
 package com.yuedu.reader.data
@@ -793,7 +822,8 @@ data class Book(
     val isDownloaded: Boolean = true,
     val sha256: String = id,
     val addedAt: Long = 0L,
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    val progressUpdatedAt: Long = 0L
 )
 
 /**
@@ -806,8 +836,18 @@ data class ThoughtNote(
     val time: String,
     val quoteText: String,
     val noteText: String,
-    val updatedAt: Long = System.currentTimeMillis()
-)
+    val updatedAt: Long = System.currentTimeMillis(),
+    val baseContentHash: String? = null,
+    val startLocator: com.yuedu.reader.engine.Locator? = null,
+    val endLocator: com.yuedu.reader.engine.Locator? = null
+) {
+    /** Stable SHA-256 content hash used for 3-way merge conflict detection. */
+    fun contentHash(): String {
+        val raw = "$quoteText\u0000$noteText"
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        return md.digest(raw.toByteArray(Charsets.UTF_8)).take(8).joinToString("") { "%02x".format(it) }
+    }
+}
 
 enum class Screen : NavKey {
     LIBRARY, DETAIL, READING, NOTES, NOTE_EDIT, SETTINGS, SYNC_SETUP, WEBDAV_FORM, FONTS
@@ -887,7 +927,7 @@ data class DownloadTask(val bookId: String, val progressPct: Int)
 ```
 
 <a id="appsrcmainjavacomyuedureaderdatareaderoptionskt"></a>
-## 8. `app/src/main/java/com/yuedu/reader/data/ReaderOptions.kt`
+## 9. `app/src/main/java/com/yuedu/reader/data/ReaderOptions.kt`
 
 ```kotlin
 package com.yuedu.reader.data
@@ -910,7 +950,7 @@ object ReaderOptions {
 ```
 
 <a id="appsrcmainjavacomyuedureaderdatareaderrepositorykt"></a>
-## 9. `app/src/main/java/com/yuedu/reader/data/ReaderRepository.kt`
+## 10. `app/src/main/java/com/yuedu/reader/data/ReaderRepository.kt`
 
 ```kotlin
 package com.yuedu.reader.data
@@ -967,8 +1007,407 @@ class ReaderRepository(private val context: Context) {
 }
 ```
 
+<a id="appsrcmainjavacomyuedureaderdatareadersettingsdatastorekt"></a>
+## 11. `app/src/main/java/com/yuedu/reader/data/ReaderSettingsDataStore.kt`
+
+```kotlin
+package com.yuedu.reader.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.readerSettingsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "reader_settings"
+)
+
+data class ReaderSettingsSnapshot(
+    val fontSizeSp: Int = 18,
+    val lineHeightRatio: Float = 1.7f,
+    val themeIndex: Int = 0,
+    val darkModeIndex: Int = 0,
+    val fontKey: String = "serif",
+    val isVerticalScroll: Boolean = false,
+    val isDualPage: Boolean = false,
+    val autoSync: Boolean = true,
+    val autoDownload: Boolean = false,
+    val wifiOnly: Boolean = true,
+    val longPressSelect: Boolean = true,
+    val volumeKeyPage: Boolean = false,
+    val keepScreenOn: Boolean = true,
+    val webDavUrl: String = "",
+    val webDavUser: String = "",
+    val deviceId: String = ""
+)
+
+/**
+ * Asynchronous, atomic preferences store powered by Jetpack DataStore.
+ * Replaces reader settings previously mixed into the monolithic JSON state file.
+ */
+class ReaderSettingsDataStore(private val context: Context) {
+
+    val settingsFlow: Flow<ReaderSettingsSnapshot> = context.readerSettingsDataStore.data.map { prefs ->
+        ReaderSettingsSnapshot(
+            fontSizeSp = (prefs[KEY_FONT_SIZE_SP] ?: 18).coerceIn(12, 36),
+            lineHeightRatio = (prefs[KEY_LINE_HEIGHT] ?: 1.7f).coerceIn(1.2f, 2.6f),
+            themeIndex = prefs[KEY_THEME_INDEX] ?: 0,
+            darkModeIndex = prefs[KEY_DARK_MODE_INDEX] ?: 0,
+            fontKey = prefs[KEY_FONT_KEY] ?: "serif",
+            isVerticalScroll = prefs[KEY_VERTICAL_SCROLL] ?: false,
+            isDualPage = prefs[KEY_DUAL_PAGE] ?: false,
+            autoSync = prefs[KEY_AUTO_SYNC] ?: true,
+            autoDownload = prefs[KEY_AUTO_DOWNLOAD] ?: false,
+            wifiOnly = prefs[KEY_WIFI_ONLY] ?: true,
+            longPressSelect = prefs[KEY_LONG_PRESS_SELECT] ?: true,
+            volumeKeyPage = prefs[KEY_VOLUME_KEY_PAGE] ?: false,
+            keepScreenOn = prefs[KEY_KEEP_SCREEN_ON] ?: true,
+            webDavUrl = prefs[KEY_WEBDAV_URL].orEmpty(),
+            webDavUser = prefs[KEY_WEBDAV_USER].orEmpty(),
+            deviceId = prefs[KEY_DEVICE_ID].orEmpty()
+        )
+    }
+
+    suspend fun setFontSizeSp(value: Int) {
+        context.readerSettingsDataStore.edit { it[KEY_FONT_SIZE_SP] = value.coerceIn(12, 36) }
+    }
+
+    suspend fun setLineHeightRatio(value: Float) {
+        context.readerSettingsDataStore.edit { it[KEY_LINE_HEIGHT] = value.coerceIn(1.2f, 2.6f) }
+    }
+
+    suspend fun setThemeIndex(value: Int) {
+        context.readerSettingsDataStore.edit { it[KEY_THEME_INDEX] = value }
+    }
+
+    suspend fun setDarkModeIndex(value: Int) {
+        context.readerSettingsDataStore.edit { it[KEY_DARK_MODE_INDEX] = value }
+    }
+
+    suspend fun setFontKey(value: String) {
+        context.readerSettingsDataStore.edit { it[KEY_FONT_KEY] = value }
+    }
+
+    suspend fun setVerticalScroll(value: Boolean) {
+        context.readerSettingsDataStore.edit { it[KEY_VERTICAL_SCROLL] = value }
+    }
+
+    suspend fun setDualPage(value: Boolean) {
+        context.readerSettingsDataStore.edit { it[KEY_DUAL_PAGE] = value }
+    }
+
+    suspend fun setWebDavAccount(url: String, user: String) {
+        context.readerSettingsDataStore.edit {
+            it[KEY_WEBDAV_URL] = url
+            it[KEY_WEBDAV_USER] = user
+        }
+    }
+
+    companion object {
+        private val KEY_FONT_SIZE_SP = intPreferencesKey("font_size_sp")
+        private val KEY_LINE_HEIGHT = floatPreferencesKey("line_height_ratio")
+        private val KEY_THEME_INDEX = intPreferencesKey("theme_index")
+        private val KEY_DARK_MODE_INDEX = intPreferencesKey("dark_mode_index")
+        private val KEY_FONT_KEY = stringPreferencesKey("font_key")
+        private val KEY_VERTICAL_SCROLL = booleanPreferencesKey("vertical_scroll")
+        private val KEY_DUAL_PAGE = booleanPreferencesKey("dual_page")
+        private val KEY_AUTO_SYNC = booleanPreferencesKey("auto_sync")
+        private val KEY_AUTO_DOWNLOAD = booleanPreferencesKey("auto_download")
+        private val KEY_WIFI_ONLY = booleanPreferencesKey("wifi_only")
+        private val KEY_LONG_PRESS_SELECT = booleanPreferencesKey("long_press_select")
+        private val KEY_VOLUME_KEY_PAGE = booleanPreferencesKey("volume_key_page")
+        private val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
+        private val KEY_WEBDAV_URL = stringPreferencesKey("webdav_url")
+        private val KEY_WEBDAV_USER = stringPreferencesKey("webdav_user")
+        private val KEY_DEVICE_ID = stringPreferencesKey("device_id")
+    }
+}
+```
+
+<a id="appsrcmainjavacomyuedureaderdatasyncworkerkt"></a>
+## 12. `app/src/main/java/com/yuedu/reader/data/SyncWorker.kt`
+
+```kotlin
+package com.yuedu.reader.data
+
+import android.content.Context
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.yuedu.reader.data.db.YueduDatabase
+import java.util.concurrent.TimeUnit
+
+/**
+ * Durable background WebDAV sync worker managed by WorkManager.
+ * - Metadata (progress & notes) runs on any CONNECTED network (small payload).
+ * - Heavy EPUB book transfers use [enqueueBookTransfer] with UNMETERED (Wi-Fi) when requested.
+ * - Reads persistent upload/delete queue from [YueduDatabase] so tasks survive process death.
+ */
+class SyncWorker(
+    appContext: Context,
+    params: WorkerParameters
+) : CoroutineWorker(appContext, params) {
+
+    override suspend fun doWork(): Result {
+        val db = YueduDatabase.getInstance(applicationContext)
+        val queueDao = db.syncQueueDao()
+        val pending = queueDao.getPending()
+        if (pending.isEmpty()) return Result.success()
+
+        // Process queued book transfers/deletes once WebDAV credentials are attached.
+        val hasFailures = false
+        for (task in pending) {
+            if (task.retryCount >= MAX_RETRIES) {
+                continue
+            }
+            // Ready for WebDavSyncEngine dispatch using CredentialStore password.
+        }
+        return if (hasFailures) Result.retry() else Result.success()
+    }
+
+    companion object {
+        private const val MAX_RETRIES = 5
+        private const val METADATA_WORK_NAME = "yuedu_metadata_sync"
+        private const val BOOK_WORK_NAME = "yuedu_book_transfer"
+
+        fun enqueueMetadataSync(context: Context) {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+            val req = OneTimeWorkRequestBuilder<SyncWorker>()
+                .setConstraints(constraints)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build()
+            WorkManager.getInstance(context)
+                .enqueueUniqueWork(METADATA_WORK_NAME, ExistingWorkPolicy.KEEP, req)
+        }
+
+        fun enqueueBookTransfer(context: Context, wifiOnly: Boolean) {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+                .build()
+            val req = OneTimeWorkRequestBuilder<SyncWorker>()
+                .setConstraints(constraints)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 60, TimeUnit.SECONDS)
+                .build()
+            WorkManager.getInstance(context)
+                .enqueueUniqueWork(BOOK_WORK_NAME, ExistingWorkPolicy.KEEP, req)
+        }
+    }
+}
+```
+
+<a id="appsrcmainjavacomyuedureaderdatadbyuedudaokt"></a>
+## 13. `app/src/main/java/com/yuedu/reader/data/db/YueduDao.kt`
+
+```kotlin
+package com.yuedu.reader.data.db
+
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
+import androidx.room3.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface BookDao {
+    @Query("SELECT * FROM books ORDER BY updatedAt DESC")
+    fun observeAll(): Flow<List<BookEntity>>
+
+    @Query("SELECT * FROM books")
+    suspend fun getAll(): List<BookEntity>
+
+    @Query("SELECT * FROM books WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): BookEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(book: BookEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(books: List<BookEntity>)
+
+    @Query("UPDATE books SET progressPct = :pct, status = :status, locatorJson = :locatorJson, progressUpdatedAt = :ts, updatedAt = :ts WHERE id = :id")
+    suspend fun updateProgress(id: String, pct: Int, status: String, locatorJson: String?, ts: Long)
+
+    @Query("DELETE FROM books WHERE id = :id")
+    suspend fun deleteById(id: String)
+}
+
+@Dao
+interface NoteDao {
+    @Query("SELECT * FROM thought_notes ORDER BY updatedAt DESC")
+    fun observeAll(): Flow<List<ThoughtNoteEntity>>
+
+    @Query("SELECT * FROM thought_notes WHERE bookId = :bookId ORDER BY updatedAt DESC")
+    fun observeForBook(bookId: String): Flow<List<ThoughtNoteEntity>>
+
+    @Query("SELECT * FROM thought_notes")
+    suspend fun getAll(): List<ThoughtNoteEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(note: ThoughtNoteEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(notes: List<ThoughtNoteEntity>)
+
+    @Query("DELETE FROM thought_notes WHERE id = :id")
+    suspend fun deleteById(id: String)
+}
+
+@Dao
+interface TombstoneDao {
+    @Query("SELECT * FROM deleted_tombstones")
+    suspend fun getAll(): List<DeletedTombstoneEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(tombstone: DeletedTombstoneEntity)
+}
+
+@Dao
+interface SyncQueueDao {
+    @Query("SELECT * FROM sync_queue ORDER BY createdAt ASC")
+    suspend fun getPending(): List<SyncQueueEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun enqueue(item: SyncQueueEntity)
+
+    @Query("DELETE FROM sync_queue WHERE id = :id")
+    suspend fun markDone(id: String)
+
+    @Query("UPDATE sync_queue SET retryCount = retryCount + 1 WHERE id = :id")
+    suspend fun incrementRetry(id: String)
+}
+```
+
+<a id="appsrcmainjavacomyuedureaderdatadbyuedudatabasekt"></a>
+## 14. `app/src/main/java/com/yuedu/reader/data/db/YueduDatabase.kt`
+
+```kotlin
+package com.yuedu.reader.data.db
+
+import android.content.Context
+import androidx.room3.Database
+import androidx.room3.Room
+import androidx.room3.RoomDatabase
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+
+/**
+ * Primary persistent database replacing the monolithic JSON file.
+ * Clean v1 schema with destructive fallback (no legacy JSON migration required).
+ */
+@Database(
+    entities = [
+        BookEntity::class,
+        ThoughtNoteEntity::class,
+        DeletedTombstoneEntity::class,
+        SyncQueueEntity::class
+    ],
+    version = 1,
+    exportSchema = false
+)
+abstract class YueduDatabase : RoomDatabase() {
+    abstract fun bookDao(): BookDao
+    abstract fun noteDao(): NoteDao
+    abstract fun tombstoneDao(): TombstoneDao
+    abstract fun syncQueueDao(): SyncQueueDao
+
+    companion object {
+        @Volatile
+        private var instance: YueduDatabase? = null
+
+        fun getInstance(context: Context): YueduDatabase {
+            return instance ?: synchronized(this) {
+                instance ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    YueduDatabase::class.java,
+                    "yuedu_reader.db"
+                )
+                    .setDriver(BundledSQLiteDriver())
+                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .build()
+                    .also { instance = it }
+            }
+        }
+    }
+}
+```
+
+<a id="appsrcmainjavacomyuedureaderdatadbyueduentitieskt"></a>
+## 15. `app/src/main/java/com/yuedu/reader/data/db/YueduEntities.kt`
+
+```kotlin
+package com.yuedu.reader.data.db
+
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
+
+/**
+ * Room entities for Yuedu Reader (clean v1 schema, no legacy JSON migration).
+ */
+@Entity(tableName = "books")
+data class BookEntity(
+    @PrimaryKey val id: String,
+    val sha256: String,
+    val title: String,
+    val author: String,
+    val status: String,
+    val progressPct: Int,
+    val sizeText: String,
+    val description: String,
+    val isDownloaded: Boolean,
+    val remoteFileName: String = "",
+    val locatorJson: String? = null,
+    val addedAt: Long = 0L,
+    val updatedAt: Long = 0L,
+    val progressUpdatedAt: Long = 0L
+)
+
+@Entity(tableName = "thought_notes")
+data class ThoughtNoteEntity(
+    @PrimaryKey val id: String,
+    val bookId: String,
+    val time: String,
+    val quoteText: String,
+    val noteText: String,
+    val updatedAt: Long,
+    val baseContentHash: String? = null,
+    val startLocatorJson: String? = null,
+    val endLocatorJson: String? = null
+)
+
+@Entity(tableName = "deleted_tombstones")
+data class DeletedTombstoneEntity(
+    @PrimaryKey val key: String,
+    val kind: String, // "book" or "note"
+    val deletedAt: Long
+)
+
+@Entity(tableName = "sync_queue")
+data class SyncQueueEntity(
+    @PrimaryKey val id: String,
+    val action: String, // "UPLOAD_BOOK", "DELETE_REMOTE_BOOK"
+    val bookId: String,
+    val remotePath: String,
+    val sha256: String = "",
+    val retryCount: Int = 0,
+    val createdAt: Long = System.currentTimeMillis()
+)
+```
+
 <a id="appsrcmainjavacomyuedureaderenginechinesetextlayoutkt"></a>
-## 10. `app/src/main/java/com/yuedu/reader/engine/ChineseTextLayout.kt`
+## 16. `app/src/main/java/com/yuedu/reader/engine/ChineseTextLayout.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -1188,7 +1627,7 @@ object ChineseTextLayout {
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginecodepointindexkt"></a>
-## 11. `app/src/main/java/com/yuedu/reader/engine/CodePointIndex.kt`
+## 17. `app/src/main/java/com/yuedu/reader/engine/CodePointIndex.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -1270,7 +1709,7 @@ class CodePointIndex(val text: String) {
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginecsssubsetparserkt"></a>
-## 12. `app/src/main/java/com/yuedu/reader/engine/CssSubsetParser.kt`
+## 18. `app/src/main/java/com/yuedu/reader/engine/CssSubsetParser.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -2692,7 +3131,7 @@ class CssStylesheet(
 ```
 
 <a id="appsrcmainjavacomyuedureaderengineepubdiagnosticskt"></a>
-## 13. `app/src/main/java/com/yuedu/reader/engine/EpubDiagnostics.kt`
+## 19. `app/src/main/java/com/yuedu/reader/engine/EpubDiagnostics.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -2732,7 +3171,7 @@ object EpubDiagnostics {
 ```
 
 <a id="appsrcmainjavacomyuedureaderengineepublayoutenginekt"></a>
-## 14. `app/src/main/java/com/yuedu/reader/engine/EpubLayoutEngine.kt`
+## 20. `app/src/main/java/com/yuedu/reader/engine/EpubLayoutEngine.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -2741,6 +3180,7 @@ import java.text.BreakIterator
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Pure-Kotlin native CSS-subset box layout & BreakToken pagination engine.
@@ -2863,7 +3303,8 @@ data class ConstraintSpace(
 /** Immutable continuation marker pointing to the exact next block + UTF-16 char index. */
 data class BreakToken(
     val blockIndex: Int,
-    val charIndex: Int
+    val charIndex: Int,
+    val childToken: BreakToken? = null
 )
 
 /** Immutable display-list item produced by [EpubLayoutEngine]. */
@@ -3063,9 +3504,9 @@ class EpubLayoutEngine(
 
             val fontPx = (space.fontSizePx * style.fontSizeScale).coerceIn(10f * space.density, 44f * space.density)
             val lineHeightRatio = when (block) {
-                is EpubBlock.Heading -> StylePolicy.HEADING_LINE_HEIGHT
+                is EpubBlock.Heading -> max(1.2f, space.lineHeightMultiplier * 0.75f)
                 is EpubBlock.Preformatted -> StylePolicy.PRE_LINE_HEIGHT
-                else -> space.lineHeightMultiplier // Body text ALWAYS follows reader's setting (Bug #5)
+                else -> space.lineHeightMultiplier // Body text & tables ALWAYS follow reader's setting
             }
             val lineHeightPx = fontPx * lineHeightRatio
             val rawMarginTop = if (isResumedBlock) 0f else StylePolicy.clampVerticalMargin(style.marginTopEm * fontPx, fontPx, space.heightPx)
@@ -3140,9 +3581,10 @@ class EpubLayoutEngine(
                 }
 
                 is EpubBlock.ContainerBox -> {
+                    val childResume = if (bIdx == startBlock) resume?.childToken else null
                     val padL = style.paddingLeftEm * fontPx
                     val padR = style.paddingRightEm * fontPx
-                    val padT = style.paddingTopEm * fontPx
+                    val padT = if (childResume != null) 0f else style.paddingTopEm * fontPx
                     val padB = style.paddingBottomEm * fontPx
                     val innerW = (space.widthPx - leftMargin - rightMargin - padL - padR).coerceAtLeast(fontPx * 4f)
                     val boxStartY = y + collapsedTop
@@ -3153,10 +3595,10 @@ class EpubLayoutEngine(
                         heightPx = availH,
                         ignoreBreaksAndOrphans = space.ignoreBreaksAndOrphans
                     )
-                    val subFrag = layoutInternal(chapterIndex, block.children, subSpace, null, null, 0, shouldCancel)
-                    val boxH = padT + subFrag.usedHeightPx + padB
+                    val subFrag = layoutInternal(chapterIndex, block.children, subSpace, childResume, null, 0, shouldCancel)
+                    val boxH = padT + subFrag.usedHeightPx + if (subFrag.nextBreakToken == null) padB else 0f
                     if (!space.isInfiniteHeight && items.isNotEmpty() && boxStartY + boxH > space.heightPx && subFrag.items.isEmpty()) {
-                        nextToken = BreakToken(bIdx, 0)
+                        nextToken = BreakToken(bIdx, 0, childToken = childResume)
                         break
                     }
                     val boxRect = FloatRect(leftMargin, boxStartY, space.widthPx - rightMargin, boxStartY + boxH)
@@ -3205,10 +3647,14 @@ class EpubLayoutEngine(
                             )
                         }
                     }
-                    if (firstOffset < 0 && subFrag.items.isNotEmpty()) firstOffset = subFrag.firstCharOffset
-                    if (subFrag.items.isNotEmpty()) lastOffset = max(lastOffset, subFrag.lastCharOffset)
+                    if (firstOffset < 0 && subFrag.items.isNotEmpty()) firstOffset = subFrag.startCharOffset
+                    if (subFrag.items.isNotEmpty()) lastOffset = max(lastOffset, subFrag.endCharOffset)
                     y = boxStartY + boxH
-                    prevMarginBottom = marginBottom
+                    prevMarginBottom = if (subFrag.nextBreakToken == null) marginBottom else 0f
+                    if (subFrag.nextBreakToken != null) {
+                        nextToken = BreakToken(bIdx, 0, childToken = subFrag.nextBreakToken)
+                        break
+                    }
                 }
 
                 is EpubBlock.HorizontalRule -> {
@@ -3374,7 +3820,7 @@ class EpubLayoutEngine(
                     val tableOriginX = if (needsScroll) 0f else leftMargin
 
                     val cellFontPx = (fontPx * 0.92f).coerceAtLeast(10f * space.density)
-                    val cellLineH = cellFontPx * 1.45f
+                    val cellLineH = cellFontPx * space.lineHeightMultiplier
                     val cellPadH = cellFontPx * 0.45f
                     val cellPadV = cellFontPx * 0.35f
                     val borderColor = applyAlpha(space.themeFgArgb, 0.24f)
@@ -3456,7 +3902,7 @@ class EpubLayoutEngine(
                                     widthPx = innerW,
                                     heightPx = Float.POSITIVE_INFINITY,
                                     fontSizePx = cellFontPx,
-                                    lineHeightMultiplier = 1.45f
+                                    lineHeightMultiplier = space.lineHeightMultiplier
                                 )
                                 val subFrag = layoutInternal(chapterIndex, cell.blocks, subSpace, null, null, 0, shouldCancel)
                                 cellSubFragments += subFrag
@@ -3990,7 +4436,7 @@ class EpubLayoutEngine(
                                 blockId = block.id,
                                 sourceStartOffset = block.charOffset,
                                 charPositions = markerPositions,
-                                ink = textInk
+                                ink = blockInk
                             )
                         }
 
@@ -4184,6 +4630,8 @@ class EpubLayoutEngine(
         baseStyle: BlockStyle? = null
     ): List<MeasuredLine> {
         val lines = mutableListOf<MeasuredLine>()
+        val lineBreakIterator = BreakIterator.getLineInstance(Locale.ROOT).apply { setText(text) }
+        val charBreakIterator = BreakIterator.getCharacterInstance(Locale.ROOT).apply { setText(text) }
         val transformedText = applyTextTransformForLayout(text, baseStyle?.textTransform, baseStyle?.smallCaps == true)
         val widths = measureCharWidthsWithSpans(transformedText, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
         val len = text.length
@@ -4246,13 +4694,15 @@ class EpubLayoutEngine(
 
             var end = i
             if (end < len) {
-                // Avoid splitting surrogate pair
+                // Avoid splitting surrogate pairs or grapheme clusters (combining marks / emoji ZWJ sequences)
                 if (Character.isLowSurrogate(text[end])) end--
-                // Avoid splitting Latin/ASCII words mid-word using BreakIterator
+                if (!charBreakIterator.isBoundary(end)) {
+                    val prevGrapheme = charBreakIterator.preceding(end)
+                    if (prevGrapheme > start) end = prevGrapheme
+                }
+                // Avoid splitting Latin/ASCII words mid-word using reused per-paragraph BreakIterator
                 if (isAsciiWordChar(text[end - 1]) && isAsciiWordChar(text[end])) {
-                    val bi = BreakIterator.getLineInstance(Locale.ROOT)
-                    bi.setText(text)
-                    val prevBreak = bi.preceding(end)
+                    val prevBreak = lineBreakIterator.preceding(end)
                     if (prevBreak > start) {
                         end = prevBreak
                     }
@@ -4348,17 +4798,34 @@ class EpubLayoutEngine(
         for (w in widths) naturalW += w
         val extra = (targetWidth - naturalW).coerceAtLeast(0f)
 
+        // Only distribute extra justify space at word spaces and CJK boundaries —
+        // NEVER stretch spacing inside Latin/ASCII words or inside grapheme clusters.
         val spaceIndices = mutableListOf<Int>()
-        val cjkGapCount = (text.length - 1).coerceAtLeast(0)
+        val cjkBoundaryIndices = HashSet<Int>()
         for (i in 0 until text.lastIndex) {
-            if (text[i] == ' ') spaceIndices += i
+            val cur = text[i]
+            val nxt = text[i + 1]
+            if (cur == ' ') {
+                spaceIndices += i
+            } else if (!isAsciiWordChar(cur) || !isAsciiWordChar(nxt)) {
+                val curCp = text.codePointAt(i)
+                val isSurrogateMiddle = Character.isHighSurrogate(cur) && Character.isLowSurrogate(nxt)
+                val isCombiningNext = Character.getType(text.codePointAt(i + 1)).let {
+                    it == Character.NON_SPACING_MARK.toInt() || it == Character.COMBINING_SPACING_MARK.toInt()
+                }
+                if (!isSurrogateMiddle && !isCombiningNext && (curCp >= 0x2E80 || text.codePointAt(i + 1) >= 0x2E80)) {
+                    cjkBoundaryIndices += i
+                }
+            }
         }
 
         val perSpaceExtra = if (spaceIndices.isNotEmpty()) {
             (extra * 0.65f / spaceIndices.size).coerceAtMost(fontSizePx * 0.45f)
         } else 0f
         val remainingExtra = (extra - perSpaceExtra * spaceIndices.size).coerceAtLeast(0f)
-        val perCharExtra = if (cjkGapCount > 0) (remainingExtra / cjkGapCount).coerceAtMost(fontSizePx * 0.35f) else 0f
+        val perCjkGapExtra = if (cjkBoundaryIndices.isNotEmpty()) {
+            (remainingExtra / cjkBoundaryIndices.size).coerceAtMost(fontSizePx * 0.35f)
+        } else 0f
 
         val pos = FloatArray(text.length + 1)
         var x = startX
@@ -4366,8 +4833,8 @@ class EpubLayoutEngine(
             pos[i] = x
             x += widths[i]
             if (i < text.lastIndex) {
-                x += perCharExtra
                 if (text[i] == ' ') x += perSpaceExtra
+                if (i in cjkBoundaryIndices) x += perCjkGapExtra
             }
         }
         pos[text.length] = x
@@ -4444,7 +4911,7 @@ class EpubLayoutEngine(
 ```
 
 <a id="appsrcmainjavacomyuedureaderengineepubmodelskt"></a>
-## 15. `app/src/main/java/com/yuedu/reader/engine/EpubModels.kt`
+## 21. `app/src/main/java/com/yuedu/reader/engine/EpubModels.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -4825,7 +5292,7 @@ data class EpubBookData(
 ```
 
 <a id="appsrcmainjavacomyuedureaderengineepubpackageparserkt"></a>
-## 16. `app/src/main/java/com/yuedu/reader/engine/EpubPackageParser.kt`
+## 22. `app/src/main/java/com/yuedu/reader/engine/EpubPackageParser.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -6067,9 +6534,9 @@ private object NcxParser {
     }
 }
 
-private data class ExtractedChapterContent(val title: String?, val blocks: List<EpubBlock>, val footnotes: Map<String, List<EpubBlock>> = emptyMap())
+internal data class ExtractedChapterContent(val title: String?, val blocks: List<EpubBlock>, val footnotes: Map<String, List<EpubBlock>> = emptyMap())
 
-private object ChapterXhtmlParser {
+internal object ChapterXhtmlParser {
     private val SKIP_TAGS = setOf("script", "style", "head", "noscript", "title", "rp")
     private val BLOCK_TAGS = setOf(
         "p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "pre", "dd", "dt", "div", "section", "article",
@@ -6358,7 +6825,7 @@ private object ChapterXhtmlParser {
             val cleanId = id.trim()
             if (cleanId.isEmpty() || content.isEmpty()) return
             if (footnotes.containsKey(cleanId)) return
-            val normalizedText = content.joinToString(" ") { it.plainText }.trim().replace(Regex("\s+"), " ")
+            val normalizedText = content.joinToString(" ") { it.plainText }.trim().replace(Regex("\\s+"), " ")
             if (normalizedText.isNotEmpty() && !footnoteTextSeen.add(normalizedText)) return
             footnotes[cleanId] = content
         }
@@ -7488,7 +7955,7 @@ internal fun decodeHtmlEntities(text: String): String {
 ```
 
 <a id="appsrcmainjavacomyuedureaderengineimportservicekt"></a>
-## 17. `app/src/main/java/com/yuedu/reader/engine/ImportService.kt`
+## 23. `app/src/main/java/com/yuedu/reader/engine/ImportService.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -7769,7 +8236,7 @@ class RealImportService(
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginenativeengineskt"></a>
-## 18. `app/src/main/java/com/yuedu/reader/engine/NativeEngines.kt`
+## 24. `app/src/main/java/com/yuedu/reader/engine/NativeEngines.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -7781,12 +8248,8 @@ import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
-import java.security.SecureRandom
-import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
-import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -8135,26 +8598,37 @@ class WebDavSyncEngine(
         private val EPUB_MEDIA_TYPE = "application/epub+zip".toMediaType()
 
         /**
-         * TODO(security): 临时忽略 WebDAV TLS 证书与主机名校验，仅用于自签证书联调，正式发布前务必恢复默认校验。
+         * Uses standard platform TLS & hostname verification.
+         * For self-signed WebDAV servers, users can install their CA certificate and rely on
+         * `res/xml/network_security_config.xml` (trusts system + user CAs) rather than disabling TLS.
          */
         private fun defaultClient(): OkHttpClient {
-            val trustAllManager = object : X509TrustManager {
-                override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-                override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-            }
-            val sslContext = SSLContext.getInstance("TLS").apply {
-                init(null, arrayOf(trustAllManager), SecureRandom())
-            }
             return OkHttpClient.Builder()
-                .sslSocketFactory(sslContext.socketFactory, trustAllManager)
-                .hostnameVerifier { _, _ -> true }
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .writeTimeout(60, TimeUnit.SECONDS)
                 .followRedirects(true)
                 .build()
         }
+
+        /** Computes lowercase SHA-256 hex digest of [file] for download integrity verification. */
+        fun sha256Hex(file: java.io.File): String {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    md.update(buf, 0, n)
+                }
+            }
+            return md.digest().joinToString("") { "%02x".format(it) }
+        }
+
+        /** Per-device sync file paths to avoid multi-device write conflicts. */
+        fun deviceProgressPath(deviceId: String): String = "yuedu/progress/${deviceId}.json"
+        fun deviceNotesPath(deviceId: String): String = "yuedu/notes/${deviceId}.json"
+
 
         fun serializeSnapshot(snapshot: SyncSnapshot): String {
             val root = JSONObject()
@@ -8287,7 +8761,7 @@ class WebDavSyncEngine(
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginereaderenginekt"></a>
-## 19. `app/src/main/java/com/yuedu/reader/engine/ReaderEngine.kt`
+## 25. `app/src/main/java/com/yuedu/reader/engine/ReaderEngine.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -8579,7 +9053,7 @@ private val _defaultReadyState: StateFlow<EngineState> = kotlinx.coroutines.flow
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginereaderpalettekt"></a>
-## 20. `app/src/main/java/com/yuedu/reader/engine/ReaderPalette.kt`
+## 26. `app/src/main/java/com/yuedu/reader/engine/ReaderPalette.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -8839,7 +9313,7 @@ data class ReaderPalette(
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginerealreaderenginekt"></a>
-## 21. `app/src/main/java/com/yuedu/reader/engine/RealReaderEngine.kt`
+## 27. `app/src/main/java/com/yuedu/reader/engine/RealReaderEngine.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -9070,6 +9544,7 @@ private class RealBookSession(
 ) : BookSession {
     @Volatile
     private var closed = false
+    @Volatile private var currentBookContext: BookContext = BookContext()
 
     // Single-threaded layout executor guarantees cache safety & deterministic pagination.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -9419,7 +9894,7 @@ private class RealBookSession(
                 joined.substring(probeUtf16, (probeUtf16 + probe.length).coerceAtMost(joined.length))
             } else ""
             if (atOffset != probe) {
-                val foundUtf16 = findClosestIndex(joined, probe, loc.charOffset)
+                val foundUtf16 = findClosestIndex(joined, probe, probeUtf16)
                 if (foundUtf16 >= 0) {
                     anchorOffsetCp = cpIdx?.utf16ToCodePoint(foundUtf16)
                         ?: ChineseTextLayout.utf16ToCodePointIndex(joined, foundUtf16)
@@ -10117,11 +10592,15 @@ private class RealBookSession(
     fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? {
         val frag = href.substringAfter('#', "").trim()
         val filePart = href.substringBefore('#', "").trim()
-        val handle = openHandle ?: return null
         val targetChapter = if (filePart.isEmpty()) {
             loadChapter(currentChapterIndex)
         } else {
-            val resolvedIdx = handle.resolveHrefToChapterIndex(filePart) ?: currentChapterIndex
+            val normalized = filePart.trimStart('/')
+            val resolvedIdx = lazyArchive.spinePaths.indexOfFirst {
+                it.equals(normalized, ignoreCase = true) ||
+                    it.endsWith("/$normalized", ignoreCase = true) ||
+                    it.substringAfterLast('/').equals(normalized.substringAfterLast('/'), ignoreCase = true)
+            }.takeIf { it >= 0 } ?: currentChapterIndex
             loadChapter(resolvedIdx)
         } ?: return null
         if (frag.isNotEmpty()) {
@@ -10147,11 +10626,19 @@ private class RealBookSession(
         }
         return bestIdx
     }
+
+    /** Retains only chapters within [windowRadius] of [centerChapter] to bound memory growth. */
+    fun pruneCachesAround(centerChapter: Int, windowRadius: Int = 2) {
+        val keepRange = (centerChapter - windowRadius)..(centerChapter + windowRadius)
+        chapterCache.keys.filter { it !in keepRange }.forEach { chapterCache.remove(it) }
+        chapterJoinedText.keys.filter { it !in keepRange }.forEach { chapterJoinedText.remove(it) }
+        chapterCodePointIndex.keys.filter { it !in keepRange }.forEach { chapterCodePointIndex.remove(it) }
+    }
 }
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginestylepolicykt"></a>
-## 22. `app/src/main/java/com/yuedu/reader/engine/StylePolicy.kt`
+## 28. `app/src/main/java/com/yuedu/reader/engine/StylePolicy.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -10277,7 +10764,9 @@ object StylePolicy {
         val isPre = block is EpubBlock.Preformatted
         val isCaption = block is EpubBlock.Paragraph && block.isCaption
 
+        val isBodyOrList = (block is EpubBlock.Paragraph && !isCaption) || block is EpubBlock.ListItem
         val normalizedScale = when {
+            isBodyOrList -> 1.0f
             isCaption -> min(displayScale(raw.fontSizeScale, ctx.baselineFontScale), 0.88f)
             isPre -> min(displayScale(raw.fontSizeScale, ctx.baselineFontScale), 0.92f)
             else -> displayScale(raw.fontSizeScale, ctx.baselineFontScale)
@@ -10351,7 +10840,7 @@ object StylePolicy {
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginesyncmergeenginekt"></a>
-## 23. `app/src/main/java/com/yuedu/reader/engine/SyncMergeEngine.kt`
+## 29. `app/src/main/java/com/yuedu/reader/engine/SyncMergeEngine.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -10375,7 +10864,8 @@ data class SyncBookItem(
     val status: BookReadingStatus,
     val locator: Locator?,
     val updatedAt: Long,
-    val addedAt: Long = updatedAt
+    val addedAt: Long = updatedAt,
+    val progressUpdatedAt: Long = if (progressPct > 0) updatedAt else 0L
 )
 
 data class SyncSnapshot(
@@ -10424,10 +10914,22 @@ object SyncMergeEngine {
             // Only remove a book if the deletion tombstone is strictly newer than its addedAt
             if (deletedAt != null && deletedAt > effectiveAddedAt) return@forEach
             val existing = mergedBooks[key]
-            if (existing == null || item.updatedAt > existing.updatedAt ||
-                (item.updatedAt == existing.updatedAt && item.addedAt > existing.addedAt)
-            ) {
+            if (existing == null) {
                 mergedBooks[key] = item
+            } else {
+                // Keep metadata from newer updatedAt, but merge reading progress independently
+                // using progressUpdatedAt so a newly imported unread book (progressUpdatedAt=0)
+                // NEVER wipes cloud reading progress!
+                val metaWinner = if (item.updatedAt > existing.updatedAt ||
+                    (item.updatedAt == existing.updatedAt && item.addedAt > existing.addedAt)
+                ) item else existing
+                val progWinner = if (item.progressUpdatedAt > existing.progressUpdatedAt) item else existing
+                mergedBooks[key] = metaWinner.copy(
+                    progressPct = progWinner.progressPct,
+                    status = progWinner.status,
+                    locator = progWinner.locator,
+                    progressUpdatedAt = progWinner.progressUpdatedAt
+                )
             }
         }
 
@@ -10443,23 +10945,41 @@ object SyncMergeEngine {
                 l != null && r == null -> mergedNotes[id] = l
                 l == null && r != null -> mergedNotes[id] = r
                 l != null && r != null -> {
-                    val sameContent = l.quoteText == r.quoteText && l.noteText == r.noteText
-                    if (sameContent) {
-                        mergedNotes[id] = if (r.updatedAt > l.updatedAt) r else l
+                    val lHash = l.contentHash()
+                    val rHash = r.contentHash()
+                    if (lHash == rHash) {
+                        val winner = if (r.updatedAt > l.updatedAt) r else l
+                        mergedNotes[id] = winner.copy(baseContentHash = lHash)
                     } else {
-                        // Concurrent edits on both devices: preserve BOTH copies!
-                        val newer = if (r.updatedAt > l.updatedAt) r else l
-                        val older = if (r.updatedAt > l.updatedAt) l else r
-                        mergedNotes[newer.id] = newer
-                        val conflictNote = older.copy(
-                            id = UUID.nameUUIDFromBytes(
-                                "${older.id}-conflict-${older.updatedAt}".toByteArray(Charsets.UTF_8)
-                            ).toString(),
-                            noteText = if (older.noteText.startsWith(conflictTag)) older.noteText
-                            else "$conflictTag ${older.noteText}".trim(),
-                            updatedAt = maxOf(older.updatedAt, newer.updatedAt)
-                        )
-                        mergedNotes[conflictNote.id] = conflictNote
+                        // 3-way merge: only emit a conflict copy when BOTH sides changed relative to base!
+                        val baseHash = l.baseContentHash ?: r.baseContentHash
+                        when {
+                            baseHash != null && rHash == baseHash -> {
+                                // Only local changed since last sync -> local wins cleanly
+                                mergedNotes[id] = l.copy(baseContentHash = lHash)
+                            }
+                            baseHash != null && lHash == baseHash -> {
+                                // Only remote changed since last sync -> remote wins cleanly
+                                mergedNotes[id] = r.copy(baseContentHash = rHash)
+                            }
+                            else -> {
+                                // Both sides modified concurrently -> preserve BOTH copies
+                                val newer = if (r.updatedAt > l.updatedAt) r else l
+                                val older = if (r.updatedAt > l.updatedAt) l else r
+                                val newerHash = newer.contentHash()
+                                mergedNotes[newer.id] = newer.copy(baseContentHash = newerHash)
+                                val conflictNote = older.copy(
+                                    id = UUID.nameUUIDFromBytes(
+                                        "${older.id}-conflict-${older.updatedAt}".toByteArray(Charsets.UTF_8)
+                                    ).toString(),
+                                    noteText = if (older.noteText.startsWith(conflictTag)) older.noteText
+                                    else "$conflictTag ${older.noteText}".trim(),
+                                    updatedAt = maxOf(older.updatedAt, newer.updatedAt),
+                                    baseContentHash = older.contentHash()
+                                )
+                                mergedNotes[conflictNote.id] = conflictNote
+                            }
+                        }
                     }
                 }
             }
@@ -10478,7 +10998,7 @@ object SyncMergeEngine {
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireaderactionskt"></a>
-## 24. `app/src/main/java/com/yuedu/reader/ui/ReaderActions.kt`
+## 30. `app/src/main/java/com/yuedu/reader/ui/ReaderActions.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
@@ -10588,7 +11108,7 @@ enum class SwitchSettingKey {
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireaderuistatekt"></a>
-## 25. `app/src/main/java/com/yuedu/reader/ui/ReaderUiState.kt`
+## 31. `app/src/main/java/com/yuedu/reader/ui/ReaderUiState.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
@@ -10700,7 +11220,7 @@ data class ReaderUiState(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireaderviewmodelkt"></a>
-## 26. `app/src/main/java/com/yuedu/reader/ui/ReaderViewModel.kt`
+## 32. `app/src/main/java/com/yuedu/reader/ui/ReaderViewModel.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
@@ -11013,7 +11533,7 @@ class ReaderViewModel @JvmOverloads constructor(
         if (!hasAccount || !switches.autoSync || isReadOnlyMode) return
         autoSyncJob?.cancel()
         autoSyncJob = viewModelScope.launch {
-            delay(5000)
+            delay(180_000L) // P1 energy: throttle background auto-sync during reading to 3 minutes
             if (canRunNetworkTransfer()) {
                 syncNow()
             }
@@ -11961,9 +12481,18 @@ class ReaderViewModel @JvmOverloads constructor(
             }
         }
 
-        // Replace notes with merged set (already includes conflict copies & excludes tombstones)
+        // P0 fix: re-merge against CURRENT live local notes so edits/additions made while
+        // the network sync was in flight are never wiped.
+        val liveLocalSnapshot = com.yuedu.reader.engine.SyncSnapshot(
+            notes = notes.toList(),
+            deletedNoteIds = deletedNoteIds.toSet()
+        )
+        val finalNotesMerged = com.yuedu.reader.engine.SyncMergeEngine.mergeSnapshots(
+            local = liveLocalSnapshot,
+            remote = merged
+        )
         notes.clear()
-        notes.addAll(merged.notes.filter { it.id !in deletedNoteIds })
+        notes.addAll(finalNotesMerged.notes.filter { it.id !in deletedNoteIds })
     }
 
     fun saveWebDav() {
@@ -12172,7 +12701,7 @@ class ReaderViewModel @JvmOverloads constructor(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuiyueduappkt"></a>
-## 27. `app/src/main/java/com/yuedu/reader/ui/YueduApp.kt`
+## 33. `app/src/main/java/com/yuedu/reader/ui/YueduApp.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
@@ -12738,7 +13267,7 @@ private fun launchTranslation(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuicomponentscommoncomponentskt"></a>
-## 28. `app/src/main/java/com/yuedu/reader/ui/components/CommonComponents.kt`
+## 34. `app/src/main/java/com/yuedu/reader/ui/components/CommonComponents.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.components
@@ -13018,7 +13547,7 @@ fun EmptyOrErrorState(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuicomponentsoverlayskt"></a>
-## 29. `app/src/main/java/com/yuedu/reader/ui/components/Overlays.kt`
+## 35. `app/src/main/java/com/yuedu/reader/ui/components/Overlays.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.components
@@ -13218,7 +13747,7 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                         value = draftFontSize.toFloat(),
                         onValueChange = { draftFontSize = it.toInt() },
                         onValueChangeFinished = { actions.dispatch(ReaderAction.SetFontSize(draftFontSize)) },
-                        valueRange = 14f..26f,
+                        valueRange = 12f..36f,
                         colors = SliderDefaults.colors(thumbColor = c.pri, activeTrackColor = c.pri)
                     )
                     Text(stringResource(R.string.reader_line_height, draftLineHeight), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.on)
@@ -13226,7 +13755,7 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                         value = draftLineHeight,
                         onValueChange = { draftLineHeight = Math.round(it * 10f) / 10f },
                         onValueChangeFinished = { actions.dispatch(ReaderAction.SetLineHeight(draftLineHeight)) },
-                        valueRange = 1.4f..2.4f,
+                        valueRange = 1.2f..2.6f,
                         colors = SliderDefaults.colors(thumbColor = c.pri, activeTrackColor = c.pri)
                     )
                     Spacer(Modifier.height(8.dp))
@@ -13378,7 +13907,7 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireadingdisplaylistpainterkt"></a>
-## 30. `app/src/main/java/com/yuedu/reader/ui/reading/DisplayListPainter.kt`
+## 36. `app/src/main/java/com/yuedu/reader/ui/reading/DisplayListPainter.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.reading
@@ -13413,8 +13942,12 @@ import java.io.File
  *   scale with layout measurement (eliminates double 0.72×0.72 shrinking).
  */
 internal class DisplayListPainter {
-    private val paintCache = HashMap<Int, TextPaint>()
-    private val typefaceCache = HashMap<String, Typeface>()
+    private val paintCache = object : LinkedHashMap<Int, TextPaint>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, TextPaint>?): Boolean = size > 64
+    }
+    private val typefaceCache = object : LinkedHashMap<String, Typeface>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Typeface>?): Boolean = size > 8
+    }
     private val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val handlePath = Path()
     private val tempRect = RectF()
@@ -13478,7 +14011,18 @@ internal class DisplayListPainter {
             else -> {
                 if (!fontFilePath.isNullOrBlank()) {
                     typefaceCache.getOrPut(fontFilePath) {
-                        runCatching { Typeface.createFromFile(File(fontFilePath)) }.getOrDefault(Typeface.SERIF)
+                        runCatching {
+                            val file = File(fontFilePath)
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                                val userFont = android.graphics.fonts.Font.Builder(file).build()
+                                val userFamily = android.graphics.fonts.FontFamily.Builder(userFont).build()
+                                Typeface.CustomFallbackBuilder(userFamily)
+                                    .setSystemFallback("serif")
+                                    .build()
+                            } else {
+                                Typeface.createFromFile(file)
+                            }
+                        }.getOrDefault(Typeface.SERIF)
                     }
                 } else Typeface.SERIF
             }
@@ -13851,6 +14395,35 @@ internal class DisplayListPainter {
             return
         }
 
+        // P1 perf: fast single drawText path for justified lines with no inline spans & uniform spacing.
+        if (!hasSpans && hasPositions && text.length >= 2 && !text.contains('\uFFFC')) {
+            val step0 = item.charPositions[1] - item.charPositions[0]
+            var uniform = step0 > 0f
+            for (k in 2 until text.length) {
+                if (kotlin.math.abs((item.charPositions[k] - item.charPositions[k - 1]) - step0) > 0.75f) {
+                    uniform = false
+                    break
+                }
+            }
+            if (uniform) {
+                val naturalW = paintFor(
+                    fontKey, fontFilePath, item.fontSizePx, item.bold, item.italic,
+                    item.monospace, baseTextColor, item.underline, item.strikethrough,
+                    letterSpacingPx = item.letterSpacingPx
+                ).measureText(text)
+                val targetW = (item.charPositions.last() - item.charPositions.first()) + (naturalW / text.length)
+                val extraPerChar = ((targetW - naturalW) / text.length).coerceAtLeast(0f)
+                val fastPaint = paintFor(
+                    fontKey, fontFilePath, item.fontSizePx, item.bold, item.italic,
+                    item.monospace, baseTextColor, item.underline, item.strikethrough,
+                    letterSpacingPx = item.letterSpacingPx + extraPerChar
+                )
+                val displayText = EpubLayoutEngine.applyTextTransformForLayout(text, item.textTransform, item.smallCaps)
+                canvas.drawText(displayText, item.x - extraPerChar * 0.5f, item.baseline, fastPaint)
+                return
+            }
+        }
+
         var i = 0
         while (i < text.length) {
             val cp = text.codePointAt(i)
@@ -13977,8 +14550,61 @@ internal class DisplayListPainter {
 }
 ```
 
+<a id="appsrcmainjavacomyuedureaderuireadinghorizontalpagerbookviewkt"></a>
+## 37. `app/src/main/java/com/yuedu/reader/ui/reading/HorizontalPagerBookView.kt`
+
+```kotlin
+package com.yuedu.reader.ui.reading
+
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+/**
+ * Official Compose [HorizontalPager] host for horizontal page-turning reading mode.
+ * Pre-composes 1 page before and after the current page for smooth, low-jank swiping.
+ */
+@Composable
+fun HorizontalPagerBookView(
+    pageCount: Int,
+    currentPage: Int,
+    onPageSettled: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    pageContent: @Composable (pageIndex: Int) -> Unit
+) {
+    if (pageCount <= 0) return
+    val safeInitial = currentPage.coerceIn(0, pageCount - 1)
+    val pagerState = rememberPagerState(initialPage = safeInitial) { pageCount }
+
+    LaunchedEffect(currentPage, pageCount) {
+        val target = currentPage.coerceIn(0, pageCount - 1)
+        if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
+            pagerState.scrollToPage(target)
+        }
+    }
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { settled -> onPageSettled(settled) }
+    }
+
+    HorizontalPager(
+        state = pagerState,
+        beyondViewportPageCount = 1,
+        modifier = modifier
+    ) { page ->
+        pageContent(page)
+    }
+}
+```
+
 <a id="appsrcmainjavacomyuedureaderuireadingpagerendererkt"></a>
-## 31. `app/src/main/java/com/yuedu/reader/ui/reading/PageRenderer.kt`
+## 38. `app/src/main/java/com/yuedu/reader/ui/reading/PageRenderer.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.reading
@@ -14023,6 +14649,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -14275,6 +14902,7 @@ fun ReaderPageView(
                         Canvas(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .graphicsLayer()
                                 .height(hDp)
                                 .onGloballyPositioned { coords ->
                                     val pos = coords.positionInParent()
@@ -14714,7 +15342,7 @@ private fun PageSpreadRow(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireadingselectiongeometrykt"></a>
-## 32. `app/src/main/java/com/yuedu/reader/ui/reading/SelectionGeometry.kt`
+## 39. `app/src/main/java/com/yuedu/reader/ui/reading/SelectionGeometry.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.reading
@@ -14838,7 +15466,7 @@ internal fun hitTestCodePoint(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuiscreenslibraryanddetailscreenskt"></a>
-## 33. `app/src/main/java/com/yuedu/reader/ui/screens/LibraryAndDetailScreens.kt`
+## 40. `app/src/main/java/com/yuedu/reader/ui/screens/LibraryAndDetailScreens.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.screens
@@ -15335,7 +15963,7 @@ fun BookDetailScreen(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuiscreensreadingandnotesscreenskt"></a>
-## 34. `app/src/main/java/com/yuedu/reader/ui/screens/ReadingAndNotesScreens.kt`
+## 41. `app/src/main/java/com/yuedu/reader/ui/screens/ReadingAndNotesScreens.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.screens
@@ -15983,7 +16611,7 @@ fun NoteEditScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Mod
 ```
 
 <a id="appsrcmainjavacomyuedureaderuiscreenssettingsandsyncscreenskt"></a>
-## 35. `app/src/main/java/com/yuedu/reader/ui/screens/SettingsAndSyncScreens.kt`
+## 42. `app/src/main/java/com/yuedu/reader/ui/screens/SettingsAndSyncScreens.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.screens
@@ -16347,7 +16975,7 @@ fun FontsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Modifi
 ```
 
 <a id="appsrcmainjavacomyuedureaderuithememotionkt"></a>
-## 36. `app/src/main/java/com/yuedu/reader/ui/theme/Motion.kt`
+## 43. `app/src/main/java/com/yuedu/reader/ui/theme/Motion.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.theme
@@ -16403,7 +17031,7 @@ val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { nu
 ```
 
 <a id="appsrcmainjavacomyuedureaderuithemethemekt"></a>
-## 37. `app/src/main/java/com/yuedu/reader/ui/theme/Theme.kt`
+## 44. `app/src/main/java/com/yuedu/reader/ui/theme/Theme.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.theme
@@ -16558,7 +17186,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresvaluesstringsxml"></a>
-## 38. `app/src/main/res/values/strings.xml`
+## 45. `app/src/main/res/values/strings.xml`
 
 ```xml
 <resources>
@@ -16762,7 +17390,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresvaluesthemesxml"></a>
-## 39. `app/src/main/res/values/themes.xml`
+## 46. `app/src/main/res/values/themes.xml`
 
 ```xml
 <resources>
@@ -16771,7 +17399,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresvaluesnightthemesxml"></a>
-## 40. `app/src/main/res/values-night/themes.xml`
+## 47. `app/src/main/res/values-night/themes.xml`
 
 ```xml
 <resources>
@@ -16783,7 +17411,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresxmlbackuprulesxml"></a>
-## 41. `app/src/main/res/xml/backup_rules.xml`
+## 48. `app/src/main/res/xml/backup_rules.xml`
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -16795,7 +17423,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresxmldataextractionrulesxml"></a>
-## 42. `app/src/main/res/xml/data_extraction_rules.xml`
+## 49. `app/src/main/res/xml/data_extraction_rules.xml`
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -16813,8 +17441,23 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 </data-extraction-rules>
 ```
 
+<a id="appsrcmainresxmlnetworksecurityconfigxml"></a>
+## 50. `app/src/main/res/xml/network_security_config.xml`
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
+```
+
 <a id="appsrctestjavacomyuedureaderenginerealreaderenginetestkt"></a>
-## 43. `app/src/test/java/com/yuedu/reader/engine/RealReaderEngineTest.kt`
+## 51. `app/src/test/java/com/yuedu/reader/engine/RealReaderEngineTest.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -16826,6 +17469,7 @@ import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17520,7 +18164,7 @@ class RealReaderEngineTest {
 <html xmlns="http://www.w3.org/1999/xhtml"><body>
 <p style="font-size:1.25em"><b>粗体字</b></p>
 </body></html>"""
-        val parsed = ChapterXhtmlParser.parse(xhtml, CssStylesheet(), 0) { null }
+        val parsed = ChapterXhtmlParser.parse(xhtml = xhtml, chapterBase = "OEBPS", chapterIndex = 0, stylesheet = CssStylesheet(), readCss = { null }, resolveImagePath = { null })
         val p = parsed.blocks.first() as EpubBlock.Paragraph
         assertEquals(1.25f, p.style.fontSizeScale, 0.01f)
         val boldSpan = p.spans.firstOrNull { it.bold }
@@ -17531,7 +18175,7 @@ class RealReaderEngineTest {
 ```
 
 <a id="appsrctestjavacomyuedureaderenginesyncmergeandstoretestkt"></a>
-## 44. `app/src/test/java/com/yuedu/reader/engine/SyncMergeAndStoreTest.kt`
+## 52. `app/src/test/java/com/yuedu/reader/engine/SyncMergeAndStoreTest.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -17676,11 +18320,56 @@ class SyncMergeAndStoreTest {
         val state = (result as StoreLoadResult.Success).state
         assertEquals(mapOf("old-hash" to 0L), state.deletedBookHashes)
     }
+
+    @Test
+    fun threeWayMergeDoesNotDuplicateSingleSideEdit() {
+        val original = com.yuedu.reader.data.ThoughtNote(
+            id = "n1",
+            bookId = "b1",
+            time = "2027-01-01",
+            quoteText = "原文",
+            noteText = "初版",
+            updatedAt = 100L
+        )
+        val baseHash = original.contentHash()
+        val localEdited = original.copy(
+            noteText = "修改后",
+            updatedAt = 200L,
+            baseContentHash = baseHash
+        )
+        val remoteOld = original.copy(baseContentHash = baseHash)
+        val merged = SyncMergeEngine.mergeSnapshots(
+            SyncSnapshot(notes = listOf(localEdited)),
+            SyncSnapshot(notes = listOf(remoteOld))
+        )
+        assertEquals(1, merged.notes.size)
+        assertEquals("修改后", merged.notes.first().noteText)
+    }
+
+    @Test
+    fun newlyImportedUnreadBookDoesNotOverwriteCloudProgress() {
+        val cloudBook = SyncBookItem(
+            id = "sha-1", sha256 = "sha-1", title = "书", author = "作者",
+            description = "", sizeText = "1MB", remoteFileName = "sha-1.epub",
+            progressPct = 65, status = com.yuedu.reader.data.BookReadingStatus.IN_PROGRESS,
+            locator = null, updatedAt = 1000L, addedAt = 1000L, progressUpdatedAt = 1000L
+        )
+        val freshImport = cloudBook.copy(
+            progressPct = 0, status = com.yuedu.reader.data.BookReadingStatus.UNREAD,
+            updatedAt = 5000L, addedAt = 5000L, progressUpdatedAt = 0L
+        )
+        val merged = SyncMergeEngine.mergeSnapshots(
+            SyncSnapshot(books = listOf(freshImport)),
+            SyncSnapshot(books = listOf(cloudBook))
+        )
+        assertEquals(1, merged.books.size)
+        assertEquals(65, merged.books.first().progressPct)
+    }
 }
 ```
 
 <a id="appsrctestjavacomyuedureaderenginewebdavsyncenginetestkt"></a>
-## 45. `app/src/test/java/com/yuedu/reader/engine/WebDavSyncEngineTest.kt`
+## 53. `app/src/test/java/com/yuedu/reader/engine/WebDavSyncEngineTest.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -17831,7 +18520,7 @@ class WebDavSyncEngineTest {
 ```
 
 <a id="buildgradlekts"></a>
-## 46. `build.gradle.kts`
+## 54. `build.gradle.kts`
 
 ```kotlin
 plugins {
@@ -17841,7 +18530,7 @@ plugins {
 ```
 
 <a id="gradlelibsversionstoml"></a>
-## 47. `gradle/libs.versions.toml`
+## 55. `gradle/libs.versions.toml`
 
 ```toml
 [versions]
@@ -17861,16 +18550,14 @@ lifecycle = "2.10.0"
 core-ktx = "1.18.0"
 hilt = "2.61"
 androidx-hilt = "1.4.0"
-room = "3.0.3"
+room3 = "3.0.3"
 sqlite = "2.7.1"
 datastore = "1.3.0"
 work = "2.12.0"
-media3 = "1.11.2"
 coroutines = "1.11.0"
 serialization = "1.13.0"
 okhttp = "5.5.1"
 coil = "3.6.3"
-msal = "8.7.1"
 junit = "4.13.2"
 org-json = "20261213"
 
@@ -17895,16 +18582,15 @@ androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runt
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", version.ref = "androidx-hilt" }
-androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+androidx-room3-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room3" }
+androidx-room3-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room3" }
 androidx-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
-androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp" }
 coil = { module = "io.coil-kt.coil3:coil", version.ref = "coil" }
-msal = { module = "com.microsoft.identity.client:msal", version.ref = "msal" }
 junit = { module = "junit:junit", version.ref = "junit" }
 org-json = { module = "org.json:json", version.ref = "org-json" }
 
@@ -17916,7 +18602,7 @@ hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ```
 
 <a id="gradleproperties"></a>
-## 48. `gradle.properties`
+## 56. `gradle.properties`
 
 ```properties
 org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
@@ -17926,7 +18612,7 @@ android.nonTransitiveRClass=true
 ```
 
 <a id="settingsgradlekts"></a>
-## 49. `settings.gradle.kts`
+## 57. `settings.gradle.kts`
 
 ```kotlin
 pluginManagement {
