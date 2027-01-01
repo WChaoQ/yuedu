@@ -697,6 +697,22 @@ class RealReaderEngineTest {
     }
 
     @Test
+    fun duplicatedLeadingLinkedTocIsRemovedButBodyIsKept() {
+        val rows = (1..5).map { index ->
+            val text = "Chapter $index"
+            EpubBlock.Paragraph(
+                id = "toc-$index",
+                text = text,
+                spans = listOf(InlineSpan(start = 0, end = text.length, href = "chapter$index.xhtml"))
+            )
+        }
+        val blocks = listOf(EpubBlock.Heading(id = "toc-title", level = 1, text = "Contents")) +
+            rows + EpubBlock.Paragraph(id = "body", text = "Actual body")
+        val stripped = ChapterXhtmlParser.stripLeadingToc(blocks)
+        assertEquals(listOf("Actual body"), stripped.map { it.plainText })
+    }
+
+    @Test
     fun semanticTocNavigationIsNotRenderedInsideChapterBody() {
         val xhtml = """<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
