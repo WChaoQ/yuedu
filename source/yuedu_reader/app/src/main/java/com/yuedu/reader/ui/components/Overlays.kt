@@ -289,7 +289,14 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
             AppModalBottomSheet(onDismiss = { actions.dispatch(ReaderAction.SetOverlay(null)) }) {
                 Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp).verticalScroll(rememberScrollState())) {
                     Text(ov.title.ifBlank { stringResource(R.string.footnote_title) }, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = c.on, modifier = Modifier.padding(bottom = 12.dp))
-                    Text(ov.content, fontFamily = ReaderFontSerif, fontSize = 15.sp, lineHeight = 25.sp, color = c.on)
+                    val noteSize = (uiState.fontSizeSp * 0.82f).coerceIn(10f, 30f)
+                    Text(
+                        ov.content,
+                        fontFamily = ReaderFontSerif,
+                        fontSize = noteSize.sp,
+                        lineHeight = (uiState.fontSizeSp * 1.28f).coerceIn(16f, 48f).sp,
+                        color = c.on
+                    )
                 }
             }
         }
