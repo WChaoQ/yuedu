@@ -452,7 +452,7 @@ object EpubPackageParser {
                     id = "chapter-$chapterIndex",
                     href = chapterPath,
                     title = parsed.title ?: tocTitle ?: "第 ${chapterIndex + 1} 章",
-                    blocks = parsed.blocks,
+                    blocks = if (chapterIndex == 0) ChapterXhtmlParser.stripLeadingToc(parsed.blocks) else parsed.blocks,
                     footnotes = parsed.footnotes
                 )
                 parsedChapters[chapterIndex] = ch
