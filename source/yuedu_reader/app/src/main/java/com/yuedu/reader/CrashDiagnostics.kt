@@ -68,11 +68,11 @@ object CrashDiagnostics {
         runCatching {
             val manager = application.getSystemService(ActivityManager::class.java) ?: return
             val exits = manager.getHistoricalProcessExitReasons(application.packageName, 0, 8)
-            val relevant = exits.firstOrNull { info ->
-                info.reason != ApplicationExitInfo.REASON_EXIT_SELF &&
-                    info.reason != ApplicationExitInfo.REASON_USER_REQUESTED &&
-                    info.reason != ApplicationExitInfo.REASON_USER_STOPPED
-            } ?: return
+            val relevant = exits.firstOrNull() ?: return
+            if (relevant.reason == ApplicationExitInfo.REASON_EXIT_SELF ||
+                relevant.reason == ApplicationExitInfo.REASON_USER_REQUESTED ||
+                relevant.reason == ApplicationExitInfo.REASON_USER_STOPPED
+            ) return
 
             val reasonName = when (relevant.reason) {
                 ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY（系统因内存不足终止）"
