@@ -730,7 +730,10 @@ class RealReaderEngineTest {
         )
         val paragraph = parsed.blocks.filterIsInstance<EpubBlock.Paragraph>().first()
         assertTrue(paragraph.text.contains('\uFFFC'))
-        assertNotNull(paragraph.spans.firstOrNull { it.inlineImagePath == "OEBPS/icon.png" })
+        val iconSpan = paragraph.spans.firstOrNull { it.inlineImagePath == "OEBPS/icon.png" }
+        assertNotNull(iconSpan)
+        assertEquals(1.25f, iconSpan!!.imageWidthEm, 0.01f)
+        assertEquals(1.25f, iconSpan.imageHeightEm, 0.01f)
     }
 
     @Test
