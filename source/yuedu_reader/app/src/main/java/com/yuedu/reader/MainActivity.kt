@@ -14,10 +14,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashDiagnostics.install(application)
         enableEdgeToEdge()
         setContent {
             YueduApp(vm = viewModel)
         }
+        CrashDiagnostics.showPreviousCrashIfPresent(this)
     }
 
     override fun onStop() {
