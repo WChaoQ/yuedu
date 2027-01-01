@@ -1397,12 +1397,16 @@ class ReaderViewModel @JvmOverloads constructor(
 
     private fun openFootnote(href: String, chapterIdx: Int, label: String) {
         val session = readerSession ?: return
-        val blocks = session.resolveFootnote(href, chapterIdx)
-        val content = blocks
-            ?.joinToString("\n\n") { it.plainText.trim() }
-            ?.takeIf(String::isNotBlank)
-            ?: return
-        overlay = OverlayState.Footnote(title = label, content = content)
+        viewModelScope.launch {
+            val blocks = session.resolveFootnote(href, chapterIdx)
+            if (readerSession !== session) return@launch
+            val content = blocks
+                ?.joinToString("\n\n") { it.plainText.trim() }
+                ?.takeIf(String::isNotBlank)
+                ?: return@launch
+            overlay = OverlayState.Footnote(title = label, content = content)
+            publishUiState()
+        }
     }
 
     private fun confirmRemoteProgressJump(bookId: String) {
