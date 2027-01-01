@@ -259,6 +259,7 @@ interface BookSession : AutoCloseable {
         }.getOrElse { NavResult.Failed(it.message ?: "TOC navigation failed") }
 
     fun goTo(locator: Locator, userInitiated: Boolean = true)
+    fun openLink(href: String, chapterIndex: Int) {}
     fun goToTocItem(tocItem: TocItem)
     fun nextPage()
     fun previousPage()
