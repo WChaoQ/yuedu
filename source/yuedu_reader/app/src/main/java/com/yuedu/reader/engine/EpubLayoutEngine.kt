@@ -1446,7 +1446,11 @@ class EpubLayoutEngine(
                     val imgSpan = spans.firstOrNull { absIdx in it.start until it.end && it.inlineImagePath != null }
                     if (imgSpan != null) {
                         val imgH = (imgSpan.imageHeightEm ?: 1f) * fontSizePx
-                        val aspect = imgSpan.inlineImageAspect ?: 1f
+                        val intrinsic = imgSpan.inlineImagePath?.let(imageSizeProvider)
+                        val intrinsicAspect = intrinsic?.takeIf { it.first > 0 && it.second > 0 }
+                            ?.let { it.first.toFloat() / it.second.toFloat() }
+                        val aspect = imgSpan.inlineImageAspect?.takeIf { it > 0f }
+                            ?: intrinsicAspect ?: 1f
                         val imgW = imgSpan.imageWidthEm?.let { it * fontSizePx } ?: (imgH * aspect)
                         w[k] = imgW.coerceAtLeast(fontSizePx * 0.5f)
                     }
