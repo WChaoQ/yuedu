@@ -118,7 +118,7 @@ class ReaderViewModel @JvmOverloads constructor(
     private var fontIndex = 0
     private var fontSizeSp = 18
     private var lineHeightRatio = 1.9f
-    private var isVerticalScroll = false
+    private var isVerticalScroll = true
     private var isDualPage = false
 
     private var hasAccount = false
