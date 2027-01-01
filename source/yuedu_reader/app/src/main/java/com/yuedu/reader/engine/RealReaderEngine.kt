@@ -6,9 +6,10 @@ import android.graphics.Typeface
 import android.text.TextPaint
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -132,7 +133,7 @@ internal class AndroidTextShaper : TextShaper {
  * - Opens a lazy ZIP index (metadata, spine, TOC, global CSS only) without parsing
  *   every chapter or unused embedded fonts upfront.
  * - Keeps a single [EpubPackageParser.LazyEpubArchive] handle open for chapter and image reads.
- * - Paginates on a dedicated single-threaded dispatcher (`limitedParallelism(1)`),
+ * - Paginates on a dedicated single-thread executor dispatcher,
  *   so caches are race-free and the main thread never blocks on pagination.
  * - Separates the true reading anchor (href + code-point offset + context) from derived page indices.
  */
@@ -216,9 +217,11 @@ private class RealBookSession(
     @Volatile private var baselineComputed = false
     @Volatile private var layoutThreadId: Long = -1L
 
-    // Single-threaded layout executor guarantees cache safety & deterministic pagination.
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val layoutDispatcher = Dispatchers.Default.limitedParallelism(1)
+    // A true dedicated thread is required because cache ownership is thread-confined.
+    // limitedParallelism(1) serializes tasks but may resume them on different pool threads.
+    private val layoutDispatcher = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "YueduLayout").apply { isDaemon = true }
+    }.asCoroutineDispatcher()
     private val sessionScope = CoroutineScope(SupervisorJob() + layoutDispatcher)
     private val imageSizeCache = ConcurrentHashMap<String, Pair<Int, Int>>()
     private val missingImageSizes = ConcurrentHashMap.newKeySet<String>()
@@ -1303,6 +1306,7 @@ private class RealBookSession(
         chapterLayoutJobs.values.forEach { it.cancel() }
         chapterLayoutJobs.clear()
         sessionScope.cancel()
+        layoutDispatcher.close()
         _selection.value = null
         chapterCache.clear()
         chapterTableCache.clear()
@@ -1322,26 +1326,29 @@ private class RealBookSession(
     }
 
     /** Resolves a footnote href (same-file `#id` or cross-file `notes.xhtml#n3`). */
-    override fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? {
-        val frag = href.substringAfter('#', "").trim()
-        val filePart = href.substringBefore('#', "").trim()
-        val targetChapter = if (filePart.isEmpty()) {
-            loadChapter(currentChapterIndex)
-        } else {
-            val normalized = filePart.trimStart('/')
-            val resolvedIdx = lazyArchive.spinePaths.indexOfFirst {
-                it.equals(normalized, ignoreCase = true) ||
-                    it.endsWith("/$normalized", ignoreCase = true) ||
-                    it.substringAfterLast('/').equals(normalized.substringAfterLast('/'), ignoreCase = true)
-            }.takeIf { it >= 0 } ?: currentChapterIndex
-            loadChapter(resolvedIdx)
-        } ?: return null
-        if (frag.isNotEmpty()) {
-            targetChapter.footnotes[frag]?.let { return it }
-            targetChapter.blocks.firstOrNull { frag in it.anchorIds }?.let { return listOf(it) }
+    override suspend fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? =
+        withContext(layoutDispatcher) {
+            if (closed) return@withContext null
+            markLayoutThread()
+            val frag = href.substringAfter('#', "").trim()
+            val filePart = href.substringBefore('#', "").trim()
+            val targetChapter = if (filePart.isEmpty()) {
+                loadChapter(currentChapterIndex)
+            } else {
+                val normalized = filePart.trimStart('/')
+                val resolvedIdx = lazyArchive.spinePaths.indexOfFirst {
+                    it.equals(normalized, ignoreCase = true) ||
+                        it.endsWith("/$normalized", ignoreCase = true) ||
+                        it.substringAfterLast('/').equals(normalized.substringAfterLast('/'), ignoreCase = true)
+                }.takeIf { it >= 0 } ?: currentChapterIndex
+                loadChapter(resolvedIdx)
+            } ?: return@withContext null
+            if (frag.isNotEmpty()) {
+                targetChapter.footnotes[frag]?.let { return@withContext it }
+                targetChapter.blocks.firstOrNull { frag in it.anchorIds }?.let { return@withContext listOf(it) }
+            }
+            null
         }
-        return null
-    }
 
     /** Finds the occurrence of [probe] in [haystack] closest to [targetOffset] (Section 6). */
     private fun findClosestIndex(haystack: String, probe: String, targetOffset: Int): Int {
