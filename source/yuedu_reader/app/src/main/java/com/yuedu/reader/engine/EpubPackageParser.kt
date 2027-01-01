@@ -1755,7 +1755,7 @@ internal object ChapterXhtmlParser {
                             val (widthRatio, aspectHint) = parseImageDimensions(attrs, resolvedDecls)
                             val (inlineWEm, inlineHEm) = parseInlineImageSizeEm(attrs, resolvedDecls, isZhangyueFootnote)
                             val vAlign = resolvedDecls["vertical-align"]?.trim()?.lowercase(Locale.ROOT)
-                            val isSmallInline = isZhangyueFootnote || isInlineImage(attrs, resolvedDecls)
+                            val isSmallInline = isZhangyueFootnote || isInlineImage(attrs, resolvedDecls, classAttr)
                             val inInlineContext = activeBlockTag != null && (inlineText.isNotEmpty() || isSmallInline)
                             val isFloatedBlock = resolvedDecls["float"]?.trim()?.lowercase(Locale.ROOT) in setOf("left", "right") && !isSmallInline
                             if (isZhangyueFootnote) {
@@ -2245,32 +2245,37 @@ internal object ChapterXhtmlParser {
                 val blockId = "c$chapterIndex-b${blockCounter++}"
                 val anchors = activeAnchors.toSet()
                 activeAnchors.clear()
+                val resolvedBlockStyle = if (footnoteCaptureDepth > 0) {
+                    activeBlockStyle.copy(
+                        fontSizeScale = activeBlockStyle.fontSizeScale.coerceAtMost(StylePolicy.FOOTNOTE_SCALE)
+                    )
+                } else activeBlockStyle
 
                 val block: EpubBlock = when {
                     tag in HEADING_TAGS -> {
                         val level = tag.substring(1).toIntOrNull() ?: 1
                         if (firstHeading == null && activeCell == null) firstHeading = text
-                        EpubBlock.Heading(blockId, level, text, spans, activeBlockStyle, anchors, charOffset)
+                        EpubBlock.Heading(blockId, level, text, spans, resolvedBlockStyle, anchors, charOffset)
                     }
-                    tag == "blockquote" || activeBlockStyle.quoteDepth > 0 -> {
-                        EpubBlock.BlockQuote(blockId, text, spans, activeBlockStyle, anchors, charOffset)
+                    tag == "blockquote" || resolvedBlockStyle.quoteDepth > 0 -> {
+                        EpubBlock.BlockQuote(blockId, text, spans, resolvedBlockStyle, anchors, charOffset)
                     }
                     tag == "li" || pendingListMarker != null -> {
                         val markerPair = pendingListMarker
                         pendingListMarker = null
                         val depth = markerPair?.second ?: (listCounters.size - 1).coerceAtLeast(0)
-                        val marker = markerPair?.first ?: formatListMarker(listCounters.lastOrNull(), activeBlockStyle.listStyleType, depth)
-                        EpubBlock.ListItem(blockId, marker, text, spans, depth, activeBlockStyle, anchors, charOffset)
+                        val marker = markerPair?.first ?: formatListMarker(listCounters.lastOrNull(), resolvedBlockStyle.listStyleType, depth)
+                        EpubBlock.ListItem(blockId, marker, text, spans, depth, resolvedBlockStyle, anchors, charOffset)
                     }
                     tag == "pre" -> {
-                        EpubBlock.Preformatted(blockId, text, activeBlockStyle, anchors, charOffset)
+                        EpubBlock.Preformatted(blockId, text, resolvedBlockStyle, anchors, charOffset)
                     }
                     else -> {
                         EpubBlock.Paragraph(
                             id = blockId,
                             text = text,
                             spans = spans,
-                            style = activeBlockStyle,
+                            style = resolvedBlockStyle,
                             anchorIds = anchors,
                             charOffset = charOffset,
                             isCaption = currentBlockIsCaption || tag == "figcaption"
@@ -2302,15 +2307,25 @@ internal object ChapterXhtmlParser {
             activeBlockStyle = activeCell?.style ?: BlockStyle()
         }
 
-        private fun isInlineImage(attrs: Attributes?, decls: Map<String, String>): Boolean {
+        private fun isInlineImage(
+            attrs: Attributes?,
+            decls: Map<String, String>,
+            classes: Set<String>
+        ): Boolean {
             val rawW = (decls["width"] ?: attrs?.getValue("width"))?.trim()?.lowercase(Locale.ROOT)
             val rawH = (decls["height"] ?: attrs?.getValue("height"))?.trim()?.lowercase(Locale.ROOT)
             val wPx = rawW?.removeSuffix("px")?.toFloatOrNull()?.takeIf { rawW.endsWith("px") || rawW.all { c -> c.isDigit() || c == '.' } }
             val hPx = rawH?.removeSuffix("px")?.toFloatOrNull()?.takeIf { rawH.endsWith("px") || rawH.all { c -> c.isDigit() || c == '.' } }
             val wEm = rawW?.removeSuffix("em")?.toFloatOrNull()?.takeIf { rawW.endsWith("em") }
             val hEm = rawH?.removeSuffix("em")?.toFloatOrNull()?.takeIf { rawH.endsWith("em") }
-            return (wPx != null && wPx <= 64f) || (hPx != null && hPx <= 64f) ||
-                (wEm != null && wEm <= 4f) || (hEm != null && hEm <= 2.5f)
+            val display = decls["display"]?.trim()?.lowercase(Locale.ROOT)
+            val verticalAlign = decls["vertical-align"]?.trim()?.lowercase(Locale.ROOT)
+            val iconClass = classes.any { token ->
+                token.lowercase(Locale.ROOT) in setOf("icon", "inline", "symbol", "emoji", "emoticon", "footnote-icon", "note-icon")
+            }
+            return iconClass || display == "inline" || verticalAlign in setOf("middle", "text-top", "text-bottom", "baseline") ||
+                (wPx != null && wPx <= 96f) || (hPx != null && hPx <= 96f) ||
+                (wEm != null && wEm <= 6f) || (hEm != null && hEm <= 3.5f)
         }
 
         private fun parseInlineImageSizeEm(
