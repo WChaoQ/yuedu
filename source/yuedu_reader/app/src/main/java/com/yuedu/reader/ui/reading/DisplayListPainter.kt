@@ -362,7 +362,6 @@ internal class DisplayListPainter {
         }
         val colorInt = when {
             overrideColor != null -> palette.resolve(InkColor.Book(overrideColor, on = bgArgb), isForeground = true)
-            isLink -> palette.colorFor(ColorRole.LINK)
             else -> baseTextColor
         }
         return ResolvedCharStyle(
@@ -433,11 +432,6 @@ internal class DisplayListPainter {
                     style.mono, style.colorInt, style.underline, style.strikethrough,
                     letterSpacingPx = lsPx
                 )
-                if (style.isLink && (runStart == 0 ||
-                    !resolveStyleAt(item, runStart - 1, baseTextColor, palette).isLink)
-                ) {
-                    drawLinkGlyph(canvas, x, baseline, sizePx, style.colorInt)
-                }
                 style.backgroundArgb?.let { bg ->
                     val resolvedBg = palette.resolve(InkColor.Book(bg), isForeground = false)
                     if (((resolvedBg ushr 24) and 0xFF) != 0) {
@@ -534,11 +528,6 @@ internal class DisplayListPainter {
                 style.mono, style.colorInt, style.underline, style.strikethrough,
                 letterSpacingPx = lsPx
             )
-            if (style.isLink && (i == 0 ||
-                !resolveStyleAt(item, i - 1, baseTextColor, palette).isLink)
-            ) {
-                drawLinkGlyph(canvas, x, baseline, sizePx, style.colorInt)
-            }
             style.backgroundArgb?.let { bg ->
                 val resolvedBg = palette.resolve(InkColor.Book(bg), isForeground = false)
                 if (((resolvedBg ushr 24) and 0xFF) != 0) {
@@ -562,34 +551,6 @@ internal class DisplayListPainter {
             i = end
         }
         drawRubyAndEmphasis(canvas, item, fontKey, fontFilePath, baseTextColor)
-    }
-
-    private fun drawLinkGlyph(
-        canvas: android.graphics.Canvas,
-        textX: Float,
-        baseline: Float,
-        fontSizePx: Float,
-        color: Int
-    ) {
-        // Material-style link mark sized to the text run, not a tiny superscript.
-        val size = (fontSizePx * 0.82f).coerceIn(12f, 22f)
-        val left = textX - size - (fontSizePx * 0.12f)
-        val top = baseline - size * 0.78f
-        val oldColor = shapePaint.color
-        val oldStyle = shapePaint.style
-        val oldStroke = shapePaint.strokeWidth
-        shapePaint.color = color
-        shapePaint.style = Paint.Style.STROKE
-        shapePaint.strokeWidth = (size * 0.14f).coerceAtLeast(1f)
-        // Two interlocking rounded strokes, matching the MD3 "link" affordance.
-        shapePaint.strokeCap = Paint.Cap.ROUND
-        tempRect.set(left + size * 0.02f, top + size * 0.10f, left + size * 0.70f, top + size * 0.56f)
-        canvas.drawRoundRect(tempRect, size * 0.22f, size * 0.22f, shapePaint)
-        tempRect.set(left + size * 0.30f, top + size * 0.44f, left + size * 0.98f, top + size * 0.90f)
-        canvas.drawRoundRect(tempRect, size * 0.22f, size * 0.22f, shapePaint)
-        shapePaint.color = oldColor
-        shapePaint.style = oldStyle
-        shapePaint.strokeWidth = oldStroke
     }
 
     private fun drawInlineBitmap(
