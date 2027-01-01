@@ -1566,6 +1566,13 @@ class EpubLayoutEngine(
                     }
                     if (lastWordBoundary > start) end = lastWordBoundary
                 }
+                // Do not carry a wrapped line's trailing spaces to the next line as leading
+                // indentation; keep their source offsets attached to the preceding line.
+                while (end < len) {
+                    val cp = text.codePointAt(end)
+                    if (!Character.isWhitespace(cp) || cp == '\\n'.code || cp == '\\r'.code) break
+                    end += Character.charCount(cp)
+                }
                 // Apply CLREQ kinsoku rules: pull back if next char is forbidden at line start
                 // or previous char is forbidden at line end
                 var pullbacks = 0
