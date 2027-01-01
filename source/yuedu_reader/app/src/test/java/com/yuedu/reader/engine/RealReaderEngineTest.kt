@@ -755,6 +755,25 @@ class RealReaderEngineTest {
     }
 
     @Test
+    fun titleClassIsRecognizedAsSemanticHeading() {
+        val xhtml = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><body>
+<p class="chapter-title">A chapter title</p><p>Body text</p>
+</body></html>"""
+        val parsed = ChapterXhtmlParser.parse(
+            xhtml = xhtml,
+            chapterBase = "OEBPS",
+            chapterIndex = 0,
+            stylesheet = CssStylesheet(),
+            readCss = { null },
+            resolveImagePath = { null }
+        )
+        val heading = parsed.blocks.firstOrNull() as? EpubBlock.Heading
+        assertNotNull(heading)
+        assertEquals(2, heading!!.level)
+    }
+
+    @Test
     fun semanticHeadingUsesStandardBodyRelativeScale() {
         val heading = EpubBlock.Heading(id = "h1", level = 1, text = "Chapter")
         val resolved = StylePolicy.apply(heading.style, heading, BookContext())
