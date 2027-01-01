@@ -83,9 +83,9 @@ internal class DisplayListPainter {
             shapePaint.strokeWidth = strokeW
             canvas.drawLine(p.x, p.y - 22f * density, p.x, p.y, shapePaint)
             handlePath.reset()
-            handlePath.addCircle(p.x - radius * 0.85f, p.y + radius, radius, Path.Direction.CW)
+            handlePath.addCircle(p.x, p.y + radius, radius, Path.Direction.CW)
             handlePath.moveTo(p.x, p.y)
-            handlePath.lineTo(p.x - radius * 0.85f, p.y + radius * 0.1f)
+            handlePath.lineTo(p.x, p.y + radius * 0.1f)
             handlePath.lineTo(p.x, p.y + radius)
             handlePath.close()
             canvas.drawPath(handlePath, shapePaint)
@@ -94,9 +94,9 @@ internal class DisplayListPainter {
             shapePaint.strokeWidth = strokeW
             canvas.drawLine(p.x, p.y - 22f * density, p.x, p.y, shapePaint)
             handlePath.reset()
-            handlePath.addCircle(p.x + radius * 0.85f, p.y + radius, radius, Path.Direction.CW)
+            handlePath.addCircle(p.x, p.y + radius, radius, Path.Direction.CW)
             handlePath.moveTo(p.x, p.y)
-            handlePath.lineTo(p.x + radius * 0.85f, p.y + radius * 0.1f)
+            handlePath.lineTo(p.x, p.y + radius * 0.1f)
             handlePath.lineTo(p.x, p.y + radius)
             handlePath.close()
             canvas.drawPath(handlePath, shapePaint)
