@@ -25,8 +25,16 @@ object StylePolicy {
     const val HEADING_SHRINK_STEP = 0.9f
     const val MAX_HEADING_LINES_BEFORE_SHRINK = 3
 
-    const val HEADING_LINE_HEIGHT = 1.35f
+    // Ratios are relative to the reader-controlled body size (1.0 = body text).
+    const val HEADING_1_SCALE = 1.60f
+    const val HEADING_2_SCALE = 1.38f
+    const val HEADING_3_SCALE = 1.22f
+    const val HEADING_4_SCALE = 1.10f
+    const val HEADING_5_6_SCALE = 1.02f
+    const val CAPTION_SCALE = 0.82f
+    const val FOOTNOTE_SCALE = 0.82f
     const val PRE_LINE_HEIGHT = 1.45f
+    const val HEADING_LINE_HEIGHT = 1.35f
 
     const val MAX_HORIZONTAL_MARGIN_RATIO = 0.25f
     const val MAX_VERTICAL_MARGIN_EM = 2.0f
@@ -123,8 +131,15 @@ object StylePolicy {
 
         val isBodyOrList = (block is EpubBlock.Paragraph && !isCaption) || block is EpubBlock.ListItem
         val normalizedScale = when {
+            isHeading -> when ((block as EpubBlock.Heading).level) {
+                1 -> HEADING_1_SCALE
+                2 -> HEADING_2_SCALE
+                3 -> HEADING_3_SCALE
+                4 -> HEADING_4_SCALE
+                else -> HEADING_5_6_SCALE
+            }
             isBodyOrList -> 1.0f
-            isCaption -> min(displayScale(raw.fontSizeScale, ctx.baselineFontScale), 0.88f)
+            isCaption -> CAPTION_SCALE
             isPre -> min(displayScale(raw.fontSizeScale, ctx.baselineFontScale), 0.92f)
             else -> displayScale(raw.fontSizeScale, ctx.baselineFontScale)
         }

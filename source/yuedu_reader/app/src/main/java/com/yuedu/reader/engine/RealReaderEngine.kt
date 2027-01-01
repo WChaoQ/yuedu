@@ -5,10 +5,12 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.text.TextPaint
 import java.io.File
+import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -132,7 +134,7 @@ internal class AndroidTextShaper : TextShaper {
  * - Opens a lazy ZIP index (metadata, spine, TOC, global CSS only) without parsing
  *   every chapter or unused embedded fonts upfront.
  * - Keeps a single [EpubPackageParser.LazyEpubArchive] handle open for chapter and image reads.
- * - Paginates on a dedicated single-threaded dispatcher (`limitedParallelism(1)`),
+ * - Paginates on a dedicated single-thread executor dispatcher,
  *   so caches are race-free and the main thread never blocks on pagination.
  * - Separates the true reading anchor (href + code-point offset + context) from derived page indices.
  */
@@ -216,9 +218,11 @@ private class RealBookSession(
     @Volatile private var baselineComputed = false
     @Volatile private var layoutThreadId: Long = -1L
 
-    // Single-threaded layout executor guarantees cache safety & deterministic pagination.
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val layoutDispatcher = Dispatchers.Default.limitedParallelism(1)
+    // A true dedicated thread is required because cache ownership is thread-confined.
+    // limitedParallelism(1) serializes tasks but may resume them on different pool threads.
+    private val layoutDispatcher = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "YueduLayout").apply { isDaemon = true }
+    }.asCoroutineDispatcher()
     private val sessionScope = CoroutineScope(SupervisorJob() + layoutDispatcher)
     private val imageSizeCache = ConcurrentHashMap<String, Pair<Int, Int>>()
     private val missingImageSizes = ConcurrentHashMap.newKeySet<String>()
@@ -332,17 +336,19 @@ private class RealBookSession(
     }
 
     private fun markLayoutThread() {
+        val current = Thread.currentThread().id
         if (layoutThreadId == -1L) {
-            layoutThreadId = Thread.currentThread().id
+            layoutThreadId = current
+        } else {
+            check(current == layoutThreadId) {
+                "layoutDispatcher resumed on a different thread"
+            }
         }
     }
 
     private fun checkLayoutThread() {
-        val expected = layoutThreadId
-        if (expected != -1L) {
-            check(Thread.currentThread().id == expected) {
-                "loadChapter/cache mutation must run on layoutDispatcher"
-            }
+        check(layoutThreadId != -1L && Thread.currentThread().id == layoutThreadId) {
+            "loadChapter/cache mutation must run on the dedicated layout thread"
         }
     }
 
@@ -571,69 +577,24 @@ private class RealBookSession(
     }
 
     /**
-     * Resolves locator across book editions using Readium's fallback order:
-     * 1. Context text snippet (`before` / `after`)
-     * 2. HTML ID (`fragment`)
-     * 3. Chapter/book `progression`
+     * Restores an exact local-book locator. The saved code-point offset is authoritative;
+     * fuzzy context matching is reserved for cross-edition import, not same-file reopen.
      */
     private fun resolvePendingAnchorIfNeeded(chapterIdx: Int) {
         val ch = chapterCache[chapterIdx] ?: return
-        val joined = chapterJoinedText[chapterIdx].orEmpty()
-        val cpIdx = chapterCodePointIndex[chapterIdx]
 
-        // 1. Text snippet match (before/after context)
-        val probeAfter = pendingLocatorAfter.take(12)
-        val probeBefore = anchorBefore.takeLast(12)
-        if (probeAfter.isNotBlank() || probeBefore.isNotBlank()) {
-            val probeUtf16 = cpIdx?.codePointToUtf16(anchorOffsetCp)
-                ?: ChineseTextLayout.codePointToUtf16Index(joined, anchorOffsetCp)
-            var matched = false
-            if (probeAfter.isNotBlank()) {
-                val atOffset = if (probeUtf16 in joined.indices) {
-                    joined.substring(probeUtf16, (probeUtf16 + probeAfter.length).coerceAtMost(joined.length))
-                } else ""
-                if (atOffset == probeAfter) {
-                    matched = true
-                } else {
-                    val foundUtf16 = findClosestIndex(joined, probeAfter, probeUtf16)
-                    if (foundUtf16 >= 0) {
-                        anchorOffsetCp = cpIdx?.utf16ToCodePoint(foundUtf16)
-                            ?: ChineseTextLayout.utf16ToCodePointIndex(joined, foundUtf16)
-                        matched = true
-                    }
-                }
-            }
-            if (!matched && probeBefore.isNotBlank()) {
-                val foundBeforeUtf16 = findClosestIndex(joined, probeBefore, (probeUtf16 - probeBefore.length).coerceAtLeast(0))
-                if (foundBeforeUtf16 >= 0) {
-                    val afterBeforeUtf16 = (foundBeforeUtf16 + probeBefore.length).coerceAtMost(joined.length)
-                    anchorOffsetCp = cpIdx?.utf16ToCodePoint(afterBeforeUtf16)
-                        ?: ChineseTextLayout.utf16ToCodePointIndex(joined, afterBeforeUtf16)
-                    matched = true
-                }
-            }
-            if (matched) {
-                pendingLocatorAfter = ""
-                pendingLocatorProgression = 0f
-                return
-            }
-        }
-
-        // 2. HTML ID fragment match
-        if (anchorFragment.isNotBlank()) {
+        // This app restores a locator into the exact same local EPUB file. Its code-point
+        // offset is authoritative; fuzzy context matching can pick a later duplicate
+        // sentence and make the reading position drift forward on every reopen.
+        // Only resolve an explicit fragment when the saved locator has no text offset.
+        if (anchorOffsetCp <= 0 && anchorFragment.isNotBlank()) {
             val block = ch.blocks.firstOrNull { anchorFragment in it.anchorIds }
             if (block != null) {
                 anchorOffsetCp = block.charOffset
-                pendingLocatorAfter = ""
-                pendingLocatorProgression = 0f
-                return
             }
         }
 
-        // 3. Progression fallback
-        if (pendingLocatorProgression > 0f && anchorOffsetCp > ch.textLength) {
-            anchorOffsetCp = (ch.textLength * pendingLocatorProgression).toInt().coerceIn(0, ch.textLength)
-        }
+        anchorOffsetCp = anchorOffsetCp.coerceIn(0, ch.textLength.coerceAtLeast(0))
         pendingLocatorAfter = ""
         pendingLocatorProgression = 0f
     }
@@ -852,6 +813,33 @@ private class RealBookSession(
     }
 
     override fun readImageBytes(entryPath: String): ByteArray? = lazyArchive.readImageBytes(entryPath)
+
+    override fun openLink(href: String, chapterIndex: Int) {
+        val raw = href.trim()
+        if (raw.isEmpty()) return
+        val basePath = lazyArchive.spinePaths.getOrNull(chapterIndex) ?: return
+        runCatching {
+            val targetUri = URI(basePath).resolve(URI(raw)).normalize()
+            val targetPath = targetUri.path.orEmpty().removePrefix("/")
+            val targetChapter = lazyArchive.spinePaths.indexOfFirst { candidate ->
+                candidate.removePrefix("/") == targetPath ||
+                    candidate.removePrefix("./") == targetPath ||
+                    candidate.endsWith("/$targetPath")
+            }
+            if (targetChapter >= 0) {
+                goTo(
+                    Locator(
+                        chapterId = "chapter-$targetChapter",
+                        charOffset = 0,
+                        progression = computeProgress(targetChapter, 0),
+                        href = lazyArchive.spinePaths[targetChapter],
+                        fragment = targetUri.fragment.orEmpty()
+                    ),
+                    userInitiated = true
+                )
+            }
+        }
+    }
 
     override fun goTo(locator: Locator, userInitiated: Boolean) {
         ensureOpen()
@@ -1266,6 +1254,7 @@ private class RealBookSession(
     }
 
     override fun sentences(from: Locator): Flow<Sentence> = flow {
+        markLayoutThread()
         ensureOpen()
         val startChapter = from.chapterId.removePrefix("chapter-").toIntOrNull()
             ?.coerceIn(0, (chapterCount - 1).coerceAtLeast(0)) ?: 0
@@ -1303,6 +1292,7 @@ private class RealBookSession(
         chapterLayoutJobs.values.forEach { it.cancel() }
         chapterLayoutJobs.clear()
         sessionScope.cancel()
+        layoutDispatcher.close()
         _selection.value = null
         chapterCache.clear()
         chapterTableCache.clear()
@@ -1322,26 +1312,29 @@ private class RealBookSession(
     }
 
     /** Resolves a footnote href (same-file `#id` or cross-file `notes.xhtml#n3`). */
-    override fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? {
-        val frag = href.substringAfter('#', "").trim()
-        val filePart = href.substringBefore('#', "").trim()
-        val targetChapter = if (filePart.isEmpty()) {
-            loadChapter(currentChapterIndex)
-        } else {
-            val normalized = filePart.trimStart('/')
-            val resolvedIdx = lazyArchive.spinePaths.indexOfFirst {
-                it.equals(normalized, ignoreCase = true) ||
-                    it.endsWith("/$normalized", ignoreCase = true) ||
-                    it.substringAfterLast('/').equals(normalized.substringAfterLast('/'), ignoreCase = true)
-            }.takeIf { it >= 0 } ?: currentChapterIndex
-            loadChapter(resolvedIdx)
-        } ?: return null
-        if (frag.isNotEmpty()) {
-            targetChapter.footnotes[frag]?.let { return it }
-            targetChapter.blocks.firstOrNull { frag in it.anchorIds }?.let { return listOf(it) }
+    override suspend fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? =
+        withContext(layoutDispatcher) {
+            if (closed) return@withContext null
+            markLayoutThread()
+            val frag = href.substringAfter('#', "").trim()
+            val filePart = href.substringBefore('#', "").trim()
+            val targetChapter = if (filePart.isEmpty()) {
+                loadChapter(currentChapterIndex)
+            } else {
+                val normalized = filePart.trimStart('/')
+                val resolvedIdx = lazyArchive.spinePaths.indexOfFirst {
+                    it.equals(normalized, ignoreCase = true) ||
+                        it.endsWith("/$normalized", ignoreCase = true) ||
+                        it.substringAfterLast('/').equals(normalized.substringAfterLast('/'), ignoreCase = true)
+                }.takeIf { it >= 0 } ?: currentChapterIndex
+                loadChapter(resolvedIdx)
+            } ?: return@withContext null
+            if (frag.isNotEmpty()) {
+                targetChapter.footnotes[frag]?.let { return@withContext it }
+                targetChapter.blocks.firstOrNull { frag in it.anchorIds }?.let { return@withContext listOf(it) }
+            }
+            null
         }
-        return null
-    }
 
     /** Finds the occurrence of [probe] in [haystack] closest to [targetOffset] (Section 6). */
     private fun findClosestIndex(haystack: String, probe: String, targetOffset: Int): Int {

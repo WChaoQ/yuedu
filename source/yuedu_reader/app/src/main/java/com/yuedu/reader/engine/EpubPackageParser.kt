@@ -452,7 +452,7 @@ object EpubPackageParser {
                     id = "chapter-$chapterIndex",
                     href = chapterPath,
                     title = parsed.title ?: tocTitle ?: "第 ${chapterIndex + 1} 章",
-                    blocks = parsed.blocks,
+                    blocks = if (chapterIndex == 0) ChapterXhtmlParser.stripLeadingToc(parsed.blocks) else parsed.blocks,
                     footnotes = parsed.footnotes
                 )
                 parsedChapters[chapterIndex] = ch
@@ -1265,6 +1265,62 @@ internal object ChapterXhtmlParser {
     )
     private const val DEFAULT_MARK_BG = 0x40FFD54FL
 
+    /**
+     * Removes a duplicated printed TOC only when the first chapter begins with an explicit
+     * contents heading followed by a substantial consecutive run of linked entries.
+     * Ordinary prose, a single link, and TOCs later in the book are left untouched.
+     */
+    internal fun stripLeadingToc(blocks: List<EpubBlock>): List<EpubBlock> {
+        val titleIndex = blocks.indexOfFirst { it.plainText.isNotBlank() }
+        if (titleIndex < 0) return blocks
+        val title = blocks[titleIndex].plainText.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
+        val isTocTitle = title in setOf("contents", "table of contents", "contents page", "toc", "目录", "目 录", "目次", "目錄")
+        if (!isTocTitle) return blocks
+
+        fun hasLinkedEntries(block: EpubBlock): Boolean = when (block) {
+            is EpubBlock.Paragraph -> hasLinkedText(block.text, block.spans)
+            is EpubBlock.Heading -> hasLinkedText(block.text, block.spans)
+            is EpubBlock.ListItem -> hasLinkedText(block.text, block.spans)
+            is EpubBlock.ContainerBox -> block.children.any(::hasLinkedEntries)
+            else -> false
+        }
+        val rows = blocks.drop(titleIndex + 1).takeWhile { block ->
+            block.plainText.isBlank() || hasLinkedEntries(block)
+        }
+        val linkedRows = rows.count { it.plainText.isNotBlank() && hasLinkedEntries(it) }
+        return if (linkedRows >= 5) {
+            val firstBodyIndex = titleIndex + 1 + rows.size
+            val removedCodePoints = blocks.subList(titleIndex, firstBodyIndex).sumOf { it.codePointLength }
+            blocks.take(titleIndex) + blocks.drop(firstBodyIndex).map { shiftBlockOffset(it, removedCodePoints) }
+        } else {
+            blocks
+        }
+    }
+
+    private fun shiftBlockOffset(block: EpubBlock, delta: Int): EpubBlock = when (block) {
+        is EpubBlock.Heading -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.Paragraph -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.BlockQuote -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.ListItem -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.Preformatted -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.ImageBlock -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.Table -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.HorizontalRule -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.ContainerBox -> block.copy(
+            children = block.children.map { shiftBlockOffset(it, delta) },
+            charOffset = (block.charOffset - delta).coerceAtLeast(0)
+        )
+        is EpubBlock.MediaPlaceholder -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+    }
+
+    private fun hasLinkedText(text: String, spans: List<InlineSpan>): Boolean {
+        if (text.isBlank()) return false
+        val linkedLength = spans.asSequence()
+            .filter { !it.href.isNullOrBlank() }
+            .sumOf { (it.end - it.start).coerceAtLeast(0) }
+        return linkedLength >= (text.length * 0.3f).toInt().coerceAtLeast(1)
+    }
+
     fun parse(
         xhtml: String,
         chapterBase: String,
@@ -1608,7 +1664,10 @@ internal object ChapterXhtmlParser {
             if (isDuokanFnList) {
                 inDuokanFootnoteListDepth++
             }
-            val isEpub3Footnote = name == "aside" && (epubType.contains("footnote") || roleAttr.contains("doc-footnote"))
+            val isSemanticFootnote = epubType.split(Regex("\\s+")).any { it == "footnote" } ||
+                roleAttr.split(Regex("\\s+")).any { it == "doc-footnote" } ||
+                classAttr.any { it.lowercase(Locale.ROOT) in setOf("footnote", "footnotes", "footnote-content") }
+            val isEpub3Footnote = name in setOf("aside", "div", "li") && isSemanticFootnote
             val isDuokanFootnoteItem = name == "li" && inDuokanFootnoteListDepth > 0
             if (footnoteCaptureDepth > 0) {
                 footnoteCaptureDepth++
@@ -1664,7 +1723,18 @@ internal object ChapterXhtmlParser {
             // Skip hidden elements ONLY when not collecting a footnote
             val isDisplayNone = resolvedDecls["display"]?.trim()?.equals("none", ignoreCase = true) == true
             val isVisibilityHidden = resolvedDecls["visibility"]?.trim()?.equals("hidden", ignoreCase = true) == true
-            if (footnoteCaptureDepth == 0 && (hasHiddenAttr || isDisplayNone || isVisibilityHidden)) {
+            val tocSemantic = epubType.split(Regex("\\s+")).any { it == "toc" } ||
+                roleAttr.split(Regex("\\s+")).any { it == "doc-toc" }
+            val tocClass = classAttr.any {
+                it.lowercase(Locale.ROOT) in setOf("toc", "table-of-contents", "tableofcontents", "toc-list", "toc-container", "contents-nav")
+            }
+            // The app already exposes a dedicated TOC screen. Suppress only explicitly marked
+            // navigation containers, never ordinary chapter headings or prose mentioning contents.
+            val isDedicatedTocNav = name in setOf("nav", "div", "section", "ol", "ul") &&
+                (tocSemantic || tocClass)
+            if (footnoteCaptureDepth == 0 &&
+                (hasHiddenAttr || isDisplayNone || isVisibilityHidden || isDedicatedTocNav)
+            ) {
                 hiddenDepth = 1
                 hiddenElementStack.addLast(name)
                 return
@@ -1755,7 +1825,7 @@ internal object ChapterXhtmlParser {
                             val (widthRatio, aspectHint) = parseImageDimensions(attrs, resolvedDecls)
                             val (inlineWEm, inlineHEm) = parseInlineImageSizeEm(attrs, resolvedDecls, isZhangyueFootnote)
                             val vAlign = resolvedDecls["vertical-align"]?.trim()?.lowercase(Locale.ROOT)
-                            val isSmallInline = isZhangyueFootnote || isInlineImage(attrs, resolvedDecls)
+                            val isSmallInline = isZhangyueFootnote || isInlineImage(attrs, resolvedDecls, classAttr)
                             val inInlineContext = activeBlockTag != null && (inlineText.isNotEmpty() || isSmallInline)
                             val isFloatedBlock = resolvedDecls["float"]?.trim()?.lowercase(Locale.ROOT) in setOf("left", "right") && !isSmallInline
                             if (isZhangyueFootnote) {
@@ -1848,16 +1918,28 @@ internal object ChapterXhtmlParser {
                     ) {
                         currentBlockIsCaption = true
                     }
-                    activeBlockTag = name
+                    val classHeadingLevel = when {
+                        classAttr.any { it.lowercase(Locale.ROOT) in setOf("chapter-title", "chaptertitle", "title", "heading") } -> 2
+                        classAttr.any { it.lowercase(Locale.ROOT) in setOf("chapter-heading", "chapterhead") } -> 1
+                        classAttr.any { it.lowercase(Locale.ROOT) in setOf("subtitle", "sub-title", "section-title") } -> 3
+                        else -> null
+                    }
+                    val semanticHeadingLevel = when {
+                        name in HEADING_TAGS -> name.substring(1).toIntOrNull()
+                        roleAttr == "heading" -> (attrMap["aria-level"]?.toIntOrNull() ?: 2).coerceIn(1, 6)
+                        else -> classHeadingLevel
+                    }
+                    val styleTag = semanticHeadingLevel?.let { "h$it" } ?: name
+                    activeBlockTag = styleTag
                     val htmlAlign = parseHtmlAlign(attrs?.getValue("align"))
-                    val base = defaultStyleForTag(name).let { b ->
+                    val base = defaultStyleForTag(styleTag).let { b ->
                         when {
                             htmlAlign != null -> b.copy(textAlign = htmlAlign)
                             centerDepth > 0 -> b.copy(textAlign = TextAlignMode.CENTER)
                             else -> b
                         }
                     }
-                    val cascadeDecls = if (name in HEADING_TAGS && "font-size" !in ownDecls) {
+                    val cascadeDecls = if (styleTag in HEADING_TAGS && "font-size" !in ownDecls) {
                         resolvedDecls.filterKeys { it != "font-size" }
                     } else {
                         resolvedDecls
@@ -2245,32 +2327,37 @@ internal object ChapterXhtmlParser {
                 val blockId = "c$chapterIndex-b${blockCounter++}"
                 val anchors = activeAnchors.toSet()
                 activeAnchors.clear()
+                val resolvedBlockStyle = if (footnoteCaptureDepth > 0) {
+                    activeBlockStyle.copy(
+                        fontSizeScale = activeBlockStyle.fontSizeScale.coerceAtMost(StylePolicy.FOOTNOTE_SCALE)
+                    )
+                } else activeBlockStyle
 
                 val block: EpubBlock = when {
                     tag in HEADING_TAGS -> {
                         val level = tag.substring(1).toIntOrNull() ?: 1
                         if (firstHeading == null && activeCell == null) firstHeading = text
-                        EpubBlock.Heading(blockId, level, text, spans, activeBlockStyle, anchors, charOffset)
+                        EpubBlock.Heading(blockId, level, text, spans, resolvedBlockStyle, anchors, charOffset)
                     }
-                    tag == "blockquote" || activeBlockStyle.quoteDepth > 0 -> {
-                        EpubBlock.BlockQuote(blockId, text, spans, activeBlockStyle, anchors, charOffset)
+                    tag == "blockquote" || resolvedBlockStyle.quoteDepth > 0 -> {
+                        EpubBlock.BlockQuote(blockId, text, spans, resolvedBlockStyle, anchors, charOffset)
                     }
                     tag == "li" || pendingListMarker != null -> {
                         val markerPair = pendingListMarker
                         pendingListMarker = null
                         val depth = markerPair?.second ?: (listCounters.size - 1).coerceAtLeast(0)
-                        val marker = markerPair?.first ?: formatListMarker(listCounters.lastOrNull(), activeBlockStyle.listStyleType, depth)
-                        EpubBlock.ListItem(blockId, marker, text, spans, depth, activeBlockStyle, anchors, charOffset)
+                        val marker = markerPair?.first ?: formatListMarker(listCounters.lastOrNull(), resolvedBlockStyle.listStyleType, depth)
+                        EpubBlock.ListItem(blockId, marker, text, spans, depth, resolvedBlockStyle, anchors, charOffset)
                     }
                     tag == "pre" -> {
-                        EpubBlock.Preformatted(blockId, text, activeBlockStyle, anchors, charOffset)
+                        EpubBlock.Preformatted(blockId, text, resolvedBlockStyle, anchors, charOffset)
                     }
                     else -> {
                         EpubBlock.Paragraph(
                             id = blockId,
                             text = text,
                             spans = spans,
-                            style = activeBlockStyle,
+                            style = resolvedBlockStyle,
                             anchorIds = anchors,
                             charOffset = charOffset,
                             isCaption = currentBlockIsCaption || tag == "figcaption"
@@ -2302,15 +2389,27 @@ internal object ChapterXhtmlParser {
             activeBlockStyle = activeCell?.style ?: BlockStyle()
         }
 
-        private fun isInlineImage(attrs: Attributes?, decls: Map<String, String>): Boolean {
+        private fun isInlineImage(
+            attrs: Attributes?,
+            decls: Map<String, String>,
+            classes: Set<String>
+        ): Boolean {
             val rawW = (decls["width"] ?: attrs?.getValue("width"))?.trim()?.lowercase(Locale.ROOT)
             val rawH = (decls["height"] ?: attrs?.getValue("height"))?.trim()?.lowercase(Locale.ROOT)
             val wPx = rawW?.removeSuffix("px")?.toFloatOrNull()?.takeIf { rawW.endsWith("px") || rawW.all { c -> c.isDigit() || c == '.' } }
             val hPx = rawH?.removeSuffix("px")?.toFloatOrNull()?.takeIf { rawH.endsWith("px") || rawH.all { c -> c.isDigit() || c == '.' } }
             val wEm = rawW?.removeSuffix("em")?.toFloatOrNull()?.takeIf { rawW.endsWith("em") }
             val hEm = rawH?.removeSuffix("em")?.toFloatOrNull()?.takeIf { rawH.endsWith("em") }
-            return (wPx != null && wPx <= 64f) || (hPx != null && hPx <= 64f) ||
-                (wEm != null && wEm <= 4f) || (hEm != null && hEm <= 2.5f)
+            val display = decls["display"]?.trim()?.lowercase(Locale.ROOT)
+            val verticalAlign = decls["vertical-align"]?.trim()?.lowercase(Locale.ROOT)
+            val iconClass = classes.any { rawToken ->
+                val token = rawToken.lowercase(Locale.ROOT)
+                token in setOf("icon", "inline", "symbol", "emoji", "emoticon") ||
+                    token.contains("icon") || token.contains("inline-image") || token.contains("symbol")
+            }
+            return iconClass || display == "inline" || verticalAlign in setOf("middle", "text-top", "text-bottom", "baseline") ||
+                (wPx != null && wPx <= 96f) || (hPx != null && hPx <= 96f) ||
+                (wEm != null && wEm <= 6f) || (hEm != null && hEm <= 3.5f)
         }
 
         private fun parseInlineImageSizeEm(
@@ -2321,8 +2420,20 @@ internal object ChapterXhtmlParser {
             if (isFootnoteIcon) return 0.95f to 0.95f
             val rawW = (decls["width"] ?: attrs?.getValue("width"))?.trim()?.lowercase(Locale.ROOT)
             val rawH = (decls["height"] ?: attrs?.getValue("height"))?.trim()?.lowercase(Locale.ROOT)
-            val wEm = rawW?.let(CssStylesheet::parseEm)?.coerceIn(0.4f, 4.0f)
-            val hEm = rawH?.let(CssStylesheet::parseEm)?.coerceIn(0.4f, 2.5f)
+            fun dimensionEm(raw: String?, maxEm: Float): Float? {
+                if (raw.isNullOrBlank() || raw == "auto") return null
+                val value = when {
+                    raw.endsWith("px") -> raw.removeSuffix("px").toFloatOrNull()?.div(16f)
+                    raw.endsWith("pt") -> raw.removeSuffix("pt").toFloatOrNull()?.div(12f)
+                    raw.endsWith("em") || raw.endsWith("rem") -> CssStylesheet.parseEm(raw)
+                    raw.endsWith("%") -> raw.removeSuffix("%").toFloatOrNull()?.div(100f)
+                    // Unitless HTML width/height attributes are CSS pixels, not em values.
+                    else -> raw.toFloatOrNull()?.div(16f)
+                }
+                return value?.takeIf { it > 0f }?.coerceIn(0.4f, maxEm)
+            }
+            val wEm = dimensionEm(rawW, 4.0f)
+            val hEm = dimensionEm(rawH, 2.5f)
             return wEm to hEm
         }
 

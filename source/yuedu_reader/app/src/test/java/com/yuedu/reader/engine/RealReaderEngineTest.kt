@@ -697,6 +697,111 @@ class RealReaderEngineTest {
     }
 
     @Test
+    fun duplicatedLeadingLinkedTocIsRemovedButBodyIsKept() {
+        val heading = EpubBlock.Heading(id = "toc-title", level = 1, text = "Contents", charOffset = 0)
+        var offset = heading.codePointLength
+        val rows = (1..5).map { index ->
+            val text = "Chapter $index"
+            EpubBlock.Paragraph(
+                id = "toc-$index",
+                text = text,
+                spans = listOf(InlineSpan(start = 0, end = text.length, href = "chapter$index.xhtml")),
+                charOffset = offset
+            ).also { offset += it.codePointLength }
+        }
+        val blocks = listOf(heading) + rows + EpubBlock.Paragraph(id = "body", text = "Actual body", charOffset = offset)
+        val stripped = ChapterXhtmlParser.stripLeadingToc(blocks)
+        assertEquals(listOf("Actual body"), stripped.map { it.plainText })
+        assertEquals(0, stripped.first().charOffset)
+    }
+
+    @Test
+    fun semanticTocNavigationIsNotRenderedInsideChapterBody() {
+        val xhtml = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<body><nav epub:type="toc"><ol><li><a href="chapter1.xhtml">Contents entry</a></li></ol></nav>
+<p>Actual chapter text</p></body></html>"""
+        val parsed = ChapterXhtmlParser.parse(
+            xhtml = xhtml,
+            chapterBase = "OEBPS",
+            chapterIndex = 0,
+            stylesheet = CssStylesheet(),
+            readCss = { null },
+            resolveImagePath = { null }
+        )
+        assertTrue(parsed.blocks.any { it.plainText == "Actual chapter text" })
+        assertTrue(parsed.blocks.none { it.plainText.contains("Contents entry") })
+    }
+
+    @Test
+    fun inlineIconImageIsKeptInsideParagraphText() {
+        val xhtml = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><body>
+<p>Before <img class="icon" src="icon.png" width="20" height="20" alt="icon"/> after</p>
+</body></html>"""
+        val parsed = ChapterXhtmlParser.parse(
+            xhtml = xhtml,
+            chapterBase = "OEBPS",
+            chapterIndex = 0,
+            stylesheet = CssStylesheet(),
+            readCss = { null },
+            resolveImagePath = { "OEBPS/icon.png" }
+        )
+        val paragraph = parsed.blocks.filterIsInstance<EpubBlock.Paragraph>().first()
+        assertTrue(paragraph.text.contains('\uFFFC'))
+        val iconSpan = paragraph.spans.firstOrNull { it.inlineImagePath == "OEBPS/icon.png" }
+        assertNotNull(iconSpan)
+        assertEquals(1.25f, iconSpan!!.imageWidthEm ?: 0f, 0.01f)
+        assertEquals(1.25f, iconSpan.imageHeightEm ?: 0f, 0.01f)
+    }
+
+    @Test
+    fun footnoteTextUsesRelativeBodyTypographyScale() {
+        val xhtml = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<body><aside id="fn1" epub:type="footnote"><p>Footnote content</p></aside><p>Body content</p></body></html>"""
+        val parsed = ChapterXhtmlParser.parse(
+            xhtml = xhtml,
+            chapterBase = "OEBPS",
+            chapterIndex = 0,
+            stylesheet = CssStylesheet(),
+            readCss = { null },
+            resolveImagePath = { null }
+        )
+        val footnote = parsed.footnotes["fn1"]?.firstOrNull() as? EpubBlock.Paragraph
+        assertNotNull(footnote)
+        assertEquals(StylePolicy.FOOTNOTE_SCALE, footnote!!.style.fontSizeScale, 0.01f)
+    }
+
+    @Test
+    fun titleClassIsRecognizedAsSemanticHeading() {
+        val xhtml = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><body>
+<p class="chapter-title">A chapter title</p><p>Body text</p>
+</body></html>"""
+        val parsed = ChapterXhtmlParser.parse(
+            xhtml = xhtml,
+            chapterBase = "OEBPS",
+            chapterIndex = 0,
+            stylesheet = CssStylesheet(),
+            readCss = { null },
+            resolveImagePath = { null }
+        )
+        val heading = parsed.blocks.firstOrNull() as? EpubBlock.Heading
+        assertNotNull(heading)
+        assertEquals(2, heading!!.level)
+    }
+
+    @Test
+    fun semanticHeadingUsesStandardBodyRelativeScale() {
+        val heading = EpubBlock.Heading(id = "h1", level = 1, text = "Chapter")
+        val resolved = StylePolicy.apply(heading.style, heading, BookContext())
+        assertEquals(StylePolicy.HEADING_1_SCALE, resolved.fontSizeScale, 0.01f)
+        val body = EpubBlock.Paragraph(id = "p1", text = "Body")
+        assertEquals(1f, StylePolicy.apply(body.style, body, BookContext()).fontSizeScale, 0.01f)
+    }
+
+    @Test
     fun inlineFontSizeIsNotDoubleMultiplied() {
         val xhtml = """<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml"><body>

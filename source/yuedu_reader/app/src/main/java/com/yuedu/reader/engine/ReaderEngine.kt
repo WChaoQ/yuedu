@@ -121,7 +121,7 @@ data class ReaderPreferences(
     val verticalMarginDp: Float = 32f,
     val topMarginDp: Float = 28f,
     val bottomMarginDp: Float = 24f,
-    val isVerticalScroll: Boolean = false,
+    val isVerticalScroll: Boolean = true,
     val isDualPage: Boolean = false,
     val longPressSelect: Boolean = true,
     val fontKey: String = FONT_SERIF,
@@ -259,6 +259,7 @@ interface BookSession : AutoCloseable {
         }.getOrElse { NavResult.Failed(it.message ?: "TOC navigation failed") }
 
     fun goTo(locator: Locator, userInitiated: Boolean = true)
+    fun openLink(href: String, chapterIndex: Int) {}
     fun goToTocItem(tocItem: TocItem)
     fun nextPage()
     fun previousPage()
@@ -277,7 +278,7 @@ interface BookSession : AutoCloseable {
     fun updateSelection(chapterIndex: Int, startOffsetCp: Int, endOffsetCp: Int) {}
     fun clearSelection()
     fun sentences(from: Locator): Flow<Sentence>
-    fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? = null
+    suspend fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? = null
 }
 
 fun interface BookSessionFactory {

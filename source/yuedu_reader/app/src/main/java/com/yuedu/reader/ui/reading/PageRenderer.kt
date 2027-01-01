@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -97,6 +98,7 @@ fun ReaderPageView(
     val selection by session.selection.collectAsState()
     val density = LocalDensity.current
     val painter = remember { DisplayListPainter() }
+    var tableScrollRevision by remember { mutableIntStateOf(0) }
     val bitmapCache = remember(session.bookId) {
         val maxBytes = (24 * 1024 * 1024)
         object : LruCache<String, Bitmap>(maxBytes) {
@@ -292,11 +294,13 @@ fun ReaderPageView(
                             }
                         }
                         val hDp = with(density) { chunk.fragment.usedHeightPx.toDp() }.coerceAtLeast(16.dp)
+                        val chapterGap = if (chunk.sliceIndex == 0 && chunk.chapterIndex > 0) 24.dp else 0.dp
                         val handleHitPx = with(density) { 28.dp.toPx() }
                         Canvas(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .graphicsLayer()
+                                .padding(top = chapterGap)
                                 .height(hDp)
                                 .onGloballyPositioned { coords ->
                                     val pos = coords.positionInParent()
@@ -304,10 +308,25 @@ fun ReaderPageView(
                                     chunkLeftInViewport[chunk.key] = (fullWidthPx - coords.size.width) / 2f
                                 }
                                 .pointerInput(chunk.key, renderState.layoutRevision) {
+                                    detectHorizontalDragGestures(
+                                        onHorizontalDrag = { change, dragAmount ->
+                                            if (painter.scrollTableAt(latestChunk.fragment, change.position.x, change.position.y, dragAmount)) {
+                                                tableScrollRevision++
+                                                change.consume()
+                                            }
+                                        }
+                                    )
+                                }
+                                .pointerInput(chunk.key, renderState.layoutRevision) {
                                     detectTapGestures(
-                                        onTap = {
-                                            if (latestSelection != null) session.clearSelection()
-                                            else latestOnCenterTap()
+                                        onTap = { offset ->
+                                            if (latestSelection != null) {
+                                                session.clearSelection()
+                                            } else {
+                                                val link = findLinkAt(latestChunk.fragment, offset.x, offset.y)
+                                                if (link != null) session.openLink(link.first, link.second)
+                                                else latestOnCenterTap()
+                                            }
                                         },
                                         onLongPress = { offset ->
                                             if (!latestControlsVisible) {
@@ -346,7 +365,9 @@ fun ReaderPageView(
                                     }
                                 }
                         ) {
+                            val observedTableScrollRevision = tableScrollRevision
                             drawIntoCanvas { canvas ->
+                                if (observedTableScrollRevision < 0) return@drawIntoCanvas
                                 painter.drawSelectionHighlights(
                                     canvas = canvas.nativeCanvas,
                                     rects = selGeom.rects,
@@ -578,6 +599,13 @@ fun ReaderPageView(
                                     latestOnFootnoteTap(tappedFootnote.first, tappedFootnote.second, tappedFootnote.third)
                                     return@detectTapGestures
                                 }
+                                val tappedLink = mapOffsetToPage(offset)?.let { (_, frag, localPos) ->
+                                    findLinkAt(frag, localPos.x, localPos.y)
+                                }
+                                if (tappedLink != null) {
+                                    session.openLink(tappedLink.first, tappedLink.second)
+                                    return@detectTapGestures
+                                }
                                 if (offset.x < edgeReservePx) return@detectTapGestures
                                 val ratio = if (size.width > 0) offset.x / size.width.toFloat() else 0.5f
                                 when {
@@ -743,6 +771,40 @@ private fun PageSpreadRow(
             }
         }
     }
+}
+
+private fun findLinkAt(
+    fragment: PageFragmentResult,
+    tapX: Float,
+    tapY: Float
+): Pair<String, Int>? {
+    for (item in fragment.items) {
+        if (item !is DrawItem.TextItem || !item.rect.contains(tapX, tapY)) continue
+        val text = item.text
+        if (text.isEmpty()) continue
+        val positions = item.charPositions
+        var charIndex = 0
+        if (positions.size >= text.length) {
+            var best = Float.MAX_VALUE
+            for (i in 0 until text.length) {
+                val left = positions[i]
+                val right = positions.getOrElse(i + 1) { left + item.fontSizePx * 0.5f }
+                val distance = when {
+                    tapX < left -> left - tapX
+                    tapX > right -> tapX - right
+                    else -> 0f
+                }
+                if (distance < best) {
+                    best = distance
+                    charIndex = i
+                }
+            }
+        }
+        val href = item.spans.firstOrNull { charIndex in it.start until it.end }
+            ?.href?.takeIf { it.isNotBlank() } ?: continue
+        return href to item.chapterIndex
+    }
+    return null
 }
 
 private fun findFootnoteAt(

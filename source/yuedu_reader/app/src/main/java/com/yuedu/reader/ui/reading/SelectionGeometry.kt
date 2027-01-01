@@ -60,9 +60,9 @@ internal fun computePageSelectionGeometry(
         val left = if (startUtf16 in positions.indices) positions[startUtf16] else item.x
         val right = when {
             endUtf16 in positions.indices -> positions[endUtf16]
-            positions.isNotEmpty() -> positions.last()
+            positions.isNotEmpty() -> item.rect.right
             else -> item.rect.right
-        }.coerceAtLeast(left + 2f)
+        }.coerceIn(left + 2f, item.rect.right.coerceAtLeast(left + 2f))
 
         val rect = FloatRect(left, item.rect.top, right, item.rect.bottom)
         rects += rect

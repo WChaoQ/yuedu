@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
@@ -11,7 +12,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.CompositionLocalProvider
 import com.yuedu.reader.ui.theme.LocalSharedTransitionScope
@@ -224,8 +227,8 @@ fun YueduAppScreen(
                                         val involvesReading = from == Screen.READING || to == Screen.READING
                                         when {
                                             isTabSwitch || involvesSharedCover || involvesReading -> {
-                                                fadeIn(YueduMotion.emphasizedEnter(YueduMotion.CrossfadeMs)) togetherWith
-                                                    fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs))
+                                                fadeIn(YueduMotion.emphasizedEnter(if (involvesReading) 520 else YueduMotion.CrossfadeMs)) togetherWith
+                                                    fadeOut(YueduMotion.emphasizedExit(if (involvesReading) 480 else YueduMotion.ScreenExitMs))
                                             }
                                             else -> {
                                                 (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +
@@ -242,8 +245,8 @@ fun YueduAppScreen(
                                         val involvesReading = from == Screen.READING || to == Screen.READING
                                         when {
                                             involvesSharedCover || involvesReading -> {
-                                                fadeIn(YueduMotion.emphasizedEnter(YueduMotion.CrossfadeMs)) togetherWith
-                                                    fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs))
+                                                fadeIn(YueduMotion.emphasizedEnter(if (involvesReading) 520 else YueduMotion.CrossfadeMs)) togetherWith
+                                                    fadeOut(YueduMotion.emphasizedExit(if (involvesReading) 480 else YueduMotion.ScreenExitMs))
                                             }
                                             else -> {
                                                 (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +
@@ -260,8 +263,8 @@ fun YueduAppScreen(
                                         val involvesReading = from == Screen.READING || to == Screen.READING
                                         when {
                                             involvesSharedCover || involvesReading -> {
-                                                fadeIn(YueduMotion.emphasizedEnter(YueduMotion.CrossfadeMs)) togetherWith
-                                                    fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs))
+                                                fadeIn(YueduMotion.emphasizedEnter(if (involvesReading) 520 else YueduMotion.CrossfadeMs)) togetherWith
+                                                    fadeOut(YueduMotion.emphasizedExit(if (involvesReading) 480 else YueduMotion.ScreenExitMs))
                                             }
                                             else -> {
                                                 (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +
@@ -282,7 +285,17 @@ fun YueduAppScreen(
                                 )
                             }
                         }
-                        if (showBottomBar) YueduBottomNavigationBar(state, actions)
+                    }
+
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showBottomBar,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        enter = fadeIn(YueduMotion.emphasizedEnter(360)) +
+                            slideInVertically(YueduMotion.slideOffsetEnter(360)) { it / 2 },
+                        exit = fadeOut(YueduMotion.emphasizedExit(300)) +
+                            slideOutVertically(YueduMotion.slideOffsetExit(300)) { it / 2 }
+                    ) {
+                        YueduBottomNavigationBar(state, actions)
                     }
 
                     OverlayHost(state, actions)

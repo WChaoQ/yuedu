@@ -37,6 +37,20 @@ internal class DisplayListPainter {
     private val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val handlePath = Path()
     private val tempRect = RectF()
+    private val tableScrollOffsets = HashMap<String, Float>()
+
+    fun scrollTableAt(fragment: PageFragmentResult, x: Float, y: Float, deltaX: Float): Boolean {
+        val table = fragment.items.filterIsInstance<DrawItem.ScrollTable>()
+            .lastOrNull { it.rect.contains(x, y) && it.contentWidth > it.rect.width + 1f }
+            ?: return false
+        val maxOffset = (table.contentWidth - table.rect.width).coerceAtLeast(0f)
+        val old = tableScrollOffsets[table.tableBlockId] ?: 0f
+        val next = (old - deltaX).coerceIn(0f, maxOffset)
+        if (kotlin.math.abs(next - old) < 0.5f) return false
+        tableScrollOffsets[table.tableBlockId] = next
+        return true
+    }
+
 
     fun drawSelectionHighlights(
         canvas: android.graphics.Canvas,
@@ -69,9 +83,9 @@ internal class DisplayListPainter {
             shapePaint.strokeWidth = strokeW
             canvas.drawLine(p.x, p.y - 22f * density, p.x, p.y, shapePaint)
             handlePath.reset()
-            handlePath.addCircle(p.x - radius * 0.85f, p.y + radius, radius, Path.Direction.CW)
+            handlePath.addCircle(p.x, p.y + radius, radius, Path.Direction.CW)
             handlePath.moveTo(p.x, p.y)
-            handlePath.lineTo(p.x - radius * 0.85f, p.y + radius * 0.1f)
+            handlePath.lineTo(p.x, p.y + radius * 0.1f)
             handlePath.lineTo(p.x, p.y + radius)
             handlePath.close()
             canvas.drawPath(handlePath, shapePaint)
@@ -80,9 +94,9 @@ internal class DisplayListPainter {
             shapePaint.strokeWidth = strokeW
             canvas.drawLine(p.x, p.y - 22f * density, p.x, p.y, shapePaint)
             handlePath.reset()
-            handlePath.addCircle(p.x + radius * 0.85f, p.y + radius, radius, Path.Direction.CW)
+            handlePath.addCircle(p.x, p.y + radius, radius, Path.Direction.CW)
             handlePath.moveTo(p.x, p.y)
-            handlePath.lineTo(p.x + radius * 0.85f, p.y + radius * 0.1f)
+            handlePath.lineTo(p.x, p.y + radius * 0.1f)
             handlePath.lineTo(p.x, p.y + radius)
             handlePath.close()
             canvas.drawPath(handlePath, shapePaint)
@@ -267,6 +281,9 @@ internal class DisplayListPainter {
                     canvas.save()
                     canvas.clipRect(item.rect.left, item.rect.top, item.rect.right, item.rect.bottom)
                     canvas.translate(item.rect.left, item.rect.top)
+                    val horizontalOffset = (tableScrollOffsets[item.tableBlockId] ?: 0f)
+                        .coerceIn(0f, (item.contentWidth - item.rect.width).coerceAtLeast(0f))
+                    canvas.translate(-horizontalOffset, 0f)
                     drawFragment(
                         canvas = canvas,
                         fragment = PageFragmentResult(item.items, 0, 0, item.rect.height, null),
@@ -295,7 +312,8 @@ internal class DisplayListPainter {
         val backgroundArgb: Long? = null,
         val letterSpacingEm: Float = 0f,
         val smallCaps: Boolean = false,
-        val textTransform: String? = null
+        val textTransform: String? = null,
+        val isLink: Boolean = false
     )
 
     private fun resolveStyleAt(
@@ -344,14 +362,13 @@ internal class DisplayListPainter {
         }
         val colorInt = when {
             overrideColor != null -> palette.resolve(InkColor.Book(overrideColor, on = bgArgb), isForeground = true)
-            isLink -> palette.colorFor(ColorRole.LINK)
             else -> baseTextColor
         }
         return ResolvedCharStyle(
             bold = bold,
             italic = italic,
             mono = mono,
-            underline = underline || isLink,
+            underline = underline && !isLink,
             strikethrough = strikethrough,
             isSup = isSup,
             isSub = isSub,
@@ -360,7 +377,8 @@ internal class DisplayListPainter {
             backgroundArgb = bgArgb,
             letterSpacingEm = letterSpacingEm,
             smallCaps = smallCaps,
-            textTransform = textTransform
+            textTransform = textTransform,
+            isLink = isLink
         )
     }
 
