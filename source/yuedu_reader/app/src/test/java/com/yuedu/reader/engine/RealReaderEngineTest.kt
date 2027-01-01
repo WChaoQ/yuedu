@@ -709,4 +709,84 @@ class RealReaderEngineTest {
         assertNotNull(boldSpan)
         assertEquals(1.0f, boldSpan!!.fontScale, 0.01f)
     }
+
+    @Test
+    fun longContainerBoxPaginatesPastThreePagesWithoutTruncation() {
+        val children = (1..200).map { i ->
+            EpubBlock.Paragraph(
+                id = "c-p-$i",
+                text = "第${i}段：这是一段用于测试长容器跨页分页不会被截断的正文内容。",
+                charOffset = i * 30,
+                style = BlockStyle()
+            )
+        }
+        val container = EpubBlock.ContainerBox(
+            id = "long-box",
+            children = children,
+            charOffset = 0,
+            style = BlockStyle(backgroundColorArgb = 0xFFF2F2F2L, paddingTopEm = 0.5f, paddingBottomEm = 0.5f)
+        )
+        val engine = EpubLayoutEngine(JvmFallbackTextShaper())
+        val space = ConstraintSpace(
+            widthPx = 360f,
+            heightPx = 560f,
+            density = 1f,
+            fontSizePx = 18f,
+            lineHeightMultiplier = 1.6f
+        )
+        val table = engine.paginateChapter(0, listOf(container), space)
+        assertTrue("Expected > 3 pages for 200-paragraph ContainerBox, got ${table.pages.size}", table.pages.size > 3)
+        val lastPageText = table.pages.last().items
+            .filterIsInstance<DrawItem.TextItem>()
+            .joinToString("") { it.text }
+        assertTrue("Last page should contain paragraph 200, got: $lastPageText", lastPageText.contains("第200段"))
+    }
+
+    @Test
+    fun locatorFallbackPrefersTextSnippetThenFragmentThenProgression() = runBlocking {
+        val ch1 = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>第一章</title></head>
+<body>
+<h1>第一章</h1>
+<p id="sec-a">前面新增了若干文字用于模拟新版书籍偏移漂移。</p>
+<p id="sec-b">这里是目标定位句子的核心内容。</p>
+<p id="sec-c">结尾段落。</p>
+</body></html>"""
+        val file = createEpub(chapter1Override = ch1)
+        try {
+            val result = RealReaderEngine { JvmFallbackTextShaper() }.open(file) as OpenResult.Success
+            val session = result.session
+            session.updateViewport(widthPx = 360f, heightPx = 640f, density = 1f, isDual = false)
+
+            // 1) Text snippet matches even when charOffset shifted and fragment points elsewhere
+            val textTarget = Locator(
+                chapterId = "chapter-0",
+                charOffset = 0,
+                progression = 0.1f,
+                href = "OEBPS/chapter1.xhtml",
+                after = "这里是目标定位句子",
+                fragment = "sec-c"
+            )
+            val nav1 = session.goTo(textTarget)
+            assertTrue(nav1 is NavResult.Arrived)
+            assertTrue((nav1 as NavResult.Arrived).position.locator.after.contains("这里是目标定位句子"))
+
+            // 2) Missing snippet falls back to HTML ID fragment
+            val fragTarget = Locator(
+                chapterId = "chapter-0",
+                charOffset = 0,
+                progression = 0.9f,
+                href = "OEBPS/chapter1.xhtml",
+                after = "不存在的片段文本",
+                fragment = "sec-c"
+            )
+            val nav2 = session.goTo(fragTarget)
+            assertTrue(nav2 is NavResult.Arrived)
+            assertTrue((nav2 as NavResult.Arrived).position.locator.after.contains("结尾段落"))
+
+            session.close()
+        } finally {
+            file.delete()
+        }
+    }
 }

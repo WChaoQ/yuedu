@@ -118,7 +118,8 @@ class WebDavSyncEngine(
             var skipIfMatch = false
             var merged = local
             for (attempt in 0 until MAX_SYNC_ATTEMPTS) {
-                val (remote, fetchedEtag) = fetchRemoteSnapshot(config)
+                val (remotePair, remoteRawJson) = fetchRemoteSnapshotWithRaw(config)
+                val (remote, fetchedEtag) = remotePair
                 if (remote != null && remote.schemaVersion > SyncSnapshot.CURRENT_SCHEMA_VERSION) {
                     return@withContext WebDavSyncResult.VersionTooOld
                 }
@@ -127,17 +128,23 @@ class WebDavSyncEngine(
                 } else {
                     local
                 }
+                val isCreate = remote == null
                 // Never send a stale local ETag when the remote file is missing (404).
-                // Also skip If-Match when the server returned a weak ETag (W/"...") or
-                // repeatedly rejected the exact same strong ETag with HTTP 412 (server/proxy quirk).
+                // On initial create use If-None-Match: *.
+                // Before falling back without If-Match after repeated HTTP 412 on the same strong ETag,
+                // save a remote backup copy so another client's data is never silently lost.
                 val strongFetched = fetchedEtag?.takeIf(::isStrongEtag)
                 val sameRejectedEtag = strongFetched != null && strongFetched == lastConflictEtag
+                val fallbackOverwrite = !isCreate && (skipIfMatch || sameRejectedEtag)
+                if (fallbackOverwrite && !remoteRawJson.isNullOrBlank()) {
+                    backupRemoteSnapshot(config, remoteRawJson)
+                }
                 val etagToMatch = when {
-                    remote == null -> null
-                    skipIfMatch || sameRejectedEtag -> null
+                    isCreate -> null
+                    fallbackOverwrite -> null
                     else -> strongFetched
                 }
-                val uploadRes = uploadRemoteSnapshot(config, merged, etagToMatch)
+                val uploadRes = uploadRemoteSnapshot(config, merged, etagToMatch, isCreate = isCreate)
                 when (uploadRes) {
                     is UploadSnapshotResult.Ok -> {
                         val savedEtag = uploadRes.etag?.takeIf(::isStrongEtag)
@@ -227,9 +234,13 @@ class WebDavSyncEngine(
                     throw HttpStatusException(resp.code)
                 }
                 val body = resp.body ?: throw IOException("Empty response body")
-                val total = body.contentLength().coerceAtLeast(1L)
+                val contentLength = body.contentLength()
+                val hasKnownLength = contentLength > 0L
                 var downloaded = 0L
-                var lastEmitted = -1
+                var lastEmitted = Int.MIN_VALUE
+                if (!hasKnownLength) {
+                    emit(-1)
+                }
                 body.byteStream().use { input ->
                     tempFile.outputStream().use { output ->
                         val buf = ByteArray(16 * 1024)
@@ -238,13 +249,21 @@ class WebDavSyncEngine(
                             if (read < 0) break
                             output.write(buf, 0, read)
                             downloaded += read
-                            val pct = ((downloaded * 100L) / total).toInt().coerceIn(0, 99)
-                            if (pct >= lastEmitted + 5) {
-                                emit(pct)
-                                lastEmitted = pct
+                            if (hasKnownLength) {
+                                val pct = ((downloaded * 100L) / contentLength).toInt().coerceIn(0, 99)
+                                if (lastEmitted == Int.MIN_VALUE || pct >= lastEmitted + 5) {
+                                    emit(pct)
+                                    lastEmitted = pct
+                                }
                             }
                         }
                     }
+                }
+            }
+            if (sha256.isNotBlank() && sha256.length == 64 && sha256.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+                val actualHash = sha256Hex(tempFile)
+                if (!actualHash.equals(sha256, ignoreCase = true)) {
+                    throw IOException("下载文件校验失败（SHA-256 不匹配）")
                 }
             }
             if (!tempFile.renameTo(targetFile)) {
@@ -287,7 +306,7 @@ class WebDavSyncEngine(
         }.getOrDefault(false)
     }
 
-    private fun fetchRemoteSnapshot(config: WebDavConfig): Pair<SyncSnapshot?, String?> {
+    private fun fetchRemoteSnapshotWithRaw(config: WebDavConfig): Pair<Pair<SyncSnapshot?, String?>, String?> {
         val endpoint = "${config.normalizedBaseUrl}/$REMOTE_STATE_PATH"
         val request = Request.Builder()
             .url(endpoint)
@@ -298,14 +317,27 @@ class WebDavSyncEngine(
             .build()
         client.newCall(request).execute().use { resp ->
             return when (resp.code) {
-                404 -> null to null
+                404 -> (null to null) to null
                 in 200..299 -> {
                     val etag = resp.header("ETag")
                     val text = resp.body?.string().orEmpty()
-                    deserializeSnapshot(text) to etag
+                    (deserializeSnapshot(text) to etag) to text
                 }
                 else -> throw HttpStatusException(resp.code)
             }
+        }
+    }
+
+    private fun backupRemoteSnapshot(config: WebDavConfig, rawJson: String) {
+        val backupPath = "yuedu/sync_state.backup.${System.currentTimeMillis()}.json"
+        val endpoint = "${config.normalizedBaseUrl}/$backupPath"
+        runCatching {
+            val request = Request.Builder()
+                .url(endpoint)
+                .put(rawJson.toByteArray(Charsets.UTF_8).toRequestBody(JSON_MEDIA_TYPE))
+                .header("Authorization", authHeader(config.user, config.password))
+                .build()
+            client.newCall(request).execute().use { /* best-effort backup */ }
         }
     }
 
@@ -317,7 +349,8 @@ class WebDavSyncEngine(
     private fun uploadRemoteSnapshot(
         config: WebDavConfig,
         snapshot: SyncSnapshot,
-        ifMatchEtag: String?
+        ifMatchEtag: String?,
+        isCreate: Boolean = false
     ): UploadSnapshotResult {
         val payload = serializeSnapshot(snapshot).toByteArray(Charsets.UTF_8)
         val endpoint = "${config.normalizedBaseUrl}/$REMOTE_STATE_PATH"
@@ -325,8 +358,9 @@ class WebDavSyncEngine(
             .url(endpoint)
             .put(payload.toRequestBody(JSON_MEDIA_TYPE))
             .header("Authorization", authHeader(config.user, config.password))
-        if (isStrongEtag(ifMatchEtag)) {
-            builder.header("If-Match", ifMatchEtag!!.trim())
+        when {
+            isCreate -> builder.header("If-None-Match", "*")
+            isStrongEtag(ifMatchEtag) -> builder.header("If-Match", ifMatchEtag!!.trim())
         }
         client.newCall(builder.build()).execute().use { resp ->
             return when (resp.code) {
@@ -410,6 +444,7 @@ class WebDavSyncEngine(
                         put("locator", b.locator?.serialize().orEmpty())
                         put("addedAt", b.addedAt)
                         put("updatedAt", b.updatedAt)
+                        put("progressUpdatedAt", b.progressUpdatedAt)
                     }
                 )
             }
@@ -465,7 +500,12 @@ class WebDavSyncEngine(
                         status = status,
                         locator = Locator.deserialize(o.optString("locator").takeIf(String::isNotBlank)),
                         updatedAt = o.optLong("updatedAt", 0L),
-                        addedAt = if (o.has("addedAt")) o.optLong("addedAt", o.optLong("updatedAt", 0L)) else o.optLong("updatedAt", 0L)
+                        addedAt = if (o.has("addedAt")) o.optLong("addedAt", o.optLong("updatedAt", 0L)) else o.optLong("updatedAt", 0L),
+                        progressUpdatedAt = if (o.has("progressUpdatedAt")) {
+                            o.optLong("progressUpdatedAt", 0L)
+                        } else {
+                            if (o.optInt("progressPct", 0) > 0) o.optLong("updatedAt", 0L) else 0L
+                        }
                     )
                 }
             }

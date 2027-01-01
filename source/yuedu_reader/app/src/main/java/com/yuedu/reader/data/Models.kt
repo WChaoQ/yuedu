@@ -93,6 +93,13 @@ sealed interface OverlayState {
     data object FilePicker : OverlayState
     data object Importing : OverlayState
     data object ImportResult : OverlayState
+    data class Footnote(val title: String, val content: String) : OverlayState
+    data class RemoteProgressConfirm(
+        val bookId: String,
+        val bookTitle: String,
+        val localProgressPct: Int,
+        val remoteProgressPct: Int
+    ) : OverlayState
     data class RadioPicker(
         val key: String,
         val titleRes: Int,

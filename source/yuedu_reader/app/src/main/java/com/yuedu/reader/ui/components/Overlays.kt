@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yuedu.reader.R
 import com.yuedu.reader.data.OverlayState
+import com.yuedu.reader.data.ReaderOptions
 import com.yuedu.reader.data.SyncStatus
 import com.yuedu.reader.ui.ReaderAction
 import com.yuedu.reader.ui.ReaderActions
@@ -195,7 +196,7 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                         value = draftFontSize.toFloat(),
                         onValueChange = { draftFontSize = it.toInt() },
                         onValueChangeFinished = { actions.dispatch(ReaderAction.SetFontSize(draftFontSize)) },
-                        valueRange = 12f..36f,
+                        valueRange = ReaderOptions.FONT_SIZE_MIN_SP.toFloat()..ReaderOptions.FONT_SIZE_MAX_SP.toFloat(),
                         colors = SliderDefaults.colors(thumbColor = c.pri, activeTrackColor = c.pri)
                     )
                     Text(stringResource(R.string.reader_line_height, draftLineHeight), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.on)
@@ -203,7 +204,7 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                         value = draftLineHeight,
                         onValueChange = { draftLineHeight = Math.round(it * 10f) / 10f },
                         onValueChangeFinished = { actions.dispatch(ReaderAction.SetLineHeight(draftLineHeight)) },
-                        valueRange = 1.2f..2.6f,
+                        valueRange = ReaderOptions.LINE_HEIGHT_MIN..ReaderOptions.LINE_HEIGHT_MAX,
                         colors = SliderDefaults.colors(thumbColor = c.pri, activeTrackColor = c.pri)
                     )
                     Spacer(Modifier.height(8.dp))
@@ -284,6 +285,27 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
         is OverlayState.DiscardThoughtConfirm -> CenteredDialog(stringResource(R.string.discard_thought_title), stringResource(R.string.discard), stringResource(R.string.continue_editing), { actions.dispatch(ReaderAction.DiscardThought) }, { actions.dispatch(ReaderAction.SetOverlay(null)) }) { Text(stringResource(R.string.discard_thought_message), fontSize = 14.sp, color = c.variant) }
         is OverlayState.DiscardEditConfirm -> CenteredDialog(stringResource(R.string.discard_edit_title), stringResource(R.string.discard), stringResource(R.string.continue_editing), { actions.dispatch(ReaderAction.DiscardEdit) }, { actions.dispatch(ReaderAction.SetOverlay(null)) }) { Text(stringResource(R.string.discard_edit_message), fontSize = 14.sp, color = c.variant) }
         is OverlayState.LogoutConfirm -> CenteredDialog(stringResource(R.string.logout_sync_title), stringResource(R.string.exit), stringResource(R.string.cancel), { actions.dispatch(ReaderAction.ConfirmLogout) }, { actions.dispatch(ReaderAction.SetOverlay(null)) }) { Text(stringResource(R.string.logout_sync_message), fontSize = 14.sp, color = c.variant) }
+        is OverlayState.Footnote -> {
+            AppModalBottomSheet(onDismiss = { actions.dispatch(ReaderAction.SetOverlay(null)) }) {
+                Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp).verticalScroll(rememberScrollState())) {
+                    Text(ov.title.ifBlank { stringResource(R.string.footnote_title) }, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = c.on, modifier = Modifier.padding(bottom = 12.dp))
+                    Text(ov.content, fontFamily = ReaderFontSerif, fontSize = 15.sp, lineHeight = 25.sp, color = c.on)
+                }
+            }
+        }
+        is OverlayState.RemoteProgressConfirm -> CenteredDialog(
+            title = stringResource(R.string.remote_progress_title),
+            okLabel = stringResource(R.string.jump_to_remote),
+            cancelLabel = stringResource(R.string.keep_local),
+            onOk = { actions.dispatch(ReaderAction.ConfirmRemoteProgressJump(ov.bookId)) },
+            onCancel = { actions.dispatch(ReaderAction.DismissRemoteProgressJump(ov.bookId)) }
+        ) {
+            Text(
+                stringResource(R.string.remote_progress_message, ov.bookTitle, ov.remoteProgressPct, ov.localProgressPct),
+                fontSize = 14.sp,
+                color = c.variant
+            )
+        }
         is OverlayState.RadioPicker -> CenteredDialog(stringResource(ov.titleRes), cancelLabel = stringResource(R.string.cancel), onCancel = { actions.dispatch(ReaderAction.SetOverlay(null)) }) {
             ov.options.forEachIndexed { idx, labelRes ->
                 val on = idx == ov.selectedIndex

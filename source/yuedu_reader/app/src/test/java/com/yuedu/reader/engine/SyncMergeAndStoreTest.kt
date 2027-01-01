@@ -185,4 +185,53 @@ class SyncMergeAndStoreTest {
         assertEquals(1, merged.books.size)
         assertEquals(65, merged.books.first().progressPct)
     }
+
+    @Test
+    fun stateRoundTripPreservesBaseContentHashProgressTimestampAndSyncHashes() {
+        val book = Book(
+            id = "sha-sync-1",
+            title = "同步测试书",
+            author = "作者",
+            status = BookReadingStatus.IN_PROGRESS,
+            progressPct = 42,
+            sizeText = "1.5 MB",
+            description = "",
+            isDownloaded = true,
+            sha256 = "sha-sync-1",
+            addedAt = 1000L,
+            updatedAt = 2000L,
+            progressUpdatedAt = 1800L
+        )
+        val note = ThoughtNote(
+            id = "note-base-1",
+            bookId = "sha-sync-1",
+            time = "2027-01-01",
+            quoteText = "引文",
+            noteText = "批注",
+            updatedAt = 2500L,
+            baseContentHash = "0123456789abcdef"
+        )
+        val original = PersistedAppState(
+            books = listOf(
+                PersistedBookRecord(
+                    book = book,
+                    filePath = "/tmp/book.epub",
+                    sha256 = "sha-sync-1",
+                    addedAt = 1000L,
+                    updatedAt = 2000L,
+                    progressUpdatedAt = 1800L
+                )
+            ),
+            notes = listOf(note),
+            uploadedBookHashes = setOf("sha-sync-1"),
+            deletedRemoteBookHashes = setOf("sha-old-del")
+        )
+        val json = LocalStore.serializeStateJson(original)
+        val restored = LocalStore.parseStateJson(json) as StoreLoadResult.Success
+        assertEquals("0123456789abcdef", restored.state.notes.first().baseContentHash)
+        assertEquals(1800L, restored.state.books.first().progressUpdatedAt)
+        assertEquals(1800L, restored.state.books.first().book.progressUpdatedAt)
+        assertEquals(setOf("sha-sync-1"), restored.state.uploadedBookHashes)
+        assertEquals(setOf("sha-old-del"), restored.state.deletedRemoteBookHashes)
+    }
 }

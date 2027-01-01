@@ -33,9 +33,7 @@ internal class DisplayListPainter {
     private val paintCache = object : LinkedHashMap<Int, TextPaint>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, TextPaint>?): Boolean = size > 64
     }
-    private val typefaceCache = object : LinkedHashMap<String, Typeface>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Typeface>?): Boolean = size > 8
-    }
+
     private val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val handlePath = Path()
     private val tempRect = RectF()
@@ -91,31 +89,8 @@ internal class DisplayListPainter {
         }
     }
 
-    private fun resolveBaseTypeface(monospace: Boolean, fontKey: String, fontFilePath: String?): Typeface {
-        if (monospace) return Typeface.MONOSPACE
-        return when (fontKey) {
-            ReaderPreferences.FONT_SANS -> Typeface.SANS_SERIF
-            ReaderPreferences.FONT_SERIF -> Typeface.SERIF
-            else -> {
-                if (!fontFilePath.isNullOrBlank()) {
-                    typefaceCache.getOrPut(fontFilePath) {
-                        runCatching {
-                            val file = File(fontFilePath)
-                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                                val userFont = android.graphics.fonts.Font.Builder(file).build()
-                                val userFamily = android.graphics.fonts.FontFamily.Builder(userFont).build()
-                                Typeface.CustomFallbackBuilder(userFamily)
-                                    .setSystemFallback("serif")
-                                    .build()
-                            } else {
-                                Typeface.createFromFile(file)
-                            }
-                        }.getOrDefault(Typeface.SERIF)
-                    }
-                } else Typeface.SERIF
-            }
-        }
-    }
+    private fun resolveBaseTypeface(monospace: Boolean, fontKey: String, fontFilePath: String?): Typeface =
+        com.yuedu.reader.engine.TypefaceFactory.resolve(monospace, fontKey, fontFilePath)
 
     private fun paintFor(
         fontKey: String,

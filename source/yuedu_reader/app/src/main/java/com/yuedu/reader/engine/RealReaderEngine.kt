@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -38,8 +39,6 @@ internal class AndroidTextShaper : TextShaper {
 
     private val lock = Any()
     private val cache = LinkedHashMap<PaintKey, TextPaint>(24, 0.75f, true)
-    private val typefaceCache = ConcurrentHashMap<String, Typeface>()
-
     @Volatile
     private var activeFontKey: String = ReaderPreferences.FONT_SERIF
 
@@ -51,21 +50,8 @@ internal class AndroidTextShaper : TextShaper {
         activeFontPath = fontFilePath
     }
 
-    private fun resolveBaseTypeface(monospace: Boolean, fontKey: String, fontFilePath: String?): Typeface {
-        if (monospace) return Typeface.MONOSPACE
-        return when (fontKey) {
-            ReaderPreferences.FONT_SANS -> Typeface.SANS_SERIF
-            ReaderPreferences.FONT_SERIF -> Typeface.SERIF
-            else -> {
-                val path = fontFilePath
-                if (!path.isNullOrBlank()) {
-                    typefaceCache.getOrPut(path) {
-                        runCatching { Typeface.createFromFile(File(path)) }.getOrDefault(Typeface.SERIF)
-                    }
-                } else Typeface.SERIF
-            }
-        }
-    }
+    private fun resolveBaseTypeface(monospace: Boolean, fontKey: String, fontFilePath: String?): Typeface =
+        TypefaceFactory.resolve(monospace, fontKey, fontFilePath)
 
     private fun paintFor(
         fontSizePx: Float,
@@ -227,6 +213,8 @@ private class RealBookSession(
     @Volatile
     private var closed = false
     @Volatile private var currentBookContext: BookContext = BookContext()
+    @Volatile private var baselineComputed = false
+    @Volatile private var layoutThreadId: Long = -1L
 
     // Single-threaded layout executor guarantees cache safety & deterministic pagination.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -320,6 +308,7 @@ private class RealBookSession(
     private val chapterJoinedText = ConcurrentHashMap<Int, String>()
     private val chapterCodePointIndex = ConcurrentHashMap<Int, CodePointIndex>()
     private val chapterBlocksById = ConcurrentHashMap<String, EpubBlock>()
+    private val chapterBlockIds = ConcurrentHashMap<Int, List<String>>()
 
     private val chapterCount: Int get() = lazyArchive.spinePaths.size
 
@@ -342,7 +331,23 @@ private class RealBookSession(
         check(!closed) { "BookSession is already closed" }
     }
 
+    private fun markLayoutThread() {
+        if (layoutThreadId == -1L) {
+            layoutThreadId = Thread.currentThread().id
+        }
+    }
+
+    private fun checkLayoutThread() {
+        val expected = layoutThreadId
+        if (expected != -1L) {
+            check(Thread.currentThread().id == expected) {
+                "loadChapter/cache mutation must run on layoutDispatcher"
+            }
+        }
+    }
+
     private fun loadChapter(chapterIndex: Int): EpubChapter? {
+        checkLayoutThread()
         if (chapterIndex !in 0 until chapterCount) return null
         chapterCache[chapterIndex]?.let { return it }
         val ch = lazyArchive.getOrParseChapter(chapterIndex) ?: return null
@@ -351,7 +356,16 @@ private class RealBookSession(
         val joined = ch.offsetJoinedText
         chapterJoinedText[chapterIndex] = joined
         chapterCodePointIndex[chapterIndex] = CodePointIndex(joined)
-        ch.blocks.forEach { block -> chapterBlocksById[block.id] = block }
+        val ids = ArrayList<String>(ch.blocks.size)
+        ch.blocks.forEach { block ->
+            chapterBlocksById[block.id] = block
+            ids += block.id
+        }
+        chapterBlockIds[chapterIndex] = ids
+        if (!baselineComputed && ch.textLength >= 500) {
+            baselineComputed = true
+            updateBookContextBaseline(listOf(ch))
+        }
         resolveTocFragmentsForChapter(chapterIndex, ch)
         return ch
     }
@@ -457,6 +471,7 @@ private class RealBookSession(
         }
 
         val job = sessionScope.launch {
+            markLayoutThread()
             if (closed || gen != layoutGeneration) return@launch
             val space = buildSpace(desiredKey)
             val ordered = listOf(safeTargetCh) + needWindow.filter { it != safeTargetCh }
@@ -545,6 +560,7 @@ private class RealBookSession(
             }
 
             if (closed || gen != layoutGeneration) return@launch
+            pruneCachesAround(safeTargetCh)
             appliedLayoutKey = desiredKey
             _engineState.value = EngineState.Ready
             publishRenderState(isPaginating = false)
@@ -554,39 +570,72 @@ private class RealBookSession(
         job.invokeOnCompletion { chapterLayoutJobs.remove(safeTargetCh, job) }
     }
 
+    /**
+     * Resolves locator across book editions using Readium's fallback order:
+     * 1. Context text snippet (`before` / `after`)
+     * 2. HTML ID (`fragment`)
+     * 3. Chapter/book `progression`
+     */
     private fun resolvePendingAnchorIfNeeded(chapterIdx: Int) {
         val ch = chapterCache[chapterIdx] ?: return
+        val joined = chapterJoinedText[chapterIdx].orEmpty()
+        val cpIdx = chapterCodePointIndex[chapterIdx]
+
+        // 1. Text snippet match (before/after context)
+        val probeAfter = pendingLocatorAfter.take(12)
+        val probeBefore = anchorBefore.takeLast(12)
+        if (probeAfter.isNotBlank() || probeBefore.isNotBlank()) {
+            val probeUtf16 = cpIdx?.codePointToUtf16(anchorOffsetCp)
+                ?: ChineseTextLayout.codePointToUtf16Index(joined, anchorOffsetCp)
+            var matched = false
+            if (probeAfter.isNotBlank()) {
+                val atOffset = if (probeUtf16 in joined.indices) {
+                    joined.substring(probeUtf16, (probeUtf16 + probeAfter.length).coerceAtMost(joined.length))
+                } else ""
+                if (atOffset == probeAfter) {
+                    matched = true
+                } else {
+                    val foundUtf16 = findClosestIndex(joined, probeAfter, probeUtf16)
+                    if (foundUtf16 >= 0) {
+                        anchorOffsetCp = cpIdx?.utf16ToCodePoint(foundUtf16)
+                            ?: ChineseTextLayout.utf16ToCodePointIndex(joined, foundUtf16)
+                        matched = true
+                    }
+                }
+            }
+            if (!matched && probeBefore.isNotBlank()) {
+                val foundBeforeUtf16 = findClosestIndex(joined, probeBefore, (probeUtf16 - probeBefore.length).coerceAtLeast(0))
+                if (foundBeforeUtf16 >= 0) {
+                    val afterBeforeUtf16 = (foundBeforeUtf16 + probeBefore.length).coerceAtMost(joined.length)
+                    anchorOffsetCp = cpIdx?.utf16ToCodePoint(afterBeforeUtf16)
+                        ?: ChineseTextLayout.utf16ToCodePointIndex(joined, afterBeforeUtf16)
+                    matched = true
+                }
+            }
+            if (matched) {
+                pendingLocatorAfter = ""
+                pendingLocatorProgression = 0f
+                return
+            }
+        }
+
+        // 2. HTML ID fragment match
         if (anchorFragment.isNotBlank()) {
             val block = ch.blocks.firstOrNull { anchorFragment in it.anchorIds }
             if (block != null) {
                 anchorOffsetCp = block.charOffset
+                pendingLocatorAfter = ""
+                pendingLocatorProgression = 0f
+                return
             }
-            pendingLocatorAfter = ""
-            pendingLocatorProgression = 0f
-            return
         }
-        val probeSource = pendingLocatorAfter
-        if (probeSource.isNotBlank()) {
-            val joined = chapterJoinedText[chapterIdx].orEmpty()
-            val probe = probeSource.take(12)
-            val cpIdx = chapterCodePointIndex[chapterIdx]
-            val probeUtf16 = cpIdx?.codePointToUtf16(anchorOffsetCp)
-                ?: ChineseTextLayout.codePointToUtf16Index(joined, anchorOffsetCp)
-            val atOffset = if (probeUtf16 in joined.indices) {
-                joined.substring(probeUtf16, (probeUtf16 + probe.length).coerceAtMost(joined.length))
-            } else ""
-            if (atOffset != probe) {
-                val foundUtf16 = findClosestIndex(joined, probe, probeUtf16)
-                if (foundUtf16 >= 0) {
-                    anchorOffsetCp = cpIdx?.utf16ToCodePoint(foundUtf16)
-                        ?: ChineseTextLayout.utf16ToCodePointIndex(joined, foundUtf16)
-                } else if (pendingLocatorProgression > 0f && anchorOffsetCp > ch.textLength) {
-                    anchorOffsetCp = (ch.textLength * pendingLocatorProgression).toInt().coerceIn(0, ch.textLength)
-                }
-            }
-            pendingLocatorAfter = ""
-            pendingLocatorProgression = 0f
+
+        // 3. Progression fallback
+        if (pendingLocatorProgression > 0f && anchorOffsetCp > ch.textLength) {
+            anchorOffsetCp = (ch.textLength * pendingLocatorProgression).toInt().coerceIn(0, ch.textLength)
         }
+        pendingLocatorAfter = ""
+        pendingLocatorProgression = 0f
     }
 
     private fun computeProgress(chapterIdx: Int, charOffsetCp: Int): Float {
@@ -884,6 +933,7 @@ private class RealBookSession(
         }
 
         return@withLock withContext(layoutDispatcher) {
+            markLayoutThread()
             if (closed) return@withContext NavResult.Failed("会话已关闭")
             val ch = loadChapter(chapter) ?: return@withContext NavResult.Failed("无法解析章节")
             resolvePendingAnchorIfNeeded(chapter)
@@ -1245,7 +1295,7 @@ private class RealBookSession(
                 }
             }
         }
-    }
+    }.flowOn(layoutDispatcher)
 
     override fun close() {
         closed = true
@@ -1260,6 +1310,7 @@ private class RealBookSession(
         chapterJoinedText.clear()
         chapterCodePointIndex.clear()
         chapterBlocksById.clear()
+        chapterBlockIds.clear()
         lazyArchive.close()
         onClosed(bookId)
     }
@@ -1271,7 +1322,7 @@ private class RealBookSession(
     }
 
     /** Resolves a footnote href (same-file `#id` or cross-file `notes.xhtml#n3`). */
-    fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? {
+    override fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? {
         val frag = href.substringAfter('#', "").trim()
         val filePart = href.substringBefore('#', "").trim()
         val targetChapter = if (filePart.isEmpty()) {
@@ -1313,7 +1364,13 @@ private class RealBookSession(
     fun pruneCachesAround(centerChapter: Int, windowRadius: Int = 2) {
         val keepRange = (centerChapter - windowRadius)..(centerChapter + windowRadius)
         chapterCache.keys.filter { it !in keepRange }.forEach { chapterCache.remove(it) }
+        chapterTableCache.keys.filter { it !in keepRange }.forEach { chapterTableCache.remove(it) }
+        scrollSliceCache.keys.filter { it !in keepRange }.forEach { scrollSliceCache.remove(it) }
         chapterJoinedText.keys.filter { it !in keepRange }.forEach { chapterJoinedText.remove(it) }
         chapterCodePointIndex.keys.filter { it !in keepRange }.forEach { chapterCodePointIndex.remove(it) }
+        chapterBlockIds.keys.filter { it !in keepRange }.forEach { prunedCh ->
+            chapterBlockIds.remove(prunedCh)?.forEach { blockId -> chapterBlocksById.remove(blockId) }
+        }
+        lazyArchive.pruneChaptersAround(centerChapter, windowRadius)
     }
 }

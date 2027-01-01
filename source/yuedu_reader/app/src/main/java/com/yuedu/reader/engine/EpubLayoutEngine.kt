@@ -1178,6 +1178,8 @@ class EpubLayoutEngine(
 
                     var curY = blockTop + prePadV
                     val baselineOffset = (lineHeightPx - metrics.lineHeight) / 2f - metrics.ascent
+                    var cpCursorUtf16 = 0
+                    var cpCursorOffset = 0
 
                     for (lIdx in 0 until linesToPlace) {
                         val line = lines[lIdx]
@@ -1266,7 +1268,15 @@ class EpubLayoutEngine(
 
                         val absLineStart = lineOffsetBase + line.startChar
                         val absLineEnd = lineOffsetBase + line.endChar
-                        val sourceOffset = block.charOffset + fullText.codePointCount(0, absLineStart.coerceIn(0, fullText.length))
+                        val clampedLineStart = absLineStart.coerceIn(0, fullText.length)
+                        if (clampedLineStart > cpCursorUtf16) {
+                            cpCursorOffset += fullText.codePointCount(cpCursorUtf16, clampedLineStart)
+                            cpCursorUtf16 = clampedLineStart
+                        } else if (clampedLineStart < cpCursorUtf16) {
+                            cpCursorOffset = fullText.codePointCount(0, clampedLineStart)
+                            cpCursorUtf16 = clampedLineStart
+                        }
+                        val sourceOffset = block.charOffset + cpCursorOffset
                         if (firstOffset < 0) firstOffset = sourceOffset
                         lastOffset = sourceOffset + line.text.codePointCount(0, line.text.length)
                         val lineSpans = sliceSpans(blockSpans(block), absLineStart, absLineEnd, space.themeFgArgb, space.themeBgArgb)
@@ -1333,6 +1343,15 @@ class EpubLayoutEngine(
      * - Breaks each paragraph into lines once via [lineCache] (O(n) instead of O(n²)).
      * - Checks [shouldCancel] on every page boundary so stale jobs stop immediately.
      */
+    /** Returns true iff break token [n] is strictly after [o], recursing into [BreakToken.childToken]. */
+    private fun isAfter(n: BreakToken, o: BreakToken): Boolean {
+        if (n.blockIndex != o.blockIndex) return n.blockIndex > o.blockIndex
+        if (n.charIndex != o.charIndex) return n.charIndex > o.charIndex
+        val nc = n.childToken ?: return false
+        val oc = o.childToken ?: return true
+        return isAfter(nc, oc)
+    }
+
     fun paginateChapter(
         chapterIndex: Int,
         blocks: List<EpubBlock>,
@@ -1354,10 +1373,8 @@ class EpubLayoutEngine(
             pages += page
             val next = page.nextBreakToken
             if (next == null || next == token) break
-            // Strict forward-progress guard instead of arbitrary 2000-page truncation
-            if (next.blockIndex < token.blockIndex ||
-                (next.blockIndex == token.blockIndex && next.charIndex <= token.charIndex)
-            ) break
+            // Strict recursive forward-progress guard (handles ContainerBox childToken)
+            if (!isAfter(next, token)) break
             token = next
         }
         return ChapterLayoutTable(chapterIndex, pages, tokens)

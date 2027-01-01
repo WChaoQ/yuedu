@@ -57,6 +57,7 @@ import com.yuedu.reader.engine.TextSelection
 import kotlin.math.hypot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withContext
 
 private data class PagerSlot(
@@ -88,6 +89,7 @@ fun ReaderPageView(
     controlsVisible: Boolean = false,
     modifier: Modifier = Modifier,
     onSelectionAnchorChanged: (SelectionAnchor?) -> Unit = {},
+    onFootnoteTap: (href: String, chapterIndex: Int, label: String) -> Unit = { _, _, _ -> },
     onCenterTap: () -> Unit
 ) {
     val renderState by session.renderState.collectAsState()
@@ -104,6 +106,7 @@ fun ReaderPageView(
     val pictureCache = remember(session.bookId) { LinkedHashMap<String, Picture>(12, 0.75f, true) }
     val latestControlsVisible by rememberUpdatedState(controlsVisible)
     val latestOnCenterTap by rememberUpdatedState(onCenterTap)
+    val latestOnFootnoteTap by rememberUpdatedState(onFootnoteTap)
     val latestSelection by rememberUpdatedState(selection)
     val latestAnchorCallback by rememberUpdatedState(onSelectionAnchorChanged)
     val latestPalette by rememberUpdatedState(palette)
@@ -434,11 +437,15 @@ fun ReaderPageView(
             }
 
             // Trigger session page turn once pager settles on a neighbor slot.
-            LaunchedEffect(pagerState, slots) {
+            // Keyed only on pagerState with rememberUpdatedState(slots) + drop(1) so slot
+            // updates never re-emit the previous settledPage and trigger a double page turn.
+            val latestSlots by rememberUpdatedState(slots)
+            LaunchedEffect(pagerState) {
                 snapshotFlow { pagerState.settledPage }
                     .distinctUntilChanged()
+                    .drop(1)
                     .collect { settled ->
-                        val slot = slots.getOrNull(settled) ?: return@collect
+                        val slot = latestSlots.getOrNull(settled) ?: return@collect
                         when {
                             slot.isPrev -> session.previousPage()
                             slot.isNext -> session.nextPage()
@@ -562,6 +569,13 @@ fun ReaderPageView(
                                 }
                                 if (latestControlsVisible) {
                                     latestOnCenterTap()
+                                    return@detectTapGestures
+                                }
+                                val tappedFootnote = mapOffsetToPage(offset)?.let { (_, frag, localPos) ->
+                                    findFootnoteAt(frag, localPos.x, localPos.y)
+                                }
+                                if (tappedFootnote != null) {
+                                    latestOnFootnoteTap(tappedFootnote.first, tappedFootnote.second, tappedFootnote.third)
                                     return@detectTapGestures
                                 }
                                 if (offset.x < edgeReservePx) return@detectTapGestures
@@ -729,4 +743,34 @@ private fun PageSpreadRow(
             }
         }
     }
+}
+
+private fun findFootnoteAt(
+    fragment: PageFragmentResult,
+    tapX: Float,
+    tapY: Float
+): Triple<String, Int, String>? {
+    for (item in fragment.items) {
+        if (item !is DrawItem.TextItem || !item.rect.contains(tapX, tapY)) continue
+        val spans = item.spans
+        if (spans.isEmpty()) continue
+        var charIdx = 0
+        for (i in item.text.indices) {
+            if (i + 1 < item.charPositions.size && tapX >= item.charPositions[i] && tapX < item.charPositions[i + 1]) {
+                charIdx = i
+                break
+            }
+            if (i < item.charPositions.size && tapX >= item.charPositions[i]) charIdx = i
+        }
+        val span = spans.firstOrNull { charIdx in it.start until it.end } ?: continue
+        val targetHref = span.href?.takeIf { it.contains('#') }
+            ?: span.footnoteId?.let { "#$it" }
+            ?: continue
+        val label = item.text.substring(
+            span.start.coerceIn(0, item.text.length),
+            span.end.coerceIn(0, item.text.length)
+        ).ifBlank { "脚注" }
+        return Triple(targetHref, item.chapterIndex, label)
+    }
+    return null
 }

@@ -45,6 +45,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -75,10 +76,14 @@ class ReaderViewModel @JvmOverloads constructor(
     private val bookHashes = mutableMapOf<String, String>()
     private val bookLocators = mutableMapOf<String, Locator>()
     private val bookUpdatedAt = mutableMapOf<String, Long>()
+    private val bookProgressUpdatedAt = mutableMapOf<String, Long>()
     private val deletedNoteIds = mutableSetOf<String>()
     private val deletedBookHashes = mutableMapOf<String, Long>()
+    private val uploadedBookHashes = mutableSetOf<String>()
+    private val deletedRemoteBookHashes = mutableSetOf<String>()
+    private val pendingRemoteProgress = mutableMapOf<String, SyncBookItem>()
 
-    private var libLoadState: LibraryLoadState = LibraryLoadState.Ready
+    private var libLoadState: LibraryLoadState = LibraryLoadState.Loading
     private var filter = BookFilter.ALL
     private var searchQuery = ""
     private var selectedBookId = ""
@@ -136,6 +141,7 @@ class ReaderViewModel @JvmOverloads constructor(
     private var autoSyncJob: Job? = null
     private var syncJob: Job? = null
     private var pendingSyncAgain = false
+    private var syncRetryCount = 0
     private val currentBook: Book? get() = books.find { it.id == selectedBookId }
     internal var readerSession: BookSession? = null
         private set
@@ -146,17 +152,28 @@ class ReaderViewModel @JvmOverloads constructor(
     val uiState: StateFlow<ReaderUiState> = _uiState.asStateFlow()
 
     init {
-        restorePersistedState()
         publishUiState()
-        if (hasAccount && switches.autoSync && !isReadOnlyMode) {
-            scheduleAutoSync()
+        viewModelScope.launch {
+            val (loadResult, savedPassword) = withContext(Dispatchers.IO) {
+                val res = repository.loadState()
+                val pw = if (res is StoreLoadResult.Success && res.state.hasAccount) {
+                    repository.loadWebDavPassword()
+                } else ""
+                res to pw
+            }
+            applyRestoredState(loadResult, savedPassword)
+            publishUiState()
+            if (hasAccount && switches.autoSync && !isReadOnlyMode) {
+                scheduleAutoSync()
+            }
         }
     }
 
-    private fun restorePersistedState() {
-        when (val loadResult = repository.loadState()) {
+    private fun applyRestoredState(loadResult: StoreLoadResult, savedPassword: String) {
+        when (loadResult) {
             StoreLoadResult.NoFile -> {
                 isReadOnlyMode = false
+                libLoadState = LibraryLoadState.Ready
             }
             is StoreLoadResult.Corrupt -> {
                 isReadOnlyMode = true
@@ -165,6 +182,7 @@ class ReaderViewModel @JvmOverloads constructor(
             }
             is StoreLoadResult.VersionTooNew -> {
                 isReadOnlyMode = true
+                libLoadState = LibraryLoadState.Ready
                 showSnackRes(R.string.snackbar_state_version_newer)
             }
             is StoreLoadResult.Success -> {
@@ -187,10 +205,13 @@ class ReaderViewModel @JvmOverloads constructor(
                     else bookHashes[hydratedBook.id] = hydratedBook.id
                     rec.locator?.let { bookLocators[hydratedBook.id] = it }
                     bookUpdatedAt[hydratedBook.id] = rec.updatedAt
+                    bookProgressUpdatedAt[hydratedBook.id] = rec.progressUpdatedAt
                 }
                 notes.addAll(persisted.notes)
                 deletedNoteIds.addAll(persisted.deletedNoteIds)
                 deletedBookHashes.putAll(persisted.deletedBookHashes)
+                uploadedBookHashes.addAll(persisted.uploadedBookHashes)
+                deletedRemoteBookHashes.addAll(persisted.deletedRemoteBookHashes)
                 persisted.fonts.forEach { font ->
                     if (File(font.filePath).exists()) {
                         importedFonts += font.name
@@ -200,15 +221,14 @@ class ReaderViewModel @JvmOverloads constructor(
                 readerThemeIndex = persisted.readerThemeIndex
                 effectiveThemeIndex = persisted.readerThemeIndex
                 fontIndex = persisted.fontIndex.coerceIn(0, importedFonts.size + 1)
-                fontSizeSp = persisted.fontSizeSp.coerceIn(14, 26)
-                lineHeightRatio = persisted.lineHeightRatio.coerceIn(1.4f, 2.4f)
+                fontSizeSp = persisted.fontSizeSp.coerceIn(ReaderOptions.FONT_SIZE_MIN_SP, ReaderOptions.FONT_SIZE_MAX_SP)
+                lineHeightRatio = persisted.lineHeightRatio.coerceIn(ReaderOptions.LINE_HEIGHT_MIN, ReaderOptions.LINE_HEIGHT_MAX)
                 isVerticalScroll = persisted.isVerticalScroll
                 translateToolIndex = persisted.translateToolIndex
                 darkModeIndex = persisted.darkModeIndex
                 switches = persisted.switches
                 hasAccount = persisted.hasAccount
                 webDavEtag = persisted.webDavEtag
-                val savedPassword = repository.loadWebDavPassword()
                 if (persisted.webDavUrl.isNotBlank() || persisted.webDavUser.isNotBlank()) {
                     webDavForm = webDavForm.copy(
                         url = persisted.webDavUrl,
@@ -219,6 +239,11 @@ class ReaderViewModel @JvmOverloads constructor(
                 if (hasAccount) {
                     syncStatus = SyncStatus.OK
                     syncAtTextRes = R.string.just_now
+                }
+                isReadOnlyMode = false
+                libLoadState = LibraryLoadState.Ready
+                if (loadResult.recoveredFromBackup) {
+                    showSnackRes(R.string.snackbar_recovered_from_backup)
                 }
             }
         }
@@ -298,21 +323,31 @@ class ReaderViewModel @JvmOverloads constructor(
         persistJob = viewModelScope.launch {
             delay(400)
             val snapshot = buildPersistedSnapshot()
+            val seq = repository.nextWriteSeq()
             withContext(Dispatchers.IO) {
-                repository.saveState(snapshot)
+                repository.saveState(snapshot, seq)
             }
         }
     }
 
-    private fun scheduleAutoSync() {
+    private fun scheduleAutoSync(delayMs: Long = AUTO_SYNC_THROTTLE_MS) {
         if (!hasAccount || !switches.autoSync || isReadOnlyMode) return
-        autoSyncJob?.cancel()
+        if (autoSyncJob?.isActive == true) return // Throttle: keep existing scheduled sync instead of resetting
         autoSyncJob = viewModelScope.launch {
-            delay(180_000L) // P1 energy: throttle background auto-sync during reading to 3 minutes
+            delay(delayMs)
+            autoSyncJob = null
             if (canRunNetworkTransfer()) {
                 syncNow()
             }
         }
+    }
+
+    private fun scheduleSyncRetryBackoff() {
+        if (!hasAccount || !switches.autoSync || isReadOnlyMode) return
+        val exp = syncRetryCount.coerceAtMost(4)
+        val backoffMs = (30_000L shl exp).coerceAtMost(300_000L)
+        syncRetryCount++
+        scheduleAutoSync(backoffMs)
     }
 
     private fun canRunNetworkTransfer(): Boolean {
@@ -327,13 +362,15 @@ class ReaderViewModel @JvmOverloads constructor(
      */
     private fun buildPersistedSnapshot(): PersistedAppState {
         val persistedBooks = books.map { book ->
+            val progTs = bookProgressUpdatedAt[book.id] ?: book.progressUpdatedAt
             PersistedBookRecord(
-                book = book,
+                book = book.copy(progressUpdatedAt = progTs),
                 filePath = bookFiles[book.id],
                 sha256 = bookHashes[book.id].orEmpty().ifBlank { book.sha256 },
                 locator = bookLocators[book.id],
                 addedAt = book.addedAt.takeIf { it > 0L } ?: (bookUpdatedAt[book.id] ?: book.updatedAt),
-                updatedAt = bookUpdatedAt[book.id] ?: book.updatedAt
+                updatedAt = bookUpdatedAt[book.id] ?: book.updatedAt,
+                progressUpdatedAt = progTs
             )
         }
         val persistedFonts = importedFonts.mapNotNull { name ->
@@ -345,6 +382,8 @@ class ReaderViewModel @JvmOverloads constructor(
             notes = notes.toList(),
             deletedNoteIds = deletedNoteIds.toSet(),
             deletedBookHashes = deletedBookHashes.toMap(),
+            uploadedBookHashes = uploadedBookHashes.toSet(),
+            deletedRemoteBookHashes = deletedRemoteBookHashes.toSet(),
             fonts = persistedFonts,
             readerThemeIndex = readerThemeIndex,
             fontIndex = fontIndex,
@@ -365,7 +404,7 @@ class ReaderViewModel @JvmOverloads constructor(
     fun persistNow() {
         if (repository.isWriteBlocked) return
         val snapshot = buildPersistedSnapshot()
-        repository.saveState(snapshot)
+        repository.saveState(snapshot, repository.nextWriteSeq())
     }
 
     fun dispatch(action: ReaderAction) {
@@ -461,12 +500,12 @@ class ReaderViewModel @JvmOverloads constructor(
                 schedulePersist()
             }
             is ReaderAction.SetFontSize -> {
-                fontSizeSp = action.size.coerceIn(14, 26)
+                fontSizeSp = action.size.coerceIn(ReaderOptions.FONT_SIZE_MIN_SP, ReaderOptions.FONT_SIZE_MAX_SP)
                 applyReaderPreferences()
                 schedulePersist()
             }
             is ReaderAction.SetLineHeight -> {
-                lineHeightRatio = action.ratio.coerceIn(1.4f, 2.4f)
+                lineHeightRatio = action.ratio.coerceIn(ReaderOptions.LINE_HEIGHT_MIN, ReaderOptions.LINE_HEIGHT_MAX)
                 applyReaderPreferences()
                 schedulePersist()
             }
@@ -520,6 +559,9 @@ class ReaderViewModel @JvmOverloads constructor(
             is ReaderAction.RemoveImportedFont -> removeImportedFont(action.fontName)
             ReaderAction.RequestImportFont -> Unit // Handled by YueduApp SAF font picker
             is ReaderAction.ImportFontFromUri -> importFontFromUri(action.uri)
+            is ReaderAction.OpenFootnote -> openFootnote(action.href, action.chapterIndex, action.label)
+            is ReaderAction.ConfirmRemoteProgressJump -> confirmRemoteProgressJump(action.bookId)
+            is ReaderAction.DismissRemoteProgressJump -> dismissRemoteProgressJump(action.bookId)
         }
         publishUiState()
     }
@@ -650,6 +692,7 @@ class ReaderViewModel @JvmOverloads constructor(
                     bookLocators[bookId] = position.locator
                     val now = System.currentTimeMillis()
                     bookUpdatedAt[bookId] = now
+                    bookProgressUpdatedAt[bookId] = now
                     val pct = (position.progress * 100f).toInt().coerceIn(0, 100)
                     val idx = books.indexOfFirst { it.id == bookId }
                     if (idx >= 0) {
@@ -660,7 +703,14 @@ class ReaderViewModel @JvmOverloads constructor(
                             else -> existing.status
                         }
                         if (existing.progressPct != pct || existing.status != newStatus) {
-                            books[idx] = existing.copy(progressPct = pct, status = newStatus, updatedAt = now)
+                            books[idx] = existing.copy(
+                                progressPct = pct,
+                                status = newStatus,
+                                updatedAt = now,
+                                progressUpdatedAt = now
+                            )
+                        } else {
+                            books[idx] = existing.copy(progressUpdatedAt = now)
                         }
                     }
                     schedulePersist()
@@ -1024,6 +1074,8 @@ class ReaderViewModel @JvmOverloads constructor(
                     }
                     publishUiState()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 downloadTask = null
                 showSnackRes(R.string.snackbar_download_failed, listOf(e.message ?: ""))
@@ -1041,9 +1093,15 @@ class ReaderViewModel @JvmOverloads constructor(
         bookFiles.remove(b.id)?.let { path -> runCatching { File(path).delete() } }
         val hash = bookHashes.remove(b.id) ?: b.sha256
         deleteCoverIfPresent(b.id, hash)
-        if (hash.isNotBlank()) deletedBookHashes[hash] = System.currentTimeMillis()
+        if (hash.isNotBlank()) {
+            deletedBookHashes[hash] = System.currentTimeMillis()
+            uploadedBookHashes.remove(hash)
+            deletedRemoteBookHashes.remove(hash)
+        }
         bookLocators.remove(b.id)
         bookUpdatedAt.remove(b.id)
+        bookProgressUpdatedAt.remove(b.id)
+        pendingRemoteProgress.remove(b.id)
         books.removeAll { it.id == b.id }
         notes.filter { it.bookId == b.id }.forEach { deletedNoteIds += it.id }
         notes.removeAll { it.bookId == b.id }
@@ -1124,9 +1182,11 @@ class ReaderViewModel @JvmOverloads constructor(
         val conflictTag = getApplication<Application>().getString(R.string.sync_conflict_note_tag)
 
         syncJob = viewModelScope.launch {
+            val sentNoteHashes = notes.associate { it.id to it.contentHash() }
             val snapshot = SyncSnapshot(
                 books = books.map { b ->
                     val hash = bookHashes[b.id].orEmpty().ifBlank { b.sha256 }
+                    val progTs = bookProgressUpdatedAt[b.id] ?: b.progressUpdatedAt
                     SyncBookItem(
                         id = b.id,
                         sha256 = hash,
@@ -1139,7 +1199,8 @@ class ReaderViewModel @JvmOverloads constructor(
                         status = b.status,
                         locator = bookLocators[b.id],
                         updatedAt = bookUpdatedAt[b.id] ?: b.updatedAt,
-                        addedAt = b.addedAt.takeIf { it > 0L } ?: (bookUpdatedAt[b.id] ?: b.updatedAt)
+                        addedAt = b.addedAt.takeIf { it > 0L } ?: (bookUpdatedAt[b.id] ?: b.updatedAt),
+                        progressUpdatedAt = progTs
                     )
                 },
                 notes = notes.toList(),
@@ -1148,31 +1209,51 @@ class ReaderViewModel @JvmOverloads constructor(
             )
             when (val result = webDavEngine.syncSnapshot(config, snapshot, webDavEtag, conflictTag)) {
                 is WebDavSyncResult.Success -> {
+                    syncRetryCount = 0
                     webDavEtag = result.etag
-                    applyMergedSnapshot(result.merged)
-                    // Upload any local books that are alive (never deleted after their addedAt)
+                    applyMergedSnapshot(result.merged, sentNoteHashes)
+                    var failedBookOps = 0
+                    // Upload only alive local books that have not already been uploaded
                     books.forEach { b ->
                         val localPath = bookFiles[b.id]
                         val hash = bookHashes[b.id].orEmpty().ifBlank { b.sha256 }
                         val delAt = deletedBookHashes[hash]
                         val alive = delAt == null || (b.addedAt.takeIf { it > 0L } ?: b.updatedAt) >= delAt
-                        if (!localPath.isNullOrBlank() && File(localPath).exists() && alive) {
-                            webDavEngine.uploadBook(config, File(localPath), hash)
+                        if (!localPath.isNullOrBlank() && File(localPath).exists() && alive && hash !in uploadedBookHashes) {
+                            val uploadRes = webDavEngine.uploadBook(config, File(localPath), hash)
+                            if (uploadRes.isSuccess) {
+                                uploadedBookHashes.add(hash)
+                                deletedRemoteBookHashes.remove(hash)
+                            } else {
+                                failedBookOps++
+                            }
                         }
                     }
-                    // Clean up remote files only for hashes that are not alive locally
+                    // Clean up remote files only for tombstones not yet deleted remotely
                     val aliveHashes = books.map { bookHashes[it.id].orEmpty().ifBlank { it.sha256 } }.toSet()
                     deletedBookHashes.forEach { (hash, _) ->
-                        if (hash !in aliveHashes) {
-                            webDavEngine.deleteRemoteBook(config, hash)
+                        if (hash !in aliveHashes && hash !in deletedRemoteBookHashes) {
+                            val delRes = webDavEngine.deleteRemoteBook(config, hash)
+                            if (delRes.isSuccess) {
+                                deletedRemoteBookHashes.add(hash)
+                                uploadedBookHashes.remove(hash)
+                            } else {
+                                failedBookOps++
+                            }
                         }
                     }
                     syncStatus = SyncStatus.OK
                     syncAtTextRes = result.syncedAtRes
+                    if (failedBookOps > 0) {
+                        showSnackRes(R.string.snackbar_sync_partial_failure, listOf(failedBookOps))
+                    }
                     schedulePersist()
                 }
                 WebDavSyncResult.AuthExpired -> syncStatus = SyncStatus.AUTH_EXPIRED
-                WebDavSyncResult.Offline -> syncStatus = SyncStatus.OFFLINE
+                WebDavSyncResult.Offline -> {
+                    syncStatus = SyncStatus.OFFLINE
+                    scheduleSyncRetryBackoff()
+                }
                 WebDavSyncResult.VersionTooOld -> {
                     syncStatus = SyncStatus.VERSION_OLD
                     isReadOnlyMode = true
@@ -1180,6 +1261,7 @@ class ReaderViewModel @JvmOverloads constructor(
                 is WebDavSyncResult.Failure -> {
                     syncStatus = SyncStatus.OFFLINE
                     showSnack(result.message)
+                    scheduleSyncRetryBackoff()
                 }
             }
             publishUiState()
@@ -1193,7 +1275,10 @@ class ReaderViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun applyMergedSnapshot(merged: SyncSnapshot) {
+    private fun applyMergedSnapshot(
+        merged: SyncSnapshot,
+        sentNoteHashes: Map<String, String> = emptyMap()
+    ) {
         deletedNoteIds.addAll(merged.deletedNoteIds)
         merged.deletedBookHashes.forEach { (hash, ts) ->
             deletedBookHashes[hash] = maxOf(deletedBookHashes[hash] ?: Long.MIN_VALUE, ts)
@@ -1213,10 +1298,12 @@ class ReaderViewModel @JvmOverloads constructor(
             deleteCoverIfPresent(b.id, removedHash)
             bookLocators.remove(b.id)
             bookUpdatedAt.remove(b.id)
+            bookProgressUpdatedAt.remove(b.id)
+            pendingRemoteProgress.remove(b.id)
             books.remove(b)
         }
 
-        // Merge remote book progress and cloud-only entries
+        // Merge remote book metadata & reading progress independently using progressUpdatedAt
         merged.books.forEach { remoteBook ->
             val keyHash = remoteBook.sha256.ifBlank { remoteBook.id }
             val delAt = deletedBookHashes[keyHash]
@@ -1226,15 +1313,36 @@ class ReaderViewModel @JvmOverloads constructor(
                 (bookHashes[it.id] == keyHash) || it.id == remoteBook.id
             }
             if (existingIdx >= 0) {
-                val localId = books[existingIdx].id
-                val localTime = bookUpdatedAt[localId] ?: books[existingIdx].updatedAt
-                if (remoteBook.updatedAt > localTime) {
-                    books[existingIdx] = books[existingIdx].copy(
-                        progressPct = remoteBook.progressPct,
-                        status = remoteBook.status,
-                        updatedAt = remoteBook.updatedAt
-                    )
-                    remoteBook.locator?.let { bookLocators[localId] = it }
+                val existing = books[existingIdx]
+                val localId = existing.id
+                val localMetaTime = bookUpdatedAt[localId] ?: existing.updatedAt
+                val localProgTime = bookProgressUpdatedAt[localId] ?: existing.progressUpdatedAt
+                val isActivelyReadingThisBook = screen == Screen.READING && selectedBookId == localId
+                val progDiff = kotlin.math.abs(remoteBook.progressPct - existing.progressPct)
+
+                if (remoteBook.progressUpdatedAt > localProgTime) {
+                    if (isActivelyReadingThisBook && progDiff >= REMOTE_PROGRESS_PROMPT_THRESHOLD_PCT && remoteBook.locator != null) {
+                        pendingRemoteProgress[localId] = remoteBook
+                        if (overlay == null) {
+                            overlay = OverlayState.RemoteProgressConfirm(
+                                bookId = localId,
+                                bookTitle = existing.title,
+                                localProgressPct = existing.progressPct,
+                                remoteProgressPct = remoteBook.progressPct
+                            )
+                        }
+                    } else {
+                        books[existingIdx] = books[existingIdx].copy(
+                            progressPct = remoteBook.progressPct,
+                            status = remoteBook.status,
+                            progressUpdatedAt = remoteBook.progressUpdatedAt
+                        )
+                        remoteBook.locator?.let { bookLocators[localId] = it }
+                        bookProgressUpdatedAt[localId] = remoteBook.progressUpdatedAt
+                    }
+                }
+                if (remoteBook.updatedAt > localMetaTime) {
+                    books[existingIdx] = books[existingIdx].copy(updatedAt = remoteBook.updatedAt)
                     bookUpdatedAt[localId] = remoteBook.updatedAt
                 }
             } else {
@@ -1248,11 +1356,14 @@ class ReaderViewModel @JvmOverloads constructor(
                     description = remoteBook.description,
                     isDownloaded = false,
                     sha256 = keyHash,
-                    updatedAt = remoteBook.updatedAt
+                    addedAt = remoteAddedAt,
+                    updatedAt = remoteBook.updatedAt,
+                    progressUpdatedAt = remoteBook.progressUpdatedAt
                 )
                 bookHashes[keyHash] = keyHash
                 remoteBook.locator?.let { bookLocators[keyHash] = it }
                 bookUpdatedAt[keyHash] = remoteBook.updatedAt
+                bookProgressUpdatedAt[keyHash] = remoteBook.progressUpdatedAt
             }
         }
 
@@ -1266,8 +1377,67 @@ class ReaderViewModel @JvmOverloads constructor(
             local = liveLocalSnapshot,
             remote = merged
         )
+        val uploadedIds = merged.notes.map { it.id }.toSet()
         notes.clear()
-        notes.addAll(finalNotesMerged.notes.filter { it.id !in deletedNoteIds })
+        notes.addAll(
+            finalNotesMerged.notes
+                .filter { it.id !in deletedNoteIds }
+                .map { note ->
+                    val currentHash = note.contentHash()
+                    val sentHash = sentNoteHashes[note.id]
+                    val editedWhileInFlight = sentHash != null && sentHash != currentHash
+                    if (!editedWhileInFlight && note.id in uploadedIds) {
+                        note.copy(baseContentHash = currentHash)
+                    } else {
+                        note
+                    }
+                }
+        )
+    }
+
+    private fun openFootnote(href: String, chapterIdx: Int, label: String) {
+        val session = readerSession ?: return
+        val blocks = session.resolveFootnote(href, chapterIdx)
+        val content = blocks
+            ?.joinToString("
+
+") { it.plainText.trim() }
+            ?.takeIf(String::isNotBlank)
+            ?: return
+        overlay = OverlayState.Footnote(title = label, content = content)
+    }
+
+    private fun confirmRemoteProgressJump(bookId: String) {
+        overlay = null
+        val remoteBook = pendingRemoteProgress.remove(bookId) ?: return
+        val idx = books.indexOfFirst { it.id == bookId }
+        if (idx >= 0) {
+            books[idx] = books[idx].copy(
+                progressPct = remoteBook.progressPct,
+                status = remoteBook.status,
+                progressUpdatedAt = remoteBook.progressUpdatedAt
+            )
+            bookProgressUpdatedAt[bookId] = remoteBook.progressUpdatedAt
+        }
+        remoteBook.locator?.let { loc ->
+            bookLocators[bookId] = loc
+            if (selectedBookId == bookId) {
+                readerSession?.goTo(loc, userInitiated = false)
+            }
+        }
+        schedulePersist()
+    }
+
+    private fun dismissRemoteProgressJump(bookId: String) {
+        overlay = null
+        pendingRemoteProgress.remove(bookId)
+        val now = System.currentTimeMillis()
+        bookProgressUpdatedAt[bookId] = now
+        val idx = books.indexOfFirst { it.id == bookId }
+        if (idx >= 0) {
+            books[idx] = books[idx].copy(progressUpdatedAt = now)
+        }
+        schedulePersist()
     }
 
     fun saveWebDav() {
@@ -1471,5 +1641,10 @@ class ReaderViewModel @JvmOverloads constructor(
         persistNow()
         closeCurrentSession()
         super.onCleared()
+    }
+
+    companion object {
+        private const val AUTO_SYNC_THROTTLE_MS = 180_000L
+        private const val REMOTE_PROGRESS_PROMPT_THRESHOLD_PCT = 5
     }
 }

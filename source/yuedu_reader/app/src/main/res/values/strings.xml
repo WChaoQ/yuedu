@@ -108,8 +108,8 @@
     <string name="app_password">应用密码</string>
     <string name="sync_testing">正在测试…</string>
     <string name="test_and_save">测试并保存</string>
-    <string name="font_source_han_serif">思源宋体 · 内置</string>
-    <string name="font_source_han_sans">思源黑体 · 内置</string>
+    <string name="font_source_han_serif">系统宋体</string>
+    <string name="font_source_han_sans">系统黑体</string>
     <string name="font_management">字体管理</string>
     <string name="font_preview_text">冬日之窗，半卷旧书</string>
     <string name="delete_font">删除字体</string>
@@ -195,4 +195,12 @@
     <string name="error_webdav_timeout">连接超时，请检查网络或服务器</string>
     <string name="toc_expand">展开</string>
     <string name="toc_collapse">收起</string>
+    <string name="snackbar_recovered_from_backup">主存档损坏，已从备份恢复</string>
+    <string name="snackbar_sync_partial_failure">同步完成，但有 %1$d 项书籍文件上传/删除失败</string>
+    <string name="downloading_indeterminate">正在下载…</string>
+    <string name="footnote_title">脚注</string>
+    <string name="remote_progress_title">发现云端阅读进度</string>
+    <string name="remote_progress_message">《%1$s》云端进度为 %2$d%%，本地为 %3$d%%。是否跳转到云端进度？</string>
+    <string name="jump_to_remote">跳转</string>
+    <string name="keep_local">保留本地</string>
 </resources>

@@ -5,6 +5,11 @@ import com.yuedu.reader.R
 import com.yuedu.reader.engine.ReaderPalette
 
 object ReaderOptions {
+    const val FONT_SIZE_MIN_SP = 14
+    const val FONT_SIZE_MAX_SP = 26
+    const val LINE_HEIGHT_MIN = 1.4f
+    const val LINE_HEIGHT_MAX = 2.4f
+
     val readerThemes = listOf(
         ReaderThemeSpec(R.string.theme_system, Color(ReaderPalette.LIGHT.background), Color(ReaderPalette.LIGHT.text)),
         ReaderThemeSpec(R.string.theme_light, Color(ReaderPalette.LIGHT.background), Color(ReaderPalette.LIGHT.text)),

@@ -261,6 +261,9 @@ fun ReaderScreen(
                         palette = palette,
                         modifier = Modifier.fillMaxSize(),
                         onSelectionAnchorChanged = { selectionAnchor = it },
+                        onFootnoteTap = { href, chIdx, label ->
+                            actions.dispatch(ReaderAction.OpenFootnote(href, chIdx, label))
+                        },
                         onCenterTap = { actions.dispatch(ReaderAction.ToggleReaderControls) }
                     )
                 }

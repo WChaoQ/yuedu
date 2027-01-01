@@ -6,6 +6,7 @@ import com.yuedu.reader.engine.Locator
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -15,7 +16,8 @@ data class PersistedBookRecord(
     val sha256: String = "",
     val locator: Locator? = null,
     val addedAt: Long = 0L,
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    val progressUpdatedAt: Long = book.progressUpdatedAt
 )
 
 data class PersistedFontRecord(
@@ -29,6 +31,8 @@ data class PersistedAppState(
     val notes: List<ThoughtNote> = emptyList(),
     val deletedNoteIds: Set<String> = emptySet(),
     val deletedBookHashes: Map<String, Long> = emptyMap(),
+    val uploadedBookHashes: Set<String> = emptySet(),
+    val deletedRemoteBookHashes: Set<String> = emptySet(),
     val fonts: List<PersistedFontRecord> = emptyList(),
     val readerThemeIndex: Int = 0,
     val fontIndex: Int = 0,
@@ -51,23 +55,31 @@ data class PersistedAppState(
 
 sealed interface StoreLoadResult {
     data object NoFile : StoreLoadResult
-    data class Success(val state: PersistedAppState, val migratedFromVersion: Int? = null) : StoreLoadResult
+    data class Success(
+        val state: PersistedAppState,
+        val migratedFromVersion: Int? = null,
+        val recoveredFromBackup: Boolean = false
+    ) : StoreLoadResult
     data class Corrupt(val reason: String, val backupPath: String?) : StoreLoadResult
     data class VersionTooNew(val foundVersion: Int, val supportedVersion: Int) : StoreLoadResult
 }
 
 /**
- * Crash-safe local persistence using [AtomicFile] with backup & read-only protection.
+ * Crash-safe local persistence using [AtomicFile] with backup recovery & serialized writes.
  *
  * Guarantees:
  * - Distinguishes "no file" (first launch) from "corrupt file" (read failure).
- * - On corrupt or newer-schema files, blocks writes so existing user data is never overwritten.
- * - Persists cloud-only books (nullable [PersistedBookRecord.filePath]), tombstones
- *   ([PersistedAppState.deletedNoteIds], [PersistedAppState.deletedBookHashes]), and timestamps.
- * - Migrates legacy v1 state files (integer note IDs -> UUID, path-hash book IDs -> SHA-256)
- *   while preserving a backup of the original file.
+ * - Attempts recovery from `yuedu_state.json.bak` before entering read-only mode.
+ * - Serializes concurrent saves with [writeLock] and a monotonic sequence number so stale
+ *   snapshots can never overwrite newer state.
+ * - Persists `baseContentHash` (local 3-way merge baseline), `progressUpdatedAt`, and
+ *   remote sync tracking sets (`uploadedBookHashes`, `deletedRemoteBookHashes`).
  */
 class LocalStore(private val context: Context) {
+    private val writeLock = Any()
+    private val nextSeq = AtomicLong(0L)
+    private var lastAppliedSeq = -1L
+
     private val storeFile: File
         get() = File(context.filesDir, "yuedu_state.json")
 
@@ -81,9 +93,19 @@ class LocalStore(private val context: Context) {
     var writeBlocked: Boolean = false
         private set
 
-    fun load(): StoreLoadResult {
+    fun nextWriteSeq(): Long = nextSeq.incrementAndGet()
+
+    fun load(): StoreLoadResult = synchronized(writeLock) {
         val file = storeFile
         if (!file.exists()) {
+            val bak = backupFile
+            if (bak.exists() && bak.length() > 0L) {
+                val bakParsed = tryLoadBackup(bak)
+                if (bakParsed != null) {
+                    writeBlocked = false
+                    return bakParsed
+                }
+            }
             writeBlocked = false
             return StoreLoadResult.NoFile
         }
@@ -91,12 +113,20 @@ class LocalStore(private val context: Context) {
             String(atomicFile.readFully(), Charsets.UTF_8)
         }.getOrElse { err ->
             val backupPath = backupCorruptFile(file)
+            tryLoadBackup(backupFile)?.let { recovered ->
+                writeBlocked = false
+                return recovered
+            }
             writeBlocked = true
             return StoreLoadResult.Corrupt(err.message ?: "无法读取状态文件", backupPath)
         }
         val parsed = parseStateJson(raw)
         if (parsed is StoreLoadResult.Corrupt) {
             val backupPath = backupCorruptFile(file)
+            tryLoadBackup(backupFile)?.let { recovered ->
+                writeBlocked = false
+                return recovered
+            }
             writeBlocked = true
             return parsed.copy(backupPath = backupPath)
         }
@@ -116,12 +146,22 @@ class LocalStore(private val context: Context) {
         return parsed
     }
 
+    private fun tryLoadBackup(bak: File): StoreLoadResult.Success? {
+        if (!bak.exists() || bak.length() == 0L) return null
+        val bakRaw = runCatching { bak.readText(Charsets.UTF_8) }.getOrNull() ?: return null
+        val bakParsed = parseStateJson(bakRaw)
+        return if (bakParsed is StoreLoadResult.Success) {
+            bakParsed.copy(recoveredFromBackup = true)
+        } else null
+    }
+
     /**
-     * Attempts to save [state] atomically. Returns `false` if writes are blocked due to
-     * a prior corrupt or newer-schema load failure.
+     * Attempts to save [state] atomically under [writeLock].
+     * Stale snapshots (with [seq] lower than the last applied sequence) are dropped cleanly.
      */
-    fun save(state: PersistedAppState): Boolean {
+    fun save(state: PersistedAppState, seq: Long = nextWriteSeq()): Boolean = synchronized(writeLock) {
         if (writeBlocked) return false
+        if (seq < lastAppliedSeq) return false
         val json = serializeStateJson(state.copy(schemaVersion = PersistedAppState.CURRENT_SCHEMA_VERSION))
         val target = atomicFile
         var stream: FileOutputStream? = null
@@ -132,6 +172,7 @@ class LocalStore(private val context: Context) {
             stream = target.startWrite()
             stream.write(json.toByteArray(Charsets.UTF_8))
             target.finishWrite(stream)
+            lastAppliedSeq = seq
             true
         } catch (_: Exception) {
             if (stream != null) target.failWrite(stream)
@@ -173,20 +214,27 @@ class LocalStore(private val context: Context) {
                         val nullablePath = rawPath.takeIf { it.isNotBlank() }
                         val status = runCatching { BookReadingStatus.valueOf(obj.optString("status")) }
                             .getOrDefault(BookReadingStatus.UNREAD)
+                        val progressPct = obj.optInt("progressPct", 0)
                         val updatedAt = obj.optLong("updatedAt", 0L)
                         val addedAt = if (obj.has("addedAt")) obj.optLong("addedAt", updatedAt) else updatedAt
+                        val progressUpdatedAt = if (obj.has("progressUpdatedAt")) {
+                            obj.optLong("progressUpdatedAt", 0L)
+                        } else {
+                            if (progressPct > 0) updatedAt else 0L
+                        }
                         val book = Book(
                             id = canonicalId,
                             title = obj.optString("title"),
                             author = obj.optString("author"),
                             status = status,
-                            progressPct = obj.optInt("progressPct", 0),
+                            progressPct = progressPct,
                             sizeText = obj.optString("sizeText"),
                             description = obj.optString("description"),
                             isDownloaded = obj.optBoolean("isDownloaded", nullablePath != null),
                             sha256 = sha256.ifBlank { canonicalId },
                             addedAt = addedAt,
-                            updatedAt = updatedAt
+                            updatedAt = updatedAt,
+                            progressUpdatedAt = progressUpdatedAt
                         )
                         val locator = Locator.deserialize(obj.optString("locator").takeIf(String::isNotBlank))
                         books += PersistedBookRecord(
@@ -195,7 +243,8 @@ class LocalStore(private val context: Context) {
                             sha256 = sha256,
                             locator = locator,
                             addedAt = addedAt,
-                            updatedAt = updatedAt
+                            updatedAt = updatedAt,
+                            progressUpdatedAt = progressUpdatedAt
                         )
                     }
                 }
@@ -206,19 +255,20 @@ class LocalStore(private val context: Context) {
                         val obj = arr.optJSONObject(i) ?: continue
                         val rawNoteId = obj.optString("id")
                         val noteId = if (rawNoteId.isBlank() || rawNoteId.all { it.isDigit() }) {
-                            // Deterministic UUID upgrade for legacy integer IDs so migration is idempotent
                             val seed = "yuedu-legacy-note-$rawNoteId".toByteArray(Charsets.UTF_8)
                             UUID.nameUUIDFromBytes(seed).toString()
                         } else rawNoteId
                         val rawBookId = obj.optString("bookId")
                         val mappedBookId = migratedBookIds[rawBookId] ?: rawBookId
+                        val baseContentHash = obj.optString("baseContentHash").takeIf(String::isNotBlank)
                         notes += ThoughtNote(
                             id = noteId,
                             bookId = mappedBookId,
                             time = obj.optString("time"),
                             quoteText = obj.optString("quoteText"),
                             noteText = obj.optString("noteText"),
-                            updatedAt = obj.optLong("updatedAt", 0L)
+                            updatedAt = obj.optLong("updatedAt", 0L),
+                            baseContentHash = baseContentHash
                         )
                     }
                 }
@@ -246,13 +296,26 @@ class LocalStore(private val context: Context) {
                         }
                     }
                 } else {
-                    // Backward compatibility with legacy v1/v2 string array tombstones
                     root.optJSONArray("deletedBookHashes")?.let { arr ->
                         for (i in 0 until arr.length()) {
                             arr.optString(i).takeIf(String::isNotBlank)?.let { hash ->
                                 deletedBookHashes[hash] = 0L
                             }
                         }
+                    }
+                }
+
+                val uploadedBookHashes = mutableSetOf<String>()
+                root.optJSONArray("uploadedBookHashes")?.let { arr ->
+                    for (i in 0 until arr.length()) {
+                        arr.optString(i).takeIf(String::isNotBlank)?.let(uploadedBookHashes::add)
+                    }
+                }
+
+                val deletedRemoteBookHashes = mutableSetOf<String>()
+                root.optJSONArray("deletedRemoteBookHashes")?.let { arr ->
+                    for (i in 0 until arr.length()) {
+                        arr.optString(i).takeIf(String::isNotBlank)?.let(deletedRemoteBookHashes::add)
                     }
                 }
 
@@ -289,11 +352,15 @@ class LocalStore(private val context: Context) {
                         notes = notes,
                         deletedNoteIds = deletedNoteIds,
                         deletedBookHashes = deletedBookHashes,
+                        uploadedBookHashes = uploadedBookHashes,
+                        deletedRemoteBookHashes = deletedRemoteBookHashes,
                         fonts = fonts,
                         readerThemeIndex = root.optInt("readerThemeIndex", 0),
                         fontIndex = root.optInt("fontIndex", 0),
-                        fontSizeSp = root.optInt("fontSizeSp", 18).coerceIn(14, 26),
-                        lineHeightRatio = root.optDouble("lineHeightRatio", 1.9).toFloat().coerceIn(1.4f, 2.4f),
+                        fontSizeSp = root.optInt("fontSizeSp", 18)
+                            .coerceIn(ReaderOptions.FONT_SIZE_MIN_SP, ReaderOptions.FONT_SIZE_MAX_SP),
+                        lineHeightRatio = root.optDouble("lineHeightRatio", 1.9).toFloat()
+                            .coerceIn(ReaderOptions.LINE_HEIGHT_MIN, ReaderOptions.LINE_HEIGHT_MAX),
                         isVerticalScroll = root.optBoolean("isVerticalScroll", false),
                         translateToolIndex = root.optInt("translateToolIndex", 0),
                         darkModeIndex = root.optInt("darkModeIndex", 0),
@@ -331,6 +398,7 @@ class LocalStore(private val context: Context) {
                         put("sha256", rec.sha256)
                         put("addedAt", rec.addedAt)
                         put("updatedAt", rec.updatedAt)
+                        put("progressUpdatedAt", rec.progressUpdatedAt)
                         put("locator", rec.locator?.serialize().orEmpty())
                     }
                 )
@@ -347,6 +415,9 @@ class LocalStore(private val context: Context) {
                         put("quoteText", note.quoteText)
                         put("noteText", note.noteText)
                         put("updatedAt", note.updatedAt)
+                        if (!note.baseContentHash.isNullOrBlank()) {
+                            put("baseContentHash", note.baseContentHash)
+                        }
                     }
                 )
             }
@@ -361,6 +432,14 @@ class LocalStore(private val context: Context) {
                 if (hash.isNotBlank()) delBooksObj.put(hash, deletedAt)
             }
             root.put("deletedBookHashes", delBooksObj)
+
+            val uploadedArr = JSONArray()
+            state.uploadedBookHashes.forEach { if (it.isNotBlank()) uploadedArr.put(it) }
+            root.put("uploadedBookHashes", uploadedArr)
+
+            val delRemoteArr = JSONArray()
+            state.deletedRemoteBookHashes.forEach { if (it.isNotBlank()) delRemoteArr.put(it) }
+            root.put("deletedRemoteBookHashes", delRemoteArr)
 
             val fontsArr = JSONArray()
             state.fonts.forEach { f ->

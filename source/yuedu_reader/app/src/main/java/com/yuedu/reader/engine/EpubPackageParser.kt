@@ -490,6 +490,16 @@ object EpubPackageParser {
             }
         }
 
+        /** Evicts parsed chapter ASTs outside `[centerChapter - windowRadius, centerChapter + windowRadius]`. */
+        fun pruneChaptersAround(centerChapter: Int, windowRadius: Int = 2) {
+            synchronized(zipLock) {
+                if (closed) return
+                val keepRange = (centerChapter - windowRadius)..(centerChapter + windowRadius)
+                val toRemove = parsedChapters.keys.filter { it !in keepRange }
+                toRemove.forEach { parsedChapters.remove(it) }
+            }
+        }
+
         override fun close() {
             synchronized(zipLock) {
                 if (closed) return

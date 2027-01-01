@@ -435,7 +435,12 @@ fun BookDetailScreen(
                     Text(book.author, fontSize = 14.sp, color = c.variant)
                     Text(stringResource(R.string.book_progress_meta, book.sizeText, book.progressPct), fontSize = 12.sp, color = c.variant)
                     if (isDownloading) {
-                        Text(stringResource(R.string.downloading_progress, pct), fontSize = 12.sp, color = c.variant)
+                        Text(
+                            if (pct < 0) stringResource(R.string.downloading_indeterminate)
+                            else stringResource(R.string.downloading_progress, pct),
+                            fontSize = 12.sp,
+                            color = c.variant
+                        )
                     }
                 }
             }

@@ -92,6 +92,9 @@ sealed interface ReaderAction {
     data class RemoveImportedFont(val fontName: String) : ReaderAction
     data object RequestImportFont : ReaderAction
     data class ImportFontFromUri(val uri: Uri) : ReaderAction
+    data class OpenFootnote(val href: String, val chapterIndex: Int, val label: String) : ReaderAction
+    data class ConfirmRemoteProgressJump(val bookId: String) : ReaderAction
+    data class DismissRemoteProgressJump(val bookId: String) : ReaderAction
 }
 
 enum class SwitchSettingKey {

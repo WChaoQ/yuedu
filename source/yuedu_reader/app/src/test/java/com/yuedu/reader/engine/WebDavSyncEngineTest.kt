@@ -119,6 +119,7 @@ class WebDavSyncEngineTest {
         val putReq = server.takeRequest()
         assertEquals("PUT", putReq.method)
         assertEquals(null, putReq.getHeader("If-Match"))
+        assertEquals("*", putReq.getHeader("If-None-Match"))
     }
 
     @Test
@@ -131,15 +132,42 @@ class WebDavSyncEngineTest {
                 .setBody("{\"schemaVersion\":3,\"updatedAt\":100,\"books\":[],\"notes\":[]}")
         )
         server.enqueue(MockResponse().setResponseCode(412))
-        // Attempt 2: GET still returns exact same "v1" -> PUT omits If-Match -> 200
+        // Attempt 2: GET still returns exact same "v1" -> backup PUT + fallback PUT without If-Match -> 200
         server.enqueue(
             MockResponse().setResponseCode(200).setHeader("ETag", "\"v1\"")
                 .setBody("{\"schemaVersion\":3,\"updatedAt\":100,\"books\":[],\"notes\":[]}")
         )
+        server.enqueue(MockResponse().setResponseCode(201)) // remote backup snapshot before fallback
         server.enqueue(MockResponse().setResponseCode(200).setHeader("ETag", "\"v2\""))
 
         val cfg = WebDavConfig(server.url("/dav").toString(), "alice", "secret")
         val res = engine.syncSnapshot(cfg, SyncSnapshot(), knownEtag = "\"v1\"", conflictTag = "【冲突保留】")
         assertTrue(res is WebDavSyncResult.Success)
+    }
+
+    @Test
+    fun snapshotJsonRoundTripsProgressUpdatedAt() {
+        val snap = SyncSnapshot(
+            books = listOf(
+                SyncBookItem(
+                    id = "sha-p1",
+                    sha256 = "sha-p1",
+                    title = "进度测试书",
+                    author = "作者",
+                    description = "",
+                    sizeText = "1MB",
+                    remoteFileName = "sha-p1.epub",
+                    progressPct = 37,
+                    status = com.yuedu.reader.data.BookReadingStatus.IN_PROGRESS,
+                    locator = null,
+                    updatedAt = 5000L,
+                    addedAt = 1000L,
+                    progressUpdatedAt = 3200L
+                )
+            )
+        )
+        val json = WebDavSyncEngine.serializeSnapshot(snap)
+        val parsed = WebDavSyncEngine.deserializeSnapshot(json)
+        assertEquals(3200L, parsed.books.first().progressUpdatedAt)
     }
 }

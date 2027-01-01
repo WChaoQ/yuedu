@@ -24,7 +24,10 @@ class ReaderRepository(private val context: Context) {
 
     fun loadState(): StoreLoadResult = localStore.load()
 
-    fun saveState(state: PersistedAppState): Boolean = localStore.save(state)
+    fun nextWriteSeq(): Long = localStore.nextWriteSeq()
+
+    fun saveState(state: PersistedAppState, seq: Long = localStore.nextWriteSeq()): Boolean =
+        localStore.save(state, seq)
 
     fun saveWebDavPassword(password: String) = credentialStore.savePassword(password)
 
