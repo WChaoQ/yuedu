@@ -1,4 +1,5 @@
 package com.yuedu.reader.ui
+import kotlin.math.roundToInt
 
 import android.app.Application
 import android.net.Uri
@@ -693,7 +694,7 @@ class ReaderViewModel @JvmOverloads constructor(
                     val now = System.currentTimeMillis()
                     bookUpdatedAt[bookId] = now
                     bookProgressUpdatedAt[bookId] = now
-                    val pct = (position.progress * 100f).toInt().coerceIn(0, 100)
+                    val pct = (position.progress * 100f).roundToInt().coerceIn(0, 100)
                     val idx = books.indexOfFirst { it.id == bookId }
                     if (idx >= 0) {
                         val existing = books[idx]
