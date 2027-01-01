@@ -2344,8 +2344,20 @@ internal object ChapterXhtmlParser {
             if (isFootnoteIcon) return 0.95f to 0.95f
             val rawW = (decls["width"] ?: attrs?.getValue("width"))?.trim()?.lowercase(Locale.ROOT)
             val rawH = (decls["height"] ?: attrs?.getValue("height"))?.trim()?.lowercase(Locale.ROOT)
-            val wEm = rawW?.let(CssStylesheet::parseEm)?.coerceIn(0.4f, 4.0f)
-            val hEm = rawH?.let(CssStylesheet::parseEm)?.coerceIn(0.4f, 2.5f)
+            fun dimensionEm(raw: String?, maxEm: Float): Float? {
+                if (raw.isNullOrBlank() || raw == "auto") return null
+                val value = when {
+                    raw.endsWith("px") -> raw.removeSuffix("px").toFloatOrNull()?.div(16f)
+                    raw.endsWith("pt") -> raw.removeSuffix("pt").toFloatOrNull()?.div(12f)
+                    raw.endsWith("em") || raw.endsWith("rem") -> CssStylesheet.parseEm(raw)
+                    raw.endsWith("%") -> raw.removeSuffix("%").toFloatOrNull()?.div(100f)
+                    // Unitless HTML width/height attributes are CSS pixels, not em values.
+                    else -> raw.toFloatOrNull()?.div(16f)
+                }
+                return value?.takeIf { it > 0f }?.coerceIn(0.4f, maxEm)
+            }
+            val wEm = dimensionEm(rawW, 4.0f)
+            val hEm = dimensionEm(rawH, 2.5f)
             return wEm to hEm
         }
 
