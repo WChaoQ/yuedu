@@ -698,18 +698,21 @@ class RealReaderEngineTest {
 
     @Test
     fun duplicatedLeadingLinkedTocIsRemovedButBodyIsKept() {
+        val heading = EpubBlock.Heading(id = "toc-title", level = 1, text = "Contents", charOffset = 0)
+        var offset = heading.codePointLength
         val rows = (1..5).map { index ->
             val text = "Chapter $index"
             EpubBlock.Paragraph(
                 id = "toc-$index",
                 text = text,
-                spans = listOf(InlineSpan(start = 0, end = text.length, href = "chapter$index.xhtml"))
-            )
+                spans = listOf(InlineSpan(start = 0, end = text.length, href = "chapter$index.xhtml")),
+                charOffset = offset
+            ).also { offset += it.codePointLength }
         }
-        val blocks = listOf(EpubBlock.Heading(id = "toc-title", level = 1, text = "Contents")) +
-            rows + EpubBlock.Paragraph(id = "body", text = "Actual body")
+        val blocks = listOf(heading) + rows + EpubBlock.Paragraph(id = "body", text = "Actual body", charOffset = offset)
         val stripped = ChapterXhtmlParser.stripLeadingToc(blocks)
         assertEquals(listOf("Actual body"), stripped.map { it.plainText })
+        assertEquals(0, stripped.first().charOffset)
     }
 
     @Test
