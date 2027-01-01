@@ -577,10 +577,8 @@ private class RealBookSession(
     }
 
     /**
-     * Resolves locator across book editions using Readium's fallback order:
-     * 1. Context text snippet (`before` / `after`)
-     * 2. HTML ID (`fragment`)
-     * 3. Chapter/book `progression`
+     * Restores an exact local-book locator. The saved code-point offset is authoritative;
+     * fuzzy context matching is reserved for cross-edition import, not same-file reopen.
      */
     private fun resolvePendingAnchorIfNeeded(chapterIdx: Int) {
         val ch = chapterCache[chapterIdx] ?: return
