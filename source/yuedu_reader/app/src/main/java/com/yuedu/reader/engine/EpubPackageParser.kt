@@ -1608,7 +1608,10 @@ internal object ChapterXhtmlParser {
             if (isDuokanFnList) {
                 inDuokanFootnoteListDepth++
             }
-            val isEpub3Footnote = name == "aside" && (epubType.contains("footnote") || roleAttr.contains("doc-footnote"))
+            val isSemanticFootnote = epubType.split(Regex("\\s+")).any { it == "footnote" } ||
+                roleAttr.split(Regex("\\s+")).any { it == "doc-footnote" } ||
+                classAttr.any { it.lowercase(Locale.ROOT) in setOf("footnote", "footnotes", "footnote-content") }
+            val isEpub3Footnote = name in setOf("aside", "div", "li") && isSemanticFootnote
             val isDuokanFootnoteItem = name == "li" && inDuokanFootnoteListDepth > 0
             if (footnoteCaptureDepth > 0) {
                 footnoteCaptureDepth++
@@ -1666,10 +1669,13 @@ internal object ChapterXhtmlParser {
             val isVisibilityHidden = resolvedDecls["visibility"]?.trim()?.equals("hidden", ignoreCase = true) == true
             val tocSemantic = epubType.split(Regex("\\s+")).any { it == "toc" } ||
                 roleAttr.split(Regex("\\s+")).any { it == "doc-toc" }
-            val tocClass = classAttr.any { it.lowercase(Locale.ROOT) in setOf("toc", "table-of-contents", "contents-nav") }
+            val tocClass = classAttr.any {
+                it.lowercase(Locale.ROOT) in setOf("toc", "table-of-contents", "tableofcontents", "toc-list", "toc-container", "contents-nav")
+            }
             // The app already exposes a dedicated TOC screen. Suppress only explicitly marked
-            // navigation lists, never ordinary chapter headings or prose mentioning contents.
-            val isDedicatedTocNav = name == "nav" && (tocSemantic || tocClass)
+            // navigation containers, never ordinary chapter headings or prose mentioning contents.
+            val isDedicatedTocNav = name in setOf("nav", "div", "section", "ol", "ul") &&
+                (tocSemantic || tocClass)
             if (footnoteCaptureDepth == 0 &&
                 (hasHiddenAttr || isDisplayNone || isVisibilityHidden || isDedicatedTocNav)
             ) {
@@ -1856,16 +1862,28 @@ internal object ChapterXhtmlParser {
                     ) {
                         currentBlockIsCaption = true
                     }
-                    activeBlockTag = name
+                    val classHeadingLevel = when {
+                        classAttr.any { it.lowercase(Locale.ROOT) in setOf("chapter-title", "chaptertitle", "title", "heading") } -> 2
+                        classAttr.any { it.lowercase(Locale.ROOT) in setOf("chapter-heading", "chapterhead") } -> 1
+                        classAttr.any { it.lowercase(Locale.ROOT) in setOf("subtitle", "sub-title", "section-title") } -> 3
+                        else -> null
+                    }
+                    val semanticHeadingLevel = when {
+                        name in HEADING_TAGS -> name.substring(1).toIntOrNull()
+                        roleAttr == "heading" -> (attrMap["aria-level"]?.toIntOrNull() ?: 2).coerceIn(1, 6)
+                        else -> classHeadingLevel
+                    }
+                    val styleTag = semanticHeadingLevel?.let { "h$it" } ?: name
+                    activeBlockTag = styleTag
                     val htmlAlign = parseHtmlAlign(attrs?.getValue("align"))
-                    val base = defaultStyleForTag(name).let { b ->
+                    val base = defaultStyleForTag(styleTag).let { b ->
                         when {
                             htmlAlign != null -> b.copy(textAlign = htmlAlign)
                             centerDepth > 0 -> b.copy(textAlign = TextAlignMode.CENTER)
                             else -> b
                         }
                     }
-                    val cascadeDecls = if (name in HEADING_TAGS && "font-size" !in ownDecls) {
+                    val cascadeDecls = if (styleTag in HEADING_TAGS && "font-size" !in ownDecls) {
                         resolvedDecls.filterKeys { it != "font-size" }
                     } else {
                         resolvedDecls
