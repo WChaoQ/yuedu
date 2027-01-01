@@ -37,6 +37,20 @@ internal class DisplayListPainter {
     private val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val handlePath = Path()
     private val tempRect = RectF()
+    private val tableScrollOffsets = HashMap<String, Float>()
+
+    fun scrollTableAt(fragment: PageFragmentResult, x: Float, y: Float, deltaX: Float): Boolean {
+        val table = fragment.items.filterIsInstance<DrawItem.ScrollTable>()
+            .lastOrNull { it.rect.contains(x, y) && it.contentWidth > it.rect.width + 1f }
+            ?: return false
+        val maxOffset = (table.contentWidth - table.rect.width).coerceAtLeast(0f)
+        val old = tableScrollOffsets[table.tableBlockId] ?: 0f
+        val next = (old - deltaX).coerceIn(0f, maxOffset)
+        if (kotlin.math.abs(next - old) < 0.5f) return false
+        tableScrollOffsets[table.tableBlockId] = next
+        return true
+    }
+
 
     fun drawSelectionHighlights(
         canvas: android.graphics.Canvas,
@@ -267,6 +281,9 @@ internal class DisplayListPainter {
                     canvas.save()
                     canvas.clipRect(item.rect.left, item.rect.top, item.rect.right, item.rect.bottom)
                     canvas.translate(item.rect.left, item.rect.top)
+                    val horizontalOffset = (tableScrollOffsets[item.tableBlockId] ?: 0f)
+                        .coerceIn(0f, (item.contentWidth - item.rect.width).coerceAtLeast(0f))
+                    canvas.translate(-horizontalOffset, 0f)
                     drawFragment(
                         canvas = canvas,
                         fragment = PageFragmentResult(item.items, 0, 0, item.rect.height, null),
