@@ -5,6 +5,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.text.TextPaint
 import java.io.File
+import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
@@ -857,6 +858,33 @@ private class RealBookSession(
     }
 
     override fun readImageBytes(entryPath: String): ByteArray? = lazyArchive.readImageBytes(entryPath)
+
+    override fun openLink(href: String, chapterIndex: Int) {
+        val raw = href.trim()
+        if (raw.isEmpty()) return
+        val basePath = lazyArchive.spinePaths.getOrNull(chapterIndex) ?: return
+        runCatching {
+            val targetUri = URI(basePath).resolve(URI(raw)).normalize()
+            val targetPath = targetUri.path.orEmpty().removePrefix("/")
+            val targetChapter = lazyArchive.spinePaths.indexOfFirst { candidate ->
+                candidate.removePrefix("/") == targetPath ||
+                    candidate.removePrefix("./") == targetPath ||
+                    candidate.endsWith("/$targetPath")
+            }
+            if (targetChapter >= 0) {
+                goTo(
+                    Locator(
+                        chapterId = "chapter-$targetChapter",
+                        charOffset = 0,
+                        progression = computeProgress(targetChapter, 0),
+                        href = lazyArchive.spinePaths[targetChapter],
+                        fragment = targetUri.fragment.orEmpty()
+                    ),
+                    userInitiated = true
+                )
+            }
+        }
+    }
 
     override fun goTo(locator: Locator, userInitiated: Boolean) {
         ensureOpen()
