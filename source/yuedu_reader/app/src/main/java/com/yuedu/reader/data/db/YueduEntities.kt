@@ -1,7 +1,7 @@
 package com.yuedu.reader.data.db
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
 
 /**
  * Room entities for Yuedu Reader (clean v1 schema, no legacy JSON migration).
