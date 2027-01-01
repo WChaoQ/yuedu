@@ -1399,9 +1399,7 @@ class ReaderViewModel @JvmOverloads constructor(
         val session = readerSession ?: return
         val blocks = session.resolveFootnote(href, chapterIdx)
         val content = blocks
-            ?.joinToString("
-
-") { it.plainText.trim() }
+            ?.joinToString("\n\n") { it.plainText.trim() }
             ?.takeIf(String::isNotBlank)
             ?: return
         overlay = OverlayState.Footnote(title = label, content = content)
