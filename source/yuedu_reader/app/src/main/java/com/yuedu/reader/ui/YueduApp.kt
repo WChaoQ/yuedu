@@ -287,17 +287,15 @@ fun YueduAppScreen(
                         }
                     }
 
-                    Box(Modifier.weight(1f).fillMaxHeight()) {
-                        AnimatedVisibility(
-                            visible = showBottomBar,
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                            enter = fadeIn(YueduMotion.emphasizedEnter(360)) +
-                                slideInVertically(YueduMotion.slideOffsetEnter(360)) { it / 2 },
-                            exit = fadeOut(YueduMotion.emphasizedExit(300)) +
-                                slideOutVertically(YueduMotion.slideOffsetExit(300)) { it / 2 }
-                        ) {
-                            YueduBottomNavigationBar(state, actions)
-                        }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showBottomBar,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        enter = fadeIn(YueduMotion.emphasizedEnter(360)) +
+                            slideInVertically(YueduMotion.slideOffsetEnter(360)) { it / 2 },
+                        exit = fadeOut(YueduMotion.emphasizedExit(300)) +
+                            slideOutVertically(YueduMotion.slideOffsetExit(300)) { it / 2 }
+                    ) {
+                        YueduBottomNavigationBar(state, actions)
                     }
 
                     OverlayHost(state, actions)
