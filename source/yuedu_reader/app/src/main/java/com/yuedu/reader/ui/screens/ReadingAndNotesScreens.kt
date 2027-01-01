@@ -106,7 +106,9 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalView
@@ -204,18 +206,15 @@ fun ReaderScreen(
         onDispose { view.keepScreenOn = prev }
     }
 
-    // Immersive system bars: hide when reading, show when controls/TOC visible,
-    // re-apply after modal sheet window dismisses, and restore when leaving reading screen.
-    val showSystemBars = uiState.controlsVisible || uiState.contentsVisible || uiState.isOpeningBook
-    LaunchedEffect(view, showSystemBars, uiState.overlay) {
+    // Keep the status bar visible for camera cutouts; only hide navigation while reading.
+    val showNavigationBars = uiState.controlsVisible || uiState.contentsVisible || uiState.isOpeningBook
+    LaunchedEffect(view, showNavigationBars, uiState.overlay) {
         val window = view.context.findActivity()?.window ?: return@LaunchedEffect
         val controller = WindowCompat.getInsetsController(window, view)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (showSystemBars) {
-            controller.show(WindowInsetsCompat.Type.systemBars())
-        } else {
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-        }
+        controller.show(WindowInsetsCompat.Type.statusBars())
+        if (showNavigationBars) controller.show(WindowInsetsCompat.Type.navigationBars())
+        else controller.hide(WindowInsetsCompat.Type.navigationBars())
     }
     DisposableEffect(view) {
         onDispose {
@@ -259,7 +258,9 @@ fun ReaderScreen(
                         isWide = isWide,
                         controlsVisible = uiState.controlsVisible,
                         palette = palette,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout)),
                         onSelectionAnchorChanged = { selectionAnchor = it },
                         onFootnoteTap = { href, chIdx, label ->
                             actions.dispatch(ReaderAction.OpenFootnote(href, chIdx, label))
@@ -482,7 +483,7 @@ fun ContentsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Mod
     val activeRowIdx = rows.indexOfFirst { it.originalIndex == activeOriginalIdx }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(activeRowIdx, rows.size) {
+    LaunchedEffect(Unit) {
         if (rows.isNotEmpty() && activeRowIdx in rows.indices) {
             listState.scrollToItem((activeRowIdx - 2).coerceAtLeast(0))
         }
@@ -611,10 +612,20 @@ fun NotesScreen(uiState: ReaderUiState, actions: ReaderActions, isWide: Boolean,
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(Modifier.padding(16.dp)) {
-                            Row(Modifier.fillMaxWidth()) {
-                                Box(Modifier.width(4.dp).height(48.dp).background(c.pri))
-                                Spacer(Modifier.width(12.dp))
-                                Text(note.quoteText, fontFamily = ReaderFontSerif, fontSize = 17.sp, lineHeight = 28.sp, color = c.on)
+                            Row(
+                                Modifier.fillMaxWidth().drawBehind {
+                                    drawRect(c.pri, size = Size(4.dp.toPx(), size.height))
+                                }
+                            ) {
+                                Spacer(Modifier.width(16.dp))
+                                Text(
+                                    note.quoteText,
+                                    fontFamily = ReaderFontSerif,
+                                    fontSize = 17.sp,
+                                    lineHeight = 28.sp,
+                                    color = c.on,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                             if (note.noteText.isNotBlank()) { Spacer(Modifier.height(12.dp)); Text(note.noteText, fontSize = 14.sp, lineHeight = 20.sp, color = c.variant) }
                             Spacer(Modifier.height(12.dp))

@@ -168,6 +168,7 @@ class RealReaderEngineTest {
         for (item in textItems.dropLast(1)) {
             assertTrue("Line ends with forbidden punctuation: ${item.text}", item.text.last() !in forbiddenEnd)
         }
+        assertTrue(textItems.all { it.charPositions.last() <= space.widthPx + 0.01f })
     }
 
     @Test
@@ -613,6 +614,22 @@ class RealReaderEngineTest {
             val nav = session.goTo(Locator("chapter-1", 0, 0f))
             assertTrue(nav is NavResult.Arrived)
             assertEquals("chapter-1", (nav as NavResult.Arrived).position.locator.chapterId)
+            session.close()
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun progressAdvancesBySpinePositionNotEpubMarkupBytes() = runBlocking {
+        val file = createEpub()
+        try {
+            val result = RealReaderEngine { JvmFallbackTextShaper() }.open(file)
+            assertTrue(result is OpenResult.Success)
+            val session = (result as OpenResult.Success).session
+            val nav = session.goTo(Locator("chapter-1", 0, 0f))
+            assertTrue(nav is NavResult.Arrived)
+            assertEquals(0.5f, (nav as NavResult.Arrived).position.progress, 0.0001f)
             session.close()
         } finally {
             file.delete()

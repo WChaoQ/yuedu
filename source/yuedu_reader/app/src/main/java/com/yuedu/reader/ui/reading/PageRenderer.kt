@@ -201,10 +201,16 @@ fun ReaderPageView(
                 if (targetIndex < 0) return@LaunchedEffect
                 val chunk = renderState.scrollChunks[targetIndex]
                 if (chunk.fragment.items.isNotEmpty() || cmd.targetCharOffsetCp == 0) {
-                    val offsetPx = if (cmd.targetCharOffsetCp > 0) {
+                    val contentOffsetPx = if (cmd.targetCharOffsetCp > 0) {
                         chunk.fragment.findYForCharOffset(cmd.targetCharOffsetCp)
                     } else 0
-                    listState.scrollToItem(targetIndex, offsetPx)
+                    val chapterGapPx = if (chunk.sliceIndex == 0 && chunk.chapterIndex > 0) {
+                        with(density) { 24.dp.roundToPx() }
+                    } else 0
+                    listState.scrollToItem(
+                        targetIndex,
+                        if (cmd.targetCharOffsetCp > 0) contentOffsetPx + chapterGapPx else 0
+                    )
                     session.consumeScrollCommand(cmd.seq)
                 }
             }
@@ -226,7 +232,14 @@ fun ReaderPageView(
                         if (!isScrolling || (now - lastEmitMs >= 250L)) {
                             val chunk = renderState.scrollChunks.getOrNull(idx) ?: return@collect
                             lastEmitMs = now
-                            session.onVisibleSlice(chunk.chapterIndex, chunk.sliceIndex, offsetPx)
+                            val chapterGapPx = if (chunk.sliceIndex == 0 && chunk.chapterIndex > 0) {
+                                with(density) { 24.dp.roundToPx() }
+                            } else 0
+                            session.onVisibleSlice(
+                                chunk.chapterIndex,
+                                chunk.sliceIndex,
+                                (offsetPx - chapterGapPx).coerceAtLeast(0)
+                            )
                         }
                     }
             }

@@ -115,8 +115,8 @@ data class ReadingPosition(
  * only repaints display lists without clearing pagination caches.
  */
 data class ReaderPreferences(
-    val fontSizeSp: Float = 18f,
-    val lineHeightMultiplier: Float = 1.8f,
+    val fontSizeSp: Float = DEFAULT_FONT_SIZE_SP.toFloat(),
+    val lineHeightMultiplier: Float = DEFAULT_LINE_HEIGHT_RATIO,
     val horizontalMarginDp: Float = 28f,
     val verticalMarginDp: Float = 32f,
     val topMarginDp: Float = 28f,
@@ -129,6 +129,8 @@ data class ReaderPreferences(
     val themeIndex: Int = 0
 ) {
     companion object {
+        const val DEFAULT_FONT_SIZE_SP = 18
+        const val DEFAULT_LINE_HEIGHT_RATIO = 1.9f
         const val FONT_SERIF = "serif"
         const val FONT_SANS = "sans"
     }

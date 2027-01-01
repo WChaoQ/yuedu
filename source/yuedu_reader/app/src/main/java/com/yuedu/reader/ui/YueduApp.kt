@@ -226,9 +226,15 @@ fun YueduAppScreen(
                                         val involvesSharedCover = from == Screen.DETAIL || to == Screen.DETAIL
                                         val involvesReading = from == Screen.READING || to == Screen.READING
                                         when {
-                                            isTabSwitch || involvesSharedCover || involvesReading -> {
-                                                fadeIn(YueduMotion.emphasizedEnter(if (involvesReading) 520 else YueduMotion.CrossfadeMs)) togetherWith
-                                                    fadeOut(YueduMotion.emphasizedExit(if (involvesReading) 480 else YueduMotion.ScreenExitMs))
+                                            isTabSwitch -> {
+                                                fadeIn(YueduMotion.emphasizedEnter(YueduMotion.CrossfadeMs)) togetherWith
+                                                    fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs))
+                                            }
+                                            involvesSharedCover || involvesReading -> {
+                                                (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.SharedAxisEnterMs)) +
+                                                    slideInHorizontally(YueduMotion.slideOffsetEnter(YueduMotion.SharedAxisEnterMs)) { it / 12 }) togetherWith
+                                                    (fadeOut(YueduMotion.emphasizedExit(YueduMotion.SharedAxisExitMs)) +
+                                                        slideOutHorizontally(YueduMotion.slideOffsetExit(YueduMotion.SharedAxisExitMs)) { -it / 16 })
                                             }
                                             else -> {
                                                 (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +
@@ -245,8 +251,10 @@ fun YueduAppScreen(
                                         val involvesReading = from == Screen.READING || to == Screen.READING
                                         when {
                                             involvesSharedCover || involvesReading -> {
-                                                fadeIn(YueduMotion.emphasizedEnter(if (involvesReading) 520 else YueduMotion.CrossfadeMs)) togetherWith
-                                                    fadeOut(YueduMotion.emphasizedExit(if (involvesReading) 480 else YueduMotion.ScreenExitMs))
+                                                (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.SharedAxisEnterMs)) +
+                                                    slideInHorizontally(YueduMotion.slideOffsetEnter(YueduMotion.SharedAxisEnterMs)) { -it / 12 }) togetherWith
+                                                    (fadeOut(YueduMotion.emphasizedExit(YueduMotion.SharedAxisExitMs)) +
+                                                        slideOutHorizontally(YueduMotion.slideOffsetExit(YueduMotion.SharedAxisExitMs)) { it / 16 })
                                             }
                                             else -> {
                                                 (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +
@@ -263,8 +271,10 @@ fun YueduAppScreen(
                                         val involvesReading = from == Screen.READING || to == Screen.READING
                                         when {
                                             involvesSharedCover || involvesReading -> {
-                                                fadeIn(YueduMotion.emphasizedEnter(if (involvesReading) 520 else YueduMotion.CrossfadeMs)) togetherWith
-                                                    fadeOut(YueduMotion.emphasizedExit(if (involvesReading) 480 else YueduMotion.ScreenExitMs))
+                                                (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.SharedAxisEnterMs)) +
+                                                    slideInHorizontally(YueduMotion.slideOffsetEnter(YueduMotion.SharedAxisEnterMs)) { -it / 12 }) togetherWith
+                                                    (fadeOut(YueduMotion.emphasizedExit(YueduMotion.SharedAxisExitMs)) +
+                                                        slideOutHorizontally(YueduMotion.slideOffsetExit(YueduMotion.SharedAxisExitMs)) { it / 16 })
                                             }
                                             else -> {
                                                 (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +

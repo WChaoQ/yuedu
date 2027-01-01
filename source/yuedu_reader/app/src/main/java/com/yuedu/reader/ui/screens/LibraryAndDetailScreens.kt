@@ -254,7 +254,7 @@ fun LibraryScreen(
                 contentColor = c.onSc,
                 icon = { Icon(Icons.Default.Add, null) },
                 text = { Text(stringResource(R.string.import_books), fontSize = 16.sp, fontWeight = FontWeight.Medium) },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 96.dp)
             )
         }
     }

@@ -3,10 +3,13 @@ package com.yuedu.reader.data
 import androidx.compose.ui.graphics.Color
 import com.yuedu.reader.R
 import com.yuedu.reader.engine.ReaderPalette
+import com.yuedu.reader.engine.ReaderPreferences
 
 object ReaderOptions {
+    const val FONT_SIZE_DEFAULT_SP = ReaderPreferences.DEFAULT_FONT_SIZE_SP
     const val FONT_SIZE_MIN_SP = 14
     const val FONT_SIZE_MAX_SP = 26
+    const val LINE_HEIGHT_DEFAULT = ReaderPreferences.DEFAULT_LINE_HEIGHT_RATIO
     const val LINE_HEIGHT_MIN = 1.4f
     const val LINE_HEIGHT_MAX = 2.4f
 

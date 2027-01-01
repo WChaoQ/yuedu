@@ -299,6 +299,8 @@ private class RealBookSession(
     private val commandMutex = Mutex()
     private val chapterLayoutJobs = ConcurrentHashMap<Int, Job>()
     private var layoutJob: Job? = null
+    @Volatile
+    private var pendingVerticalChapter: Int? = null
 
     @Volatile
     private var scrollCommandSeq = 0L
@@ -573,21 +575,40 @@ private class RealBookSession(
         }
         chapterLayoutJobs[safeTargetCh] = job
         if (keyChanged) layoutJob = job
-        job.invokeOnCompletion { chapterLayoutJobs.remove(safeTargetCh, job) }
+        job.invokeOnCompletion {
+            chapterLayoutJobs.remove(safeTargetCh, job)
+            if (chapterLayoutJobs.values.none { it.isActive }) {
+                val pendingChapter = pendingVerticalChapter
+                pendingVerticalChapter = null
+                if (pendingChapter != null && !closed && !scrollSliceCache.containsKey(pendingChapter)) {
+                    requestVerticalChapterLayout(pendingChapter)
+                }
+            }
+        }
     }
 
-    /**
-     * Restores an exact local-book locator. The saved code-point offset is authoritative;
-     * fuzzy context matching is reserved for cross-edition import, not same-file reopen.
-     */
     private fun resolvePendingAnchorIfNeeded(chapterIdx: Int) {
         val ch = chapterCache[chapterIdx] ?: return
+        val joined = chapterJoinedText[chapterIdx].orEmpty()
+        val codePointIndex = chapterCodePointIndex[chapterIdx]
+        val currentUtf16 = codePointIndex?.codePointToUtf16(anchorOffsetCp)
+            ?: ChineseTextLayout.codePointToUtf16Index(joined, anchorOffsetCp)
+        val savedAfter = pendingLocatorAfter
+        var snippetMatched = savedAfter.isNotBlank() && joined.startsWith(savedAfter, currentUtf16)
 
-        // This app restores a locator into the exact same local EPUB file. Its code-point
-        // offset is authoritative; fuzzy context matching can pick a later duplicate
-        // sentence and make the reading position drift forward on every reopen.
-        // Only resolve an explicit fragment when the saved locator has no text offset.
-        if (anchorOffsetCp <= 0 && anchorFragment.isNotBlank()) {
+        // Keep the exact saved offset when its following text still matches. If the
+        // edition changed, use the closest occurrence before falling back to an anchor.
+        if (savedAfter.isNotBlank() && !snippetMatched) {
+            val matchedUtf16 = findClosestIndex(joined, savedAfter, currentUtf16)
+            if (matchedUtf16 >= 0) {
+                anchorOffsetCp = codePointIndex?.utf16ToCodePoint(matchedUtf16)
+                    ?: ChineseTextLayout.utf16ToCodePointIndex(joined, matchedUtf16)
+                snippetMatched = true
+            }
+        }
+        if (anchorFragment.isNotBlank() &&
+            (anchorOffsetCp <= 0 && !snippetMatched || savedAfter.isNotBlank() && !snippetMatched)
+        ) {
             val block = ch.blocks.firstOrNull { anchorFragment in it.anchorIds }
             if (block != null) {
                 anchorOffsetCp = block.charOffset
@@ -602,13 +623,11 @@ private class RealBookSession(
     private fun computeProgress(chapterIdx: Int, charOffsetCp: Int): Float {
         if (chapterCount <= 0) return 0f
         val safeIdx = chapterIdx.coerceIn(0, chapterCount - 1)
-        val chBytes = lazyArchive.spineEntrySizes.getOrElse(safeIdx) { 100L }
-        val startBytes = lazyArchive.chapterStartBytes.getOrElse(safeIdx) { 0L }
         val chLen = chapterCache[safeIdx]?.textLength?.coerceAtLeast(1)
         val inChapterFrac = if (chLen != null) {
             (charOffsetCp.toFloat() / chLen).coerceIn(0f, 1f)
         } else 0f
-        return ((startBytes + chBytes * inChapterFrac) / lazyArchive.totalEstimatedBytes).toFloat().coerceIn(0f, 1f)
+        return ((safeIdx + inChapterFrac) / chapterCount.toFloat()).coerceIn(0f, 1f)
     }
 
     /** Extracts surrounding snippet strictly using O(log p) [CodePointIndex]. */
@@ -920,7 +939,7 @@ private class RealBookSession(
             return@withLock NavResult.Arrived(_position.value)
         }
 
-        return@withLock withContext(layoutDispatcher) {
+        val result = withContext(layoutDispatcher) {
             markLayoutThread()
             if (closed) return@withContext NavResult.Failed("会话已关闭")
             val ch = loadChapter(chapter) ?: return@withContext NavResult.Failed("无法解析章节")
@@ -964,6 +983,10 @@ private class RealBookSession(
                 NavResult.Arrived(_position.value)
             }
         }
+        if (result is NavResult.Arrived) {
+            scheduleLayout(chapter, target.charOffset.coerceAtLeast(0), userInitiated = false)
+        }
+        return@withLock result
     }
 
     override suspend fun goToTocItemSuspending(tocItem: TocItem): NavResult {
@@ -1135,7 +1158,11 @@ private class RealBookSession(
     /** Line-level vertical scroll tracking: converts exact Y offset to code-point offset without cancelling prefetch. */
     override fun onScrollOffsetChanged(chapterIndex: Int, scrollOffsetPx: Int) {
         if (closed) return
-        val slices = scrollSliceCache[chapterIndex] ?: return
+        val slices = scrollSliceCache[chapterIndex] ?: run {
+            requestVerticalChapterLayout(chapterIndex)
+            return
+        }
+        pendingVerticalChapter = null
         val firstSlice = slices.firstOrNull() ?: return
         val offsetCp = firstSlice.fragment.findCharOffsetAtY(scrollOffsetPx.toFloat())
         val chapterChanged = anchorChapter != chapterIndex
@@ -1152,7 +1179,11 @@ private class RealBookSession(
     /** Slice-level vertical scroll tracking: called on scroll stop or throttled (>=250ms). */
     override fun onVisibleSlice(chapterIndex: Int, sliceIndex: Int, offsetPx: Int) {
         if (closed) return
-        val slice = scrollSliceCache[chapterIndex]?.getOrNull(sliceIndex) ?: return
+        val slice = scrollSliceCache[chapterIndex]?.getOrNull(sliceIndex) ?: run {
+            requestVerticalChapterLayout(chapterIndex)
+            return
+        }
+        pendingVerticalChapter = null
         val offsetCp = slice.fragment.findCharOffsetAtY(offsetPx.toFloat())
         val chapterChanged = anchorChapter != chapterIndex
         if (anchorChapter == chapterIndex && anchorOffsetCp == offsetCp) return
@@ -1163,6 +1194,22 @@ private class RealBookSession(
         if (chapterChanged) {
             scheduleLayout(chapterIndex, offsetCp, userInitiated = false)
         }
+    }
+
+    private fun requestVerticalChapterLayout(chapterIndex: Int) {
+        if (chapterIndex !in 0 until chapterCount || scrollSliceCache.containsKey(chapterIndex)) return
+        if (chapterLayoutJobs.values.any { it.isActive }) {
+            pendingVerticalChapter = chapterIndex
+            return
+        }
+        anchorChapter = chapterIndex
+        anchorOffsetCp = 0
+        anchorFragment = ""
+        scheduleLayout(
+            targetChapter = chapterIndex,
+            targetOffsetCp = 0,
+            userInitiated = true
+        )
     }
 
     override fun onLongPress(fragment: PageFragmentResult, tapX: Float, tapY: Float) {

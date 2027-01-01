@@ -36,9 +36,9 @@ data class PersistedAppState(
     val fonts: List<PersistedFontRecord> = emptyList(),
     val readerThemeIndex: Int = 0,
     val fontIndex: Int = 0,
-    val fontSizeSp: Int = 18,
-    val lineHeightRatio: Float = 1.9f,
-    val isVerticalScroll: Boolean = false,
+    val fontSizeSp: Int = ReaderOptions.FONT_SIZE_DEFAULT_SP,
+    val lineHeightRatio: Float = ReaderOptions.LINE_HEIGHT_DEFAULT,
+    val isVerticalScroll: Boolean = true,
     val translateToolIndex: Int = 0,
     val darkModeIndex: Int = 0,
     val switches: SwitchSettings = SwitchSettings(),
@@ -357,11 +357,11 @@ class LocalStore(private val context: Context) {
                         fonts = fonts,
                         readerThemeIndex = root.optInt("readerThemeIndex", 0),
                         fontIndex = root.optInt("fontIndex", 0),
-                        fontSizeSp = root.optInt("fontSizeSp", 18)
+                        fontSizeSp = root.optInt("fontSizeSp", ReaderOptions.FONT_SIZE_DEFAULT_SP)
                             .coerceIn(ReaderOptions.FONT_SIZE_MIN_SP, ReaderOptions.FONT_SIZE_MAX_SP),
-                        lineHeightRatio = root.optDouble("lineHeightRatio", 1.9).toFloat()
+                        lineHeightRatio = root.optDouble("lineHeightRatio", ReaderOptions.LINE_HEIGHT_DEFAULT.toDouble()).toFloat()
                             .coerceIn(ReaderOptions.LINE_HEIGHT_MIN, ReaderOptions.LINE_HEIGHT_MAX),
-                        isVerticalScroll = root.optBoolean("isVerticalScroll", false),
+                        isVerticalScroll = root.optBoolean("isVerticalScroll", true),
                         translateToolIndex = root.optInt("translateToolIndex", 0),
                         darkModeIndex = root.optInt("darkModeIndex", 0),
                         switches = switches,

@@ -294,7 +294,12 @@ internal class DisplayListPainter {
                     )
                     canvas.restore()
                 }
-                is DrawItem.TextItem -> drawTextItem(canvas, item, images, fontKey, fontFilePath, palette)
+                is DrawItem.TextItem -> {
+                    val saveCount = canvas.save()
+                    canvas.clipRect(item.rect.left, 0f, item.rect.right, canvas.height.toFloat())
+                    drawTextItem(canvas, item, images, fontKey, fontFilePath, palette)
+                    canvas.restoreToCount(saveCount)
+                }
             }
         }
     }
@@ -477,7 +482,10 @@ internal class DisplayListPainter {
         }
 
         // P1 perf: fast single drawText path for justified lines with no inline spans & uniform spacing.
-        if (!hasSpans && hasPositions && text.length >= 2 && !text.contains('\uFFFC')) {
+        // Android's letter spacing can advance CJK glyphs differently than layout's measured origins.
+        if (!hasSpans && hasPositions && text.length >= 2 && !text.contains('\uFFFC') &&
+            text.all { it.code < 0x2E80 }
+        ) {
             val step0 = item.charPositions[1] - item.charPositions[0]
             var uniform = step0 > 0f
             for (k in 2 until text.length) {
