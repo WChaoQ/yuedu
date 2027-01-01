@@ -1664,7 +1664,15 @@ internal object ChapterXhtmlParser {
             // Skip hidden elements ONLY when not collecting a footnote
             val isDisplayNone = resolvedDecls["display"]?.trim()?.equals("none", ignoreCase = true) == true
             val isVisibilityHidden = resolvedDecls["visibility"]?.trim()?.equals("hidden", ignoreCase = true) == true
-            if (footnoteCaptureDepth == 0 && (hasHiddenAttr || isDisplayNone || isVisibilityHidden)) {
+            val tocSemantic = epubType.split(Regex("\\s+")).any { it == "toc" } ||
+                roleAttr.split(Regex("\\s+")).any { it == "doc-toc" }
+            val tocClass = classAttr.any { it.lowercase(Locale.ROOT) in setOf("toc", "table-of-contents", "contents-nav") }
+            // The app already exposes a dedicated TOC screen. Suppress only explicitly marked
+            // navigation lists, never ordinary chapter headings or prose mentioning contents.
+            val isDedicatedTocNav = name == "nav" && (tocSemantic || tocClass)
+            if (footnoteCaptureDepth == 0 &&
+                (hasHiddenAttr || isDisplayNone || isVisibilityHidden || isDedicatedTocNav)
+            ) {
                 hiddenDepth = 1
                 hiddenElementStack.addLast(name)
                 return
