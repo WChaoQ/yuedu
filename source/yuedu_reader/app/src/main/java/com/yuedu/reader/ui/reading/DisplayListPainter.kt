@@ -554,19 +554,22 @@ internal class DisplayListPainter {
         fontSizePx: Float,
         color: Int
     ) {
-        val size = (fontSizePx * 0.42f).coerceIn(5f, 9f)
-        val left = textX - size * 0.88f
-        val top = baseline - size * 0.72f
+        // Material-style link mark sized to the text run, not a tiny superscript.
+        val size = (fontSizePx * 0.82f).coerceIn(12f, 22f)
+        val left = textX - size - (fontSizePx * 0.12f)
+        val top = baseline - size * 0.78f
         val oldColor = shapePaint.color
         val oldStyle = shapePaint.style
         val oldStroke = shapePaint.strokeWidth
         shapePaint.color = color
         shapePaint.style = Paint.Style.STROKE
         shapePaint.strokeWidth = (size * 0.14f).coerceAtLeast(1f)
-        tempRect.set(left, top, left + size * 0.68f, top + size * 0.43f)
-        canvas.drawRoundRect(tempRect, size * 0.2f, size * 0.2f, shapePaint)
-        tempRect.set(left + size * 0.32f, top + size * 0.57f, left + size, top + size)
-        canvas.drawRoundRect(tempRect, size * 0.2f, size * 0.2f, shapePaint)
+        // Two interlocking rounded strokes, matching the MD3 "link" affordance.
+        shapePaint.strokeCap = Paint.Cap.ROUND
+        tempRect.set(left + size * 0.02f, top + size * 0.10f, left + size * 0.70f, top + size * 0.56f)
+        canvas.drawRoundRect(tempRect, size * 0.22f, size * 0.22f, shapePaint)
+        tempRect.set(left + size * 0.30f, top + size * 0.44f, left + size * 0.98f, top + size * 0.90f)
+        canvas.drawRoundRect(tempRect, size * 0.22f, size * 0.22f, shapePaint)
         shapePaint.color = oldColor
         shapePaint.style = oldStyle
         shapePaint.strokeWidth = oldStroke
