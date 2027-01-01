@@ -295,7 +295,8 @@ internal class DisplayListPainter {
         val backgroundArgb: Long? = null,
         val letterSpacingEm: Float = 0f,
         val smallCaps: Boolean = false,
-        val textTransform: String? = null
+        val textTransform: String? = null,
+        val isLink: Boolean = false
     )
 
     private fun resolveStyleAt(
@@ -351,7 +352,7 @@ internal class DisplayListPainter {
             bold = bold,
             italic = italic,
             mono = mono,
-            underline = underline || isLink,
+            underline = underline && !isLink,
             strikethrough = strikethrough,
             isSup = isSup,
             isSub = isSub,
@@ -360,7 +361,8 @@ internal class DisplayListPainter {
             backgroundArgb = bgArgb,
             letterSpacingEm = letterSpacingEm,
             smallCaps = smallCaps,
-            textTransform = textTransform
+            textTransform = textTransform,
+            isLink = isLink
         )
     }
 
@@ -414,6 +416,11 @@ internal class DisplayListPainter {
                     style.mono, style.colorInt, style.underline, style.strikethrough,
                     letterSpacingPx = lsPx
                 )
+                if (style.isLink && (runStart == 0 ||
+                    !resolveStyleAt(item, runStart - 1, baseTextColor, palette).isLink)
+                ) {
+                    drawLinkGlyph(canvas, x, baseline, sizePx, style.colorInt)
+                }
                 style.backgroundArgb?.let { bg ->
                     val resolvedBg = palette.resolve(InkColor.Book(bg), isForeground = false)
                     if (((resolvedBg ushr 24) and 0xFF) != 0) {
@@ -510,6 +517,11 @@ internal class DisplayListPainter {
                 style.mono, style.colorInt, style.underline, style.strikethrough,
                 letterSpacingPx = lsPx
             )
+            if (style.isLink && (i == 0 ||
+                !resolveStyleAt(item, i - 1, baseTextColor, palette).isLink)
+            ) {
+                drawLinkGlyph(canvas, x, baseline, sizePx, style.colorInt)
+            }
             style.backgroundArgb?.let { bg ->
                 val resolvedBg = palette.resolve(InkColor.Book(bg), isForeground = false)
                 if (((resolvedBg ushr 24) and 0xFF) != 0) {
@@ -533,6 +545,31 @@ internal class DisplayListPainter {
             i = end
         }
         drawRubyAndEmphasis(canvas, item, fontKey, fontFilePath, baseTextColor)
+    }
+
+    private fun drawLinkGlyph(
+        canvas: android.graphics.Canvas,
+        textX: Float,
+        baseline: Float,
+        fontSizePx: Float,
+        color: Int
+    ) {
+        val size = (fontSizePx * 0.42f).coerceIn(5f, 9f)
+        val left = textX - size * 0.88f
+        val top = baseline - size * 0.72f
+        val oldColor = shapePaint.color
+        val oldStyle = shapePaint.style
+        val oldStroke = shapePaint.strokeWidth
+        shapePaint.color = color
+        shapePaint.style = Paint.Style.STROKE
+        shapePaint.strokeWidth = (size * 0.14f).coerceAtLeast(1f)
+        tempRect.set(left, top, left + size * 0.68f, top + size * 0.43f)
+        canvas.drawRoundRect(tempRect, size * 0.2f, size * 0.2f, shapePaint)
+        tempRect.set(left + size * 0.32f, top + size * 0.57f, left + size, top + size)
+        canvas.drawRoundRect(tempRect, size * 0.2f, size * 0.2f, shapePaint)
+        shapePaint.color = oldColor
+        shapePaint.style = oldStyle
+        shapePaint.strokeWidth = oldStroke
     }
 
     private fun drawInlineBitmap(
