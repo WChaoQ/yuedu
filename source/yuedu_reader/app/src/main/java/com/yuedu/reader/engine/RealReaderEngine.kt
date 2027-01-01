@@ -335,17 +335,19 @@ private class RealBookSession(
     }
 
     private fun markLayoutThread() {
+        val current = Thread.currentThread().id
         if (layoutThreadId == -1L) {
-            layoutThreadId = Thread.currentThread().id
+            layoutThreadId = current
+        } else {
+            check(current == layoutThreadId) {
+                "layoutDispatcher resumed on a different thread"
+            }
         }
     }
 
     private fun checkLayoutThread() {
-        val expected = layoutThreadId
-        if (expected != -1L) {
-            check(Thread.currentThread().id == expected) {
-                "loadChapter/cache mutation must run on layoutDispatcher"
-            }
+        check(layoutThreadId != -1L && Thread.currentThread().id == layoutThreadId) {
+            "loadChapter/cache mutation must run on the dedicated layout thread"
         }
     }
 
@@ -1269,6 +1271,7 @@ private class RealBookSession(
     }
 
     override fun sentences(from: Locator): Flow<Sentence> = flow {
+        markLayoutThread()
         ensureOpen()
         val startChapter = from.chapterId.removePrefix("chapter-").toIntOrNull()
             ?.coerceIn(0, (chapterCount - 1).coerceAtLeast(0)) ?: 0
