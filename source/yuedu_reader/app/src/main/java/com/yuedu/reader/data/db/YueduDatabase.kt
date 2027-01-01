@@ -1,9 +1,10 @@
 package com.yuedu.reader.data.db
 
 import android.content.Context
-import androidx.room.Database
-import androidx.room.Room
-import androidx.room.RoomDatabase
+import androidx.room3.Database
+import androidx.room3.Room
+import androidx.room3.RoomDatabase
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 
 /**
  * Primary persistent database replacing the monolithic JSON file.
@@ -36,6 +37,7 @@ abstract class YueduDatabase : RoomDatabase() {
                     YueduDatabase::class.java,
                     "yuedu_reader.db"
                 )
+                    .setDriver(BundledSQLiteDriver())
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { instance = it }
