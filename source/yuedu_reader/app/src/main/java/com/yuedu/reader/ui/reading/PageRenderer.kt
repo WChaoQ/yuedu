@@ -292,11 +292,13 @@ fun ReaderPageView(
                             }
                         }
                         val hDp = with(density) { chunk.fragment.usedHeightPx.toDp() }.coerceAtLeast(16.dp)
+                        val chapterGap = if (chunk.sliceIndex == 0 && chunk.chapterIndex > 0) 24.dp else 0.dp
                         val handleHitPx = with(density) { 28.dp.toPx() }
                         Canvas(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .graphicsLayer()
+                                .padding(top = chapterGap)
                                 .height(hDp)
                                 .onGloballyPositioned { coords ->
                                     val pos = coords.positionInParent()
