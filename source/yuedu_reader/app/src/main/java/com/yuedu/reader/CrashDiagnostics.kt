@@ -6,6 +6,9 @@ import android.app.AlertDialog
 import android.app.Application
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -14,24 +17,53 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Local-only diagnostics. Reports stay in app-private storage and are never uploaded.
+ * Local-only diagnostics. All files are stored in app-private storage.
+ * No network requests or automatic uploads are performed.
  */
 object CrashDiagnostics {
     private const val DIRECTORY = "crash-diagnostics"
-    private const val FILE_NAME = "latest-crash.txt"
-    @Volatile private var installed = false
+    private const val CRASH_FILE = "latest-crash.txt"
+    private const val EXIT_FILE = "latest-exit.txt"
+    private const val EVENTS_FILE = "events.log"
+    private const val MAX_EVENT_LOG_BYTES = 64 * 1024
+    private const val SAMPLE_INTERVAL_MS = 30_000L
 
-    private fun reportFile(application: Application): File =
-        File(File(application.filesDir, DIRECTORY).apply { mkdirs() }, FILE_NAME)
+    @Volatile private var installed = false
+    private val lock = Any()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun directory(application: Application): File =
+        File(application.filesDir, DIRECTORY).apply { mkdirs() }
+
+    private fun crashFile(application: Application) = File(directory(application), CRASH_FILE)
+    private fun exitFile(application: Application) = File(directory(application), EXIT_FILE)
+    private fun eventsFile(application: Application) = File(directory(application), EVENTS_FILE)
+
+    private fun timestamp(): String =
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US).format(Date())
+
+    /** Record only an event label; do not pass book names, paths, or book content. */
+    fun logEvent(application: Application, event: String) {
+        runCatching {
+            val safeEvent = event.replace(Regex("[^A-Za-z0-9_.:-]"), "_").take(100)
+            synchronized(lock) {
+                val file = eventsFile(application)
+                file.appendText("${timestamp()} | ${safeEvent}\n")
+                if (file.length() > MAX_EVENT_LOG_BYTES) {
+                    val lines = file.readLines().takeLast(400)
+                    file.writeText(lines.joinToString(separator = "\n", postfix = "\n"))
+                }
+            }
+        }
+    }
 
     @Synchronized
     fun install(application: Application) {
         if (installed) return
         installed = true
 
-        // Android may kill the process without invoking an uncaught-exception handler.
-        // On the next launch, ask ActivityManager why the previous process exited.
         capturePreviousProcessExit(application)
+        logEvent(application, "process.started")
 
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
@@ -40,14 +72,12 @@ object CrashDiagnostics {
                 val used = runtime.totalMemory() - runtime.freeMemory()
                 val writer = StringWriter()
                 PrintWriter(writer).use { throwable.printStackTrace(it) }
-                val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US)
-                    .format(Date())
                 val report = buildString {
-                    appendLine("Yuedu Reader crash report")
-                    appendLine("Time: $timestamp")
+                    appendLine("Yuedu Reader Java/Kotlin crash report")
+                    appendLine("Time: ${timestamp()}")
                     appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
                     appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
-                    appendLine("Exit type: Uncaught Java/Kotlin exception")
+                    appendLine("Process ID: ${Process.myPid()}")
                     appendLine("Thread: ${thread.name} (id=${thread.id})")
                     appendLine("Memory used: ${used / (1024 * 1024)} MiB")
                     appendLine("Heap allocated: ${runtime.totalMemory() / (1024 * 1024)} MiB")
@@ -56,10 +86,35 @@ object CrashDiagnostics {
                     appendLine("Stack trace:")
                     append(writer.toString())
                 }
-                reportFile(application).writeText(report)
+                crashFile(application).writeText(report)
+                logEvent(application, "crash.uncaught_exception")
             }
-            previous?.uncaughtException(thread, throwable)
+            // Preserve Android's original crash handling after writing the local report.
+            if (previous != null) previous.uncaughtException(thread, throwable)
+            else {
+                Process.killProcess(Process.myPid())
+                kotlin.system.exitProcess(10)
+            }
         }
+
+        startMemorySampler(application)
+    }
+
+    private fun startMemorySampler(application: Application) {
+        val sample = object : Runnable {
+            override fun run() {
+                runCatching {
+                    val runtime = Runtime.getRuntime()
+                    val used = runtime.totalMemory() - runtime.freeMemory()
+                    logEvent(
+                        application,
+                        "memory.heap_used_${used / (1024 * 1024)}MiB_heap_max_${runtime.maxMemory() / (1024 * 1024)}MiB"
+                    )
+                }
+                mainHandler.postDelayed(this, SAMPLE_INTERVAL_MS)
+            }
+        }
+        mainHandler.postDelayed(sample, SAMPLE_INTERVAL_MS)
     }
 
     @Suppress("DEPRECATION")
@@ -75,15 +130,15 @@ object CrashDiagnostics {
             ) return
 
             val reasonName = when (relevant.reason) {
-                ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY（系统因内存不足终止）"
-                ApplicationExitInfo.REASON_CRASH -> "CRASH（Java 崩溃）"
-                ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE（Native 崩溃）"
-                ApplicationExitInfo.REASON_ANR -> "ANR（应用无响应）"
-                ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE_USAGE（资源使用过量）"
-                ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INITIALIZATION_FAILURE（初始化失败）"
-                ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "DEPENDENCY_DIED（依赖进程退出）"
-                ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED（进程收到终止信号）"
-                else -> "OTHER（其他原因，code=${relevant.reason}）"
+                ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY (system low-memory kill)"
+                ApplicationExitInfo.REASON_CRASH -> "CRASH (Java crash)"
+                ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE (native crash)"
+                ApplicationExitInfo.REASON_ANR -> "ANR (application not responding)"
+                ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE_USAGE"
+                ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INITIALIZATION_FAILURE"
+                ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "DEPENDENCY_DIED"
+                ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
+                else -> "OTHER (reason code=${relevant.reason})"
             }
             val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US)
                 .format(Date(relevant.timestamp))
@@ -103,36 +158,56 @@ object CrashDiagnostics {
                 appendLine("RSS: ${relevant.rss} KiB")
                 appendLine("Current heap max: ${runtime.maxMemory() / (1024 * 1024)} MiB")
                 appendLine()
-                appendLine("This report is based on Android's historical process-exit record. It may identify system kills that do not produce a Java stack trace.")
+                appendLine("Android historical process-exit metadata; this does not necessarily contain a Java stack trace.")
             }
-            reportFile(application).writeText(report)
+            exitFile(application).writeText(report)
+            logEvent(application, "previous_process_exit.${relevant.reason}")
         }
     }
 
     fun showPreviousCrashIfPresent(activity: MainActivity) {
-        val file = reportFile(activity.application)
-        if (!file.isFile) return
+        val app = activity.application
+        val crash = crashFile(app)
+        val exit = exitFile(app)
+        val events = eventsFile(app)
+        if (!crash.isFile && !exit.isFile) return
+
         activity.window.decorView.post {
             if (activity.isFinishing || activity.isDestroyed) return@post
             AlertDialog.Builder(activity)
                 .setTitle("检测到上次阅读器异常退出")
-                .setMessage("已保存上次进程退出诊断报告（包含 Android 记录的退出原因）。分享给开发者可帮助定位闪退。")
-                .setPositiveButton("分享诊断日志") { _, _ -> share(activity, file) }
+                .setMessage("本地已保存诊断报告和阅读前后的事件/内存记录。日志不会自动上传；你可以主动分享给开发者。")
+                .setPositiveButton("分享诊断日志") { _, _ -> share(activity, crash, exit, events) }
                 .setNegativeButton("稍后") { _, _ -> }
-                .setNeutralButton("删除日志") { _, _ -> file.delete() }
+                .setNeutralButton("删除日志") { _, _ ->
+                    crash.delete()
+                    exit.delete()
+                    events.delete()
+                }
                 .show()
         }
     }
 
-    private fun share(activity: MainActivity, file: File) {
-        val text = runCatching { file.readText() }.getOrElse {
-            "无法读取诊断日志：${it.javaClass.simpleName}: ${it.message}"
+    private fun share(activity: MainActivity, crash: File, exit: File, events: File) {
+        val text = buildString {
+            if (crash.isFile) {
+                appendLine("========== JAVA/KOTLIN CRASH ==========")
+                appendLine(runCatching { crash.readText() }.getOrElse { "Unable to read crash report: $it" })
+            }
+            if (exit.isFile) {
+                appendLine("\n========== ANDROID PROCESS EXIT ==========")
+                appendLine(runCatching { exit.readText() }.getOrElse { "Unable to read exit report: $it" })
+            }
+            if (events.isFile) {
+                appendLine("\n========== RECENT LOCAL EVENTS ==========")
+                appendLine(runCatching { events.readText() }.getOrElse { "Unable to read event log: $it" })
+            }
         }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Yuedu Reader crash diagnostics")
+            putExtra(Intent.EXTRA_SUBJECT, "Yuedu Reader local crash diagnostics")
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        activity.startActivity(Intent.createChooser(intent, "分享崩溃诊断日志"))
+        activity.startActivity(Intent.createChooser(intent, "分享本地诊断日志"))
     }
 }
