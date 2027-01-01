@@ -2402,8 +2402,10 @@ internal object ChapterXhtmlParser {
             val hEm = rawH?.removeSuffix("em")?.toFloatOrNull()?.takeIf { rawH.endsWith("em") }
             val display = decls["display"]?.trim()?.lowercase(Locale.ROOT)
             val verticalAlign = decls["vertical-align"]?.trim()?.lowercase(Locale.ROOT)
-            val iconClass = classes.any { token ->
-                token.lowercase(Locale.ROOT) in setOf("icon", "inline", "symbol", "emoji", "emoticon", "footnote-icon", "note-icon")
+            val iconClass = classes.any { rawToken ->
+                val token = rawToken.lowercase(Locale.ROOT)
+                token in setOf("icon", "inline", "symbol", "emoji", "emoticon") ||
+                    token.contains("icon") || token.contains("inline-image") || token.contains("symbol")
             }
             return iconClass || display == "inline" || verticalAlign in setOf("middle", "text-top", "text-bottom", "baseline") ||
                 (wPx != null && wPx <= 96f) || (hPx != null && hPx <= 96f) ||
