@@ -121,7 +121,7 @@ data class ReaderPreferences(
     val verticalMarginDp: Float = 32f,
     val topMarginDp: Float = 28f,
     val bottomMarginDp: Float = 24f,
-    val isVerticalScroll: Boolean = false,
+    val isVerticalScroll: Boolean = true,
     val isDualPage: Boolean = false,
     val longPressSelect: Boolean = true,
     val fontKey: String = FONT_SERIF,
