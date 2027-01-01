@@ -1300,7 +1300,7 @@ internal object ChapterXhtmlParser {
         val linkedLength = spans.asSequence()
             .filter { !it.href.isNullOrBlank() }
             .sumOf { (it.end - it.start).coerceAtLeast(0) }
-        return linkedLength >= (text.length * 0.3f).coerceAtLeast(1f)
+        return linkedLength >= (text.length * 0.3f).toInt().coerceAtLeast(1)
     }
 
     fun parse(
