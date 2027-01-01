@@ -308,7 +308,7 @@ class ReaderViewModel @JvmOverloads constructor(
         if (!hasAccount || !switches.autoSync || isReadOnlyMode) return
         autoSyncJob?.cancel()
         autoSyncJob = viewModelScope.launch {
-            delay(5000)
+            delay(180_000L) // P1 energy: throttle background auto-sync during reading to 3 minutes
             if (canRunNetworkTransfer()) {
                 syncNow()
             }
@@ -1256,9 +1256,18 @@ class ReaderViewModel @JvmOverloads constructor(
             }
         }
 
-        // Replace notes with merged set (already includes conflict copies & excludes tombstones)
+        // P0 fix: re-merge against CURRENT live local notes so edits/additions made while
+        // the network sync was in flight are never wiped.
+        val liveLocalSnapshot = com.yuedu.reader.engine.SyncSnapshot(
+            notes = notes.toList(),
+            deletedNoteIds = deletedNoteIds.toSet()
+        )
+        val finalNotesMerged = com.yuedu.reader.engine.SyncMergeEngine.mergeSnapshots(
+            local = liveLocalSnapshot,
+            remote = merged
+        )
         notes.clear()
-        notes.addAll(merged.notes.filter { it.id !in deletedNoteIds })
+        notes.addAll(finalNotesMerged.notes.filter { it.id !in deletedNoteIds })
     }
 
     fun saveWebDav() {

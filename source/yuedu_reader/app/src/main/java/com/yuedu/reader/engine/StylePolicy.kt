@@ -121,7 +121,9 @@ object StylePolicy {
         val isPre = block is EpubBlock.Preformatted
         val isCaption = block is EpubBlock.Paragraph && block.isCaption
 
+        val isBodyOrList = (block is EpubBlock.Paragraph && !isCaption) || block is EpubBlock.ListItem
         val normalizedScale = when {
+            isBodyOrList -> 1.0f
             isCaption -> min(displayScale(raw.fontSizeScale, ctx.baselineFontScale), 0.88f)
             isPre -> min(displayScale(raw.fontSizeScale, ctx.baselineFontScale), 0.92f)
             else -> displayScale(raw.fontSizeScale, ctx.baselineFontScale)

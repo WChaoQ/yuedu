@@ -7,12 +7,8 @@ import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
-import java.security.SecureRandom
-import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
-import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -361,26 +357,37 @@ class WebDavSyncEngine(
         private val EPUB_MEDIA_TYPE = "application/epub+zip".toMediaType()
 
         /**
-         * TODO(security): 临时忽略 WebDAV TLS 证书与主机名校验，仅用于自签证书联调，正式发布前务必恢复默认校验。
+         * Uses standard platform TLS & hostname verification.
+         * For self-signed WebDAV servers, users can install their CA certificate and rely on
+         * `res/xml/network_security_config.xml` (trusts system + user CAs) rather than disabling TLS.
          */
         private fun defaultClient(): OkHttpClient {
-            val trustAllManager = object : X509TrustManager {
-                override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-                override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-            }
-            val sslContext = SSLContext.getInstance("TLS").apply {
-                init(null, arrayOf(trustAllManager), SecureRandom())
-            }
             return OkHttpClient.Builder()
-                .sslSocketFactory(sslContext.socketFactory, trustAllManager)
-                .hostnameVerifier { _, _ -> true }
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .writeTimeout(60, TimeUnit.SECONDS)
                 .followRedirects(true)
                 .build()
         }
+
+        /** Computes lowercase SHA-256 hex digest of [file] for download integrity verification. */
+        fun sha256Hex(file: java.io.File): String {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    md.update(buf, 0, n)
+                }
+            }
+            return md.digest().joinToString("") { "%02x".format(it) }
+        }
+
+        /** Per-device sync file paths to avoid multi-device write conflicts. */
+        fun deviceProgressPath(deviceId: String): String = "yuedu/progress/${deviceId}.json"
+        fun deviceNotesPath(deviceId: String): String = "yuedu/notes/${deviceId}.json"
+
 
         fun serializeSnapshot(snapshot: SyncSnapshot): String {
             val root = JSONObject()

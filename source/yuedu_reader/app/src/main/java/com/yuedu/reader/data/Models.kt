@@ -26,7 +26,8 @@ data class Book(
     val isDownloaded: Boolean = true,
     val sha256: String = id,
     val addedAt: Long = 0L,
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    val progressUpdatedAt: Long = 0L
 )
 
 /**
@@ -39,8 +40,18 @@ data class ThoughtNote(
     val time: String,
     val quoteText: String,
     val noteText: String,
-    val updatedAt: Long = System.currentTimeMillis()
-)
+    val updatedAt: Long = System.currentTimeMillis(),
+    val baseContentHash: String? = null,
+    val startLocator: com.yuedu.reader.engine.Locator? = null,
+    val endLocator: com.yuedu.reader.engine.Locator? = null
+) {
+    /** Stable SHA-256 content hash used for 3-way merge conflict detection. */
+    fun contentHash(): String {
+        val raw = "$quoteText\u0000$noteText"
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        return md.digest(raw.toByteArray(Charsets.UTF_8)).take(8).joinToString("") { "%02x".format(it) }
+    }
+}
 
 enum class Screen : NavKey {
     LIBRARY, DETAIL, READING, NOTES, NOTE_EDIT, SETTINGS, SYNC_SETUP, WEBDAV_FORM, FONTS

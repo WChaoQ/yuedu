@@ -195,7 +195,7 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                         value = draftFontSize.toFloat(),
                         onValueChange = { draftFontSize = it.toInt() },
                         onValueChangeFinished = { actions.dispatch(ReaderAction.SetFontSize(draftFontSize)) },
-                        valueRange = 14f..26f,
+                        valueRange = 12f..36f,
                         colors = SliderDefaults.colors(thumbColor = c.pri, activeTrackColor = c.pri)
                     )
                     Text(stringResource(R.string.reader_line_height, draftLineHeight), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.on)
@@ -203,7 +203,7 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                         value = draftLineHeight,
                         onValueChange = { draftLineHeight = Math.round(it * 10f) / 10f },
                         onValueChangeFinished = { actions.dispatch(ReaderAction.SetLineHeight(draftLineHeight)) },
-                        valueRange = 1.4f..2.4f,
+                        valueRange = 1.2f..2.6f,
                         colors = SliderDefaults.colors(thumbColor = c.pri, activeTrackColor = c.pri)
                     )
                     Spacer(Modifier.height(8.dp))

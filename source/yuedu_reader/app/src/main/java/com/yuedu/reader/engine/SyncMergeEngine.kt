@@ -19,7 +19,8 @@ data class SyncBookItem(
     val status: BookReadingStatus,
     val locator: Locator?,
     val updatedAt: Long,
-    val addedAt: Long = updatedAt
+    val addedAt: Long = updatedAt,
+    val progressUpdatedAt: Long = if (progressPct > 0) updatedAt else 0L
 )
 
 data class SyncSnapshot(
@@ -68,10 +69,22 @@ object SyncMergeEngine {
             // Only remove a book if the deletion tombstone is strictly newer than its addedAt
             if (deletedAt != null && deletedAt > effectiveAddedAt) return@forEach
             val existing = mergedBooks[key]
-            if (existing == null || item.updatedAt > existing.updatedAt ||
-                (item.updatedAt == existing.updatedAt && item.addedAt > existing.addedAt)
-            ) {
+            if (existing == null) {
                 mergedBooks[key] = item
+            } else {
+                // Keep metadata from newer updatedAt, but merge reading progress independently
+                // using progressUpdatedAt so a newly imported unread book (progressUpdatedAt=0)
+                // NEVER wipes cloud reading progress!
+                val metaWinner = if (item.updatedAt > existing.updatedAt ||
+                    (item.updatedAt == existing.updatedAt && item.addedAt > existing.addedAt)
+                ) item else existing
+                val progWinner = if (item.progressUpdatedAt > existing.progressUpdatedAt) item else existing
+                mergedBooks[key] = metaWinner.copy(
+                    progressPct = progWinner.progressPct,
+                    status = progWinner.status,
+                    locator = progWinner.locator,
+                    progressUpdatedAt = progWinner.progressUpdatedAt
+                )
             }
         }
 
@@ -87,23 +100,41 @@ object SyncMergeEngine {
                 l != null && r == null -> mergedNotes[id] = l
                 l == null && r != null -> mergedNotes[id] = r
                 l != null && r != null -> {
-                    val sameContent = l.quoteText == r.quoteText && l.noteText == r.noteText
-                    if (sameContent) {
-                        mergedNotes[id] = if (r.updatedAt > l.updatedAt) r else l
+                    val lHash = l.contentHash()
+                    val rHash = r.contentHash()
+                    if (lHash == rHash) {
+                        val winner = if (r.updatedAt > l.updatedAt) r else l
+                        mergedNotes[id] = winner.copy(baseContentHash = lHash)
                     } else {
-                        // Concurrent edits on both devices: preserve BOTH copies!
-                        val newer = if (r.updatedAt > l.updatedAt) r else l
-                        val older = if (r.updatedAt > l.updatedAt) l else r
-                        mergedNotes[newer.id] = newer
-                        val conflictNote = older.copy(
-                            id = UUID.nameUUIDFromBytes(
-                                "${older.id}-conflict-${older.updatedAt}".toByteArray(Charsets.UTF_8)
-                            ).toString(),
-                            noteText = if (older.noteText.startsWith(conflictTag)) older.noteText
-                            else "$conflictTag ${older.noteText}".trim(),
-                            updatedAt = maxOf(older.updatedAt, newer.updatedAt)
-                        )
-                        mergedNotes[conflictNote.id] = conflictNote
+                        // 3-way merge: only emit a conflict copy when BOTH sides changed relative to base!
+                        val baseHash = l.baseContentHash ?: r.baseContentHash
+                        when {
+                            baseHash != null && rHash == baseHash -> {
+                                // Only local changed since last sync -> local wins cleanly
+                                mergedNotes[id] = l.copy(baseContentHash = lHash)
+                            }
+                            baseHash != null && lHash == baseHash -> {
+                                // Only remote changed since last sync -> remote wins cleanly
+                                mergedNotes[id] = r.copy(baseContentHash = rHash)
+                            }
+                            else -> {
+                                // Both sides modified concurrently -> preserve BOTH copies
+                                val newer = if (r.updatedAt > l.updatedAt) r else l
+                                val older = if (r.updatedAt > l.updatedAt) l else r
+                                val newerHash = newer.contentHash()
+                                mergedNotes[newer.id] = newer.copy(baseContentHash = newerHash)
+                                val conflictNote = older.copy(
+                                    id = UUID.nameUUIDFromBytes(
+                                        "${older.id}-conflict-${older.updatedAt}".toByteArray(Charsets.UTF_8)
+                                    ).toString(),
+                                    noteText = if (older.noteText.startsWith(conflictTag)) older.noteText
+                                    else "$conflictTag ${older.noteText}".trim(),
+                                    updatedAt = maxOf(older.updatedAt, newer.updatedAt),
+                                    baseContentHash = older.contentHash()
+                                )
+                                mergedNotes[conflictNote.id] = conflictNote
+                            }
+                        }
                     }
                 }
             }

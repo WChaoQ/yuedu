@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -292,6 +293,7 @@ fun ReaderPageView(
                         Canvas(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .graphicsLayer()
                                 .height(hDp)
                                 .onGloballyPositioned { coords ->
                                     val pos = coords.positionInParent()

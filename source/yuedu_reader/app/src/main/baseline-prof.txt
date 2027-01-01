@@ -1,0 +1,7 @@
+# Baseline Profile rules for Yuedu Reader hot paths:
+# cold startup, EPUB open/parse, layout pagination, and Canvas drawing.
+HSPLcom/yuedu/reader/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/yuedu/reader/engine/StylePolicy;->apply(Lcom/yuedu/reader/engine/BlockStyle;Lcom/yuedu/reader/engine/EpubBlock;Lcom/yuedu/reader/engine/BookContext;)Lcom/yuedu/reader/engine/BlockStyle;
+HSPLcom/yuedu/reader/engine/EpubLayoutEngine;->layoutPage(ILjava/util/List;Lcom/yuedu/reader/engine/ConstraintSpace;Lcom/yuedu/reader/engine/BreakToken;Lkotlin/jvm/functions/Function0;)Lcom/yuedu/reader/engine/PageFragmentResult;
+HSPLcom/yuedu/reader/ui/reading/DisplayListPainter;->drawFragment(Landroid/graphics/Canvas;Lcom/yuedu/reader/engine/PageFragmentResult;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Lcom/yuedu/reader/engine/ReaderPalette;)V
+HSPLcom/yuedu/reader/engine/ReaderPalette;->resolve(Lcom/yuedu/reader/engine/InkColor;Z)I

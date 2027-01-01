@@ -1237,9 +1237,9 @@ private object NcxParser {
     }
 }
 
-private data class ExtractedChapterContent(val title: String?, val blocks: List<EpubBlock>, val footnotes: Map<String, List<EpubBlock>> = emptyMap())
+internal data class ExtractedChapterContent(val title: String?, val blocks: List<EpubBlock>, val footnotes: Map<String, List<EpubBlock>> = emptyMap())
 
-private object ChapterXhtmlParser {
+internal object ChapterXhtmlParser {
     private val SKIP_TAGS = setOf("script", "style", "head", "noscript", "title", "rp")
     private val BLOCK_TAGS = setOf(
         "p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "pre", "dd", "dt", "div", "section", "article",
@@ -1528,7 +1528,7 @@ private object ChapterXhtmlParser {
             val cleanId = id.trim()
             if (cleanId.isEmpty() || content.isEmpty()) return
             if (footnotes.containsKey(cleanId)) return
-            val normalizedText = content.joinToString(" ") { it.plainText }.trim().replace(Regex("\s+"), " ")
+            val normalizedText = content.joinToString(" ") { it.plainText }.trim().replace(Regex("\\s+"), " ")
             if (normalizedText.isNotEmpty() && !footnoteTextSeen.add(normalizedText)) return
             footnotes[cleanId] = content
         }

@@ -140,4 +140,49 @@ class SyncMergeAndStoreTest {
         val state = (result as StoreLoadResult.Success).state
         assertEquals(mapOf("old-hash" to 0L), state.deletedBookHashes)
     }
+
+    @Test
+    fun threeWayMergeDoesNotDuplicateSingleSideEdit() {
+        val original = com.yuedu.reader.data.ThoughtNote(
+            id = "n1",
+            bookId = "b1",
+            time = "2027-01-01",
+            quoteText = "原文",
+            noteText = "初版",
+            updatedAt = 100L
+        )
+        val baseHash = original.contentHash()
+        val localEdited = original.copy(
+            noteText = "修改后",
+            updatedAt = 200L,
+            baseContentHash = baseHash
+        )
+        val remoteOld = original.copy(baseContentHash = baseHash)
+        val merged = SyncMergeEngine.mergeSnapshots(
+            SyncSnapshot(notes = listOf(localEdited)),
+            SyncSnapshot(notes = listOf(remoteOld))
+        )
+        assertEquals(1, merged.notes.size)
+        assertEquals("修改后", merged.notes.first().noteText)
+    }
+
+    @Test
+    fun newlyImportedUnreadBookDoesNotOverwriteCloudProgress() {
+        val cloudBook = SyncBookItem(
+            id = "sha-1", sha256 = "sha-1", title = "书", author = "作者",
+            description = "", sizeText = "1MB", remoteFileName = "sha-1.epub",
+            progressPct = 65, status = com.yuedu.reader.data.BookReadingStatus.IN_PROGRESS,
+            locator = null, updatedAt = 1000L, addedAt = 1000L, progressUpdatedAt = 1000L
+        )
+        val freshImport = cloudBook.copy(
+            progressPct = 0, status = com.yuedu.reader.data.BookReadingStatus.UNREAD,
+            updatedAt = 5000L, addedAt = 5000L, progressUpdatedAt = 0L
+        )
+        val merged = SyncMergeEngine.mergeSnapshots(
+            SyncSnapshot(books = listOf(freshImport)),
+            SyncSnapshot(books = listOf(cloudBook))
+        )
+        assertEquals(1, merged.books.size)
+        assertEquals(65, merged.books.first().progressPct)
+    }
 }

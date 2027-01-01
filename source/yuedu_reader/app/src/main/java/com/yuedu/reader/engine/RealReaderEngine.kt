@@ -226,6 +226,7 @@ private class RealBookSession(
 ) : BookSession {
     @Volatile
     private var closed = false
+    @Volatile private var currentBookContext: BookContext = BookContext()
 
     // Single-threaded layout executor guarantees cache safety & deterministic pagination.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -575,7 +576,7 @@ private class RealBookSession(
                 joined.substring(probeUtf16, (probeUtf16 + probe.length).coerceAtMost(joined.length))
             } else ""
             if (atOffset != probe) {
-                val foundUtf16 = findClosestIndex(joined, probe, loc.charOffset)
+                val foundUtf16 = findClosestIndex(joined, probe, probeUtf16)
                 if (foundUtf16 >= 0) {
                     anchorOffsetCp = cpIdx?.utf16ToCodePoint(foundUtf16)
                         ?: ChineseTextLayout.utf16ToCodePointIndex(joined, foundUtf16)
@@ -1273,11 +1274,15 @@ private class RealBookSession(
     fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? {
         val frag = href.substringAfter('#', "").trim()
         val filePart = href.substringBefore('#', "").trim()
-        val handle = openHandle ?: return null
         val targetChapter = if (filePart.isEmpty()) {
             loadChapter(currentChapterIndex)
         } else {
-            val resolvedIdx = handle.resolveHrefToChapterIndex(filePart) ?: currentChapterIndex
+            val normalized = filePart.trimStart('/')
+            val resolvedIdx = lazyArchive.spinePaths.indexOfFirst {
+                it.equals(normalized, ignoreCase = true) ||
+                    it.endsWith("/$normalized", ignoreCase = true) ||
+                    it.substringAfterLast('/').equals(normalized.substringAfterLast('/'), ignoreCase = true)
+            }.takeIf { it >= 0 } ?: currentChapterIndex
             loadChapter(resolvedIdx)
         } ?: return null
         if (frag.isNotEmpty()) {
@@ -1302,5 +1307,13 @@ private class RealBookSession(
             idx = haystack.indexOf(probe, idx + 1)
         }
         return bestIdx
+    }
+
+    /** Retains only chapters within [windowRadius] of [centerChapter] to bound memory growth. */
+    fun pruneCachesAround(centerChapter: Int, windowRadius: Int = 2) {
+        val keepRange = (centerChapter - windowRadius)..(centerChapter + windowRadius)
+        chapterCache.keys.filter { it !in keepRange }.forEach { chapterCache.remove(it) }
+        chapterJoinedText.keys.filter { it !in keepRange }.forEach { chapterJoinedText.remove(it) }
+        chapterCodePointIndex.keys.filter { it !in keepRange }.forEach { chapterCodePointIndex.remove(it) }
     }
 }

@@ -4,6 +4,7 @@ import java.text.BreakIterator
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Pure-Kotlin native CSS-subset box layout & BreakToken pagination engine.
@@ -126,7 +127,8 @@ data class ConstraintSpace(
 /** Immutable continuation marker pointing to the exact next block + UTF-16 char index. */
 data class BreakToken(
     val blockIndex: Int,
-    val charIndex: Int
+    val charIndex: Int,
+    val childToken: BreakToken? = null
 )
 
 /** Immutable display-list item produced by [EpubLayoutEngine]. */
@@ -326,9 +328,9 @@ class EpubLayoutEngine(
 
             val fontPx = (space.fontSizePx * style.fontSizeScale).coerceIn(10f * space.density, 44f * space.density)
             val lineHeightRatio = when (block) {
-                is EpubBlock.Heading -> StylePolicy.HEADING_LINE_HEIGHT
+                is EpubBlock.Heading -> max(1.2f, space.lineHeightMultiplier * 0.75f)
                 is EpubBlock.Preformatted -> StylePolicy.PRE_LINE_HEIGHT
-                else -> space.lineHeightMultiplier // Body text ALWAYS follows reader's setting (Bug #5)
+                else -> space.lineHeightMultiplier // Body text & tables ALWAYS follow reader's setting
             }
             val lineHeightPx = fontPx * lineHeightRatio
             val rawMarginTop = if (isResumedBlock) 0f else StylePolicy.clampVerticalMargin(style.marginTopEm * fontPx, fontPx, space.heightPx)
@@ -403,9 +405,10 @@ class EpubLayoutEngine(
                 }
 
                 is EpubBlock.ContainerBox -> {
+                    val childResume = if (bIdx == startBlock) resume?.childToken else null
                     val padL = style.paddingLeftEm * fontPx
                     val padR = style.paddingRightEm * fontPx
-                    val padT = style.paddingTopEm * fontPx
+                    val padT = if (childResume != null) 0f else style.paddingTopEm * fontPx
                     val padB = style.paddingBottomEm * fontPx
                     val innerW = (space.widthPx - leftMargin - rightMargin - padL - padR).coerceAtLeast(fontPx * 4f)
                     val boxStartY = y + collapsedTop
@@ -416,10 +419,10 @@ class EpubLayoutEngine(
                         heightPx = availH,
                         ignoreBreaksAndOrphans = space.ignoreBreaksAndOrphans
                     )
-                    val subFrag = layoutInternal(chapterIndex, block.children, subSpace, null, null, 0, shouldCancel)
-                    val boxH = padT + subFrag.usedHeightPx + padB
+                    val subFrag = layoutInternal(chapterIndex, block.children, subSpace, childResume, null, 0, shouldCancel)
+                    val boxH = padT + subFrag.usedHeightPx + if (subFrag.nextBreakToken == null) padB else 0f
                     if (!space.isInfiniteHeight && items.isNotEmpty() && boxStartY + boxH > space.heightPx && subFrag.items.isEmpty()) {
-                        nextToken = BreakToken(bIdx, 0)
+                        nextToken = BreakToken(bIdx, 0, childToken = childResume)
                         break
                     }
                     val boxRect = FloatRect(leftMargin, boxStartY, space.widthPx - rightMargin, boxStartY + boxH)
@@ -468,10 +471,14 @@ class EpubLayoutEngine(
                             )
                         }
                     }
-                    if (firstOffset < 0 && subFrag.items.isNotEmpty()) firstOffset = subFrag.firstCharOffset
-                    if (subFrag.items.isNotEmpty()) lastOffset = max(lastOffset, subFrag.lastCharOffset)
+                    if (firstOffset < 0 && subFrag.items.isNotEmpty()) firstOffset = subFrag.startCharOffset
+                    if (subFrag.items.isNotEmpty()) lastOffset = max(lastOffset, subFrag.endCharOffset)
                     y = boxStartY + boxH
-                    prevMarginBottom = marginBottom
+                    prevMarginBottom = if (subFrag.nextBreakToken == null) marginBottom else 0f
+                    if (subFrag.nextBreakToken != null) {
+                        nextToken = BreakToken(bIdx, 0, childToken = subFrag.nextBreakToken)
+                        break
+                    }
                 }
 
                 is EpubBlock.HorizontalRule -> {
@@ -637,7 +644,7 @@ class EpubLayoutEngine(
                     val tableOriginX = if (needsScroll) 0f else leftMargin
 
                     val cellFontPx = (fontPx * 0.92f).coerceAtLeast(10f * space.density)
-                    val cellLineH = cellFontPx * 1.45f
+                    val cellLineH = cellFontPx * space.lineHeightMultiplier
                     val cellPadH = cellFontPx * 0.45f
                     val cellPadV = cellFontPx * 0.35f
                     val borderColor = applyAlpha(space.themeFgArgb, 0.24f)
@@ -719,7 +726,7 @@ class EpubLayoutEngine(
                                     widthPx = innerW,
                                     heightPx = Float.POSITIVE_INFINITY,
                                     fontSizePx = cellFontPx,
-                                    lineHeightMultiplier = 1.45f
+                                    lineHeightMultiplier = space.lineHeightMultiplier
                                 )
                                 val subFrag = layoutInternal(chapterIndex, cell.blocks, subSpace, null, null, 0, shouldCancel)
                                 cellSubFragments += subFrag
@@ -1253,7 +1260,7 @@ class EpubLayoutEngine(
                                 blockId = block.id,
                                 sourceStartOffset = block.charOffset,
                                 charPositions = markerPositions,
-                                ink = textInk
+                                ink = blockInk
                             )
                         }
 
@@ -1447,6 +1454,8 @@ class EpubLayoutEngine(
         baseStyle: BlockStyle? = null
     ): List<MeasuredLine> {
         val lines = mutableListOf<MeasuredLine>()
+        val lineBreakIterator = BreakIterator.getLineInstance(Locale.ROOT).apply { setText(text) }
+        val charBreakIterator = BreakIterator.getCharacterInstance(Locale.ROOT).apply { setText(text) }
         val transformedText = applyTextTransformForLayout(text, baseStyle?.textTransform, baseStyle?.smallCaps == true)
         val widths = measureCharWidthsWithSpans(transformedText, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
         val len = text.length
@@ -1509,13 +1518,15 @@ class EpubLayoutEngine(
 
             var end = i
             if (end < len) {
-                // Avoid splitting surrogate pair
+                // Avoid splitting surrogate pairs or grapheme clusters (combining marks / emoji ZWJ sequences)
                 if (Character.isLowSurrogate(text[end])) end--
-                // Avoid splitting Latin/ASCII words mid-word using BreakIterator
+                if (!charBreakIterator.isBoundary(end)) {
+                    val prevGrapheme = charBreakIterator.preceding(end)
+                    if (prevGrapheme > start) end = prevGrapheme
+                }
+                // Avoid splitting Latin/ASCII words mid-word using reused per-paragraph BreakIterator
                 if (isAsciiWordChar(text[end - 1]) && isAsciiWordChar(text[end])) {
-                    val bi = BreakIterator.getLineInstance(Locale.ROOT)
-                    bi.setText(text)
-                    val prevBreak = bi.preceding(end)
+                    val prevBreak = lineBreakIterator.preceding(end)
                     if (prevBreak > start) {
                         end = prevBreak
                     }
@@ -1611,17 +1622,34 @@ class EpubLayoutEngine(
         for (w in widths) naturalW += w
         val extra = (targetWidth - naturalW).coerceAtLeast(0f)
 
+        // Only distribute extra justify space at word spaces and CJK boundaries —
+        // NEVER stretch spacing inside Latin/ASCII words or inside grapheme clusters.
         val spaceIndices = mutableListOf<Int>()
-        val cjkGapCount = (text.length - 1).coerceAtLeast(0)
+        val cjkBoundaryIndices = HashSet<Int>()
         for (i in 0 until text.lastIndex) {
-            if (text[i] == ' ') spaceIndices += i
+            val cur = text[i]
+            val nxt = text[i + 1]
+            if (cur == ' ') {
+                spaceIndices += i
+            } else if (!isAsciiWordChar(cur) || !isAsciiWordChar(nxt)) {
+                val curCp = text.codePointAt(i)
+                val isSurrogateMiddle = Character.isHighSurrogate(cur) && Character.isLowSurrogate(nxt)
+                val isCombiningNext = Character.getType(text.codePointAt(i + 1)).let {
+                    it == Character.NON_SPACING_MARK.toInt() || it == Character.COMBINING_SPACING_MARK.toInt()
+                }
+                if (!isSurrogateMiddle && !isCombiningNext && (curCp >= 0x2E80 || text.codePointAt(i + 1) >= 0x2E80)) {
+                    cjkBoundaryIndices += i
+                }
+            }
         }
 
         val perSpaceExtra = if (spaceIndices.isNotEmpty()) {
             (extra * 0.65f / spaceIndices.size).coerceAtMost(fontSizePx * 0.45f)
         } else 0f
         val remainingExtra = (extra - perSpaceExtra * spaceIndices.size).coerceAtLeast(0f)
-        val perCharExtra = if (cjkGapCount > 0) (remainingExtra / cjkGapCount).coerceAtMost(fontSizePx * 0.35f) else 0f
+        val perCjkGapExtra = if (cjkBoundaryIndices.isNotEmpty()) {
+            (remainingExtra / cjkBoundaryIndices.size).coerceAtMost(fontSizePx * 0.35f)
+        } else 0f
 
         val pos = FloatArray(text.length + 1)
         var x = startX
@@ -1629,8 +1657,8 @@ class EpubLayoutEngine(
             pos[i] = x
             x += widths[i]
             if (i < text.lastIndex) {
-                x += perCharExtra
                 if (text[i] == ' ') x += perSpaceExtra
+                if (i in cjkBoundaryIndices) x += perCjkGapExtra
             }
         }
         pos[text.length] = x

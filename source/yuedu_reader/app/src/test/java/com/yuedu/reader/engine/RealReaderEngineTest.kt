@@ -7,6 +7,7 @@ import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -701,7 +702,7 @@ class RealReaderEngineTest {
 <html xmlns="http://www.w3.org/1999/xhtml"><body>
 <p style="font-size:1.25em"><b>粗体字</b></p>
 </body></html>"""
-        val parsed = ChapterXhtmlParser.parse(xhtml, CssStylesheet(), 0) { null }
+        val parsed = ChapterXhtmlParser.parse(xhtml = xhtml, chapterBase = "OEBPS", chapterIndex = 0, stylesheet = CssStylesheet(), readCss = { null }, resolveImagePath = { null })
         val p = parsed.blocks.first() as EpubBlock.Paragraph
         assertEquals(1.25f, p.style.fontSizeScale, 0.01f)
         val boldSpan = p.spans.firstOrNull { it.bold }

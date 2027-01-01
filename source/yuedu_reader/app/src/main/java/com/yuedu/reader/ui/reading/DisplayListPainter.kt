@@ -30,8 +30,12 @@ import java.io.File
  *   scale with layout measurement (eliminates double 0.72×0.72 shrinking).
  */
 internal class DisplayListPainter {
-    private val paintCache = HashMap<Int, TextPaint>()
-    private val typefaceCache = HashMap<String, Typeface>()
+    private val paintCache = object : LinkedHashMap<Int, TextPaint>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, TextPaint>?): Boolean = size > 64
+    }
+    private val typefaceCache = object : LinkedHashMap<String, Typeface>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Typeface>?): Boolean = size > 8
+    }
     private val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val handlePath = Path()
     private val tempRect = RectF()
@@ -95,7 +99,18 @@ internal class DisplayListPainter {
             else -> {
                 if (!fontFilePath.isNullOrBlank()) {
                     typefaceCache.getOrPut(fontFilePath) {
-                        runCatching { Typeface.createFromFile(File(fontFilePath)) }.getOrDefault(Typeface.SERIF)
+                        runCatching {
+                            val file = File(fontFilePath)
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                                val userFont = android.graphics.fonts.Font.Builder(file).build()
+                                val userFamily = android.graphics.fonts.FontFamily.Builder(userFont).build()
+                                Typeface.CustomFallbackBuilder(userFamily)
+                                    .setSystemFallback("serif")
+                                    .build()
+                            } else {
+                                Typeface.createFromFile(file)
+                            }
+                        }.getOrDefault(Typeface.SERIF)
                     }
                 } else Typeface.SERIF
             }
@@ -466,6 +481,35 @@ internal class DisplayListPainter {
             }
             drawRubyAndEmphasis(canvas, item, fontKey, fontFilePath, baseTextColor)
             return
+        }
+
+        // P1 perf: fast single drawText path for justified lines with no inline spans & uniform spacing.
+        if (!hasSpans && hasPositions && text.length >= 2 && !text.contains('\uFFFC')) {
+            val step0 = item.charPositions[1] - item.charPositions[0]
+            var uniform = step0 > 0f
+            for (k in 2 until text.length) {
+                if (kotlin.math.abs((item.charPositions[k] - item.charPositions[k - 1]) - step0) > 0.75f) {
+                    uniform = false
+                    break
+                }
+            }
+            if (uniform) {
+                val naturalW = paintFor(
+                    fontKey, fontFilePath, item.fontSizePx, item.bold, item.italic,
+                    item.monospace, baseTextColor, item.underline, item.strikethrough,
+                    letterSpacingPx = item.letterSpacingPx
+                ).measureText(text)
+                val targetW = (item.charPositions.last() - item.charPositions.first()) + (naturalW / text.length)
+                val extraPerChar = ((targetW - naturalW) / text.length).coerceAtLeast(0f)
+                val fastPaint = paintFor(
+                    fontKey, fontFilePath, item.fontSizePx, item.bold, item.italic,
+                    item.monospace, baseTextColor, item.underline, item.strikethrough,
+                    letterSpacingPx = item.letterSpacingPx + extraPerChar
+                )
+                val displayText = EpubLayoutEngine.applyTextTransformForLayout(text, item.textTransform, item.smallCaps)
+                canvas.drawText(displayText, item.x - extraPerChar * 0.5f, item.baseline, fastPaint)
+                return
+            }
         }
 
         var i = 0
