@@ -1,9 +1,9 @@
 # Yuedu Reader — 完整工程源代码
 
 - 工程目录：`source/yuedu_reader`
-- Git commit：`ad5cb72621cb294e8c7601133a4a14f92c09c5c5`
-- 生成时间：2026-12-31 11:51:14 UTC
-- 文件数量：48
+- Git commit：`fbc43630471a2adef2b189cbdf60d24c155e8c2d`
+- 生成时间：2027-01-01 00:39:36 UTC
+- 文件数量：49
 
 > 本文由 GitHub Actions 根据 source/yuedu_reader 当前提交的源码生成。
 > 已排除构建产物、缓存、二进制资源及本地密钥配置。
@@ -31,6 +31,7 @@
 - [`app/src/main/java/com/yuedu/reader/engine/ReaderEngine.kt`](#appsrcmainjavacomyuedureaderenginereaderenginekt)
 - [`app/src/main/java/com/yuedu/reader/engine/ReaderPalette.kt`](#appsrcmainjavacomyuedureaderenginereaderpalettekt)
 - [`app/src/main/java/com/yuedu/reader/engine/RealReaderEngine.kt`](#appsrcmainjavacomyuedureaderenginerealreaderenginekt)
+- [`app/src/main/java/com/yuedu/reader/engine/StylePolicy.kt`](#appsrcmainjavacomyuedureaderenginestylepolicykt)
 - [`app/src/main/java/com/yuedu/reader/engine/SyncMergeEngine.kt`](#appsrcmainjavacomyuedureaderenginesyncmergeenginekt)
 - [`app/src/main/java/com/yuedu/reader/ui/ReaderActions.kt`](#appsrcmainjavacomyuedureaderuireaderactionskt)
 - [`app/src/main/java/com/yuedu/reader/ui/ReaderUiState.kt`](#appsrcmainjavacomyuedureaderuireaderuistatekt)
@@ -392,7 +393,6 @@ data class PersistedAppState(
     val fontSizeSp: Int = 18,
     val lineHeightRatio: Float = 1.9f,
     val isVerticalScroll: Boolean = false,
-    val useBookStyles: Boolean = true,
     val translateToolIndex: Int = 0,
     val darkModeIndex: Int = 0,
     val switches: SwitchSettings = SwitchSettings(),
@@ -653,7 +653,6 @@ class LocalStore(private val context: Context) {
                         fontSizeSp = root.optInt("fontSizeSp", 18).coerceIn(14, 26),
                         lineHeightRatio = root.optDouble("lineHeightRatio", 1.9).toFloat().coerceIn(1.4f, 2.4f),
                         isVerticalScroll = root.optBoolean("isVerticalScroll", false),
-                        useBookStyles = root.optBoolean("useBookStyles", true),
                         translateToolIndex = root.optInt("translateToolIndex", 0),
                         darkModeIndex = root.optInt("darkModeIndex", 0),
                         switches = switches,
@@ -737,7 +736,6 @@ class LocalStore(private val context: Context) {
             root.put("fontSizeSp", state.fontSizeSp)
             root.put("lineHeightRatio", state.lineHeightRatio.toDouble())
             root.put("isVerticalScroll", state.isVerticalScroll)
-            root.put("useBookStyles", state.useBookStyles)
             root.put("translateToolIndex", state.translateToolIndex)
             root.put("darkModeIndex", state.darkModeIndex)
             root.put("hasAccount", state.hasAccount)
@@ -1506,7 +1504,7 @@ class CssStylesheet(
             merged.putAll(own)
             own["font-size"]?.let { rawFs ->
                 parseScale(rawFs, currentFontScale)?.let { computed ->
-                    currentFontScale = computed.coerceIn(0.5f, 3.0f)
+                    currentFontScale = computed.coerceIn(0.2f, 6.0f)
                     merged["font-size"] = "${currentFontScale}rem"
                 }
             }
@@ -1596,7 +1594,7 @@ class CssStylesheet(
 
         declarations["font-size"]?.let { value ->
             parseScale(value, base.fontSizeScale)?.let { scale ->
-                style = style.copy(fontSizeScale = scale.coerceIn(0.65f, 2.8f))
+                style = style.copy(fontSizeScale = scale.coerceIn(0.2f, 6.0f))
             }
         }
         declarations["font-weight"]?.let { value ->
@@ -1643,6 +1641,27 @@ class CssStylesheet(
             } else {
                 if (v.contains("underline")) style = style.copy(underline = true)
                 if (v.contains("line-through")) style = style.copy(strikethrough = true)
+            }
+        }
+        (declarations["text-emphasis"]
+            ?: declarations["text-emphasis-style"]
+            ?: declarations["-webkit-text-emphasis"]
+            ?: declarations["-webkit-text-emphasis-style"])?.let { value ->
+            val v = value.lowercase(Locale.ROOT)
+            style = when {
+                v.contains("none") -> style.copy(emphasisDot = false)
+                v.contains("dot") || v.contains("circle") || v.contains("sesame") ||
+                    v.contains("triangle") || v.contains("filled") || v.contains("open") ->
+                    style.copy(emphasisDot = true)
+                else -> style
+            }
+        }
+        declarations["float"]?.let { value ->
+            val v = value.trim().lowercase(Locale.ROOT)
+            style = when (v) {
+                "left", "right" -> style.copy(floatMode = v)
+                "none" -> style.copy(floatMode = null)
+                else -> style
             }
         }
         declarations["text-transform"]?.let { value ->
@@ -1941,7 +1960,9 @@ class CssStylesheet(
             "border-color", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
             "border-style", "border-radius", "list-style-type", "list-style",
             "page-break-before", "break-before", "page-break-after", "break-after",
-            "display", "visibility", "vertical-align", "white-space", "font"
+            "display", "visibility", "vertical-align", "white-space", "font",
+            "text-emphasis", "text-emphasis-style", "-webkit-text-emphasis", "-webkit-text-emphasis-style",
+            "float"
         )
 
         private val IGNORED_QUIET_PROPS: Set<String> = setOf(
@@ -1952,7 +1973,8 @@ class CssStylesheet(
         val INHERITED_PROPS: Set<String> = setOf(
             "color", "font-family", "font-size", "font-style", "font-weight",
             "font-variant", "line-height", "letter-spacing", "text-align",
-            "text-indent", "text-transform", "direction", "list-style-type", "visibility"
+            "text-indent", "text-transform", "direction", "list-style-type", "visibility",
+            "text-emphasis", "text-emphasis-style", "-webkit-text-emphasis", "-webkit-text-emphasis-style"
         )
 
         private fun parseBorderStyle(raw: String): BorderStyle? = when (raw.trim().lowercase(Locale.ROOT).split(Regex("\\s+")).firstOrNull()) {
@@ -2833,7 +2855,7 @@ data class ConstraintSpace(
     val orphans: Int = 2,
     val widows: Int = 2,
     val ignoreBreaksAndOrphans: Boolean = false,
-    val useBookStyles: Boolean = true
+    val bookContext: BookContext = BookContext()
 ) {
     val isInfiniteHeight: Boolean get() = heightPx.isInfinite()
 }
@@ -2911,6 +2933,14 @@ sealed interface DrawItem {
         override val rect: FloatRect,
         val entryPath: String,
         val alt: String
+    ) : DrawItem
+
+    data class ScrollTable(
+        override val rect: FloatRect,
+        val contentWidth: Float,
+        val items: List<DrawItem>,
+        val tableBlockId: String,
+        val startRow: Int
     ) : DrawItem
 
     data class Decoration(
@@ -3022,28 +3052,7 @@ class EpubLayoutEngine(
         for (bIdx in startBlock until blocks.size) {
             if (shouldCancel()) break
             val block = blocks[bIdx]
-            val style = if (space.useBookStyles) block.style else block.style.copy(
-                fontSizeScale = if (block is EpubBlock.Heading) block.style.fontSizeScale else 1f,
-                lineHeightRatio = null,
-                letterSpacingEm = 0f,
-                maxWidthRatio = null,
-                marginLeftEm = if (block is EpubBlock.BlockQuote || block is EpubBlock.ListItem) block.style.marginLeftEm.coerceIn(0f, 1.8f) else 0f,
-                marginRightEm = 0f,
-                marginLeftAuto = false,
-                marginRightAuto = false,
-                paddingLeftEm = if (block is EpubBlock.Preformatted) 0.75f else 0f,
-                paddingRightEm = if (block is EpubBlock.Preformatted) 0.75f else 0f,
-                paddingTopEm = if (block is EpubBlock.Preformatted) 0.6f else 0f,
-                paddingBottomEm = if (block is EpubBlock.Preformatted) 0.6f else 0f,
-                colorArgb = null,
-                backgroundColorArgb = null,
-                borderStyle = BorderStyle.NONE,
-                borderWidthEm = 0f,
-                borderTopWidthEm = 0f,
-                borderRightWidthEm = 0f,
-                borderBottomWidthEm = 0f,
-                borderLeftWidthEm = 0f
-            )
+            val style = StylePolicy.apply(block.style, block, space.bookContext)
             val isResumedBlock = (bIdx == startBlock && startChar > 0)
 
             // 1. Forced page break before block (ignored in vertical slice mode)
@@ -3054,22 +3063,154 @@ class EpubLayoutEngine(
 
             val fontPx = (space.fontSizePx * style.fontSizeScale).coerceIn(10f * space.density, 44f * space.density)
             val lineHeightRatio = when (block) {
-                is EpubBlock.Heading -> style.lineHeightRatio ?: 1.35f
-                is EpubBlock.Preformatted -> style.lineHeightRatio ?: 1.45f
-                is EpubBlock.BlockQuote, is EpubBlock.ListItem, is EpubBlock.Paragraph ->
-                    style.lineHeightRatio?.coerceIn(1.05f, 2.8f) ?: space.lineHeightMultiplier
-                else -> space.lineHeightMultiplier
+                is EpubBlock.Heading -> StylePolicy.HEADING_LINE_HEIGHT
+                is EpubBlock.Preformatted -> StylePolicy.PRE_LINE_HEIGHT
+                else -> space.lineHeightMultiplier // Body text ALWAYS follows reader's setting (Bug #5)
             }
             val lineHeightPx = fontPx * lineHeightRatio
-            val rawMarginTop = if (isResumedBlock) 0f else style.marginTopEm * fontPx
+            val rawMarginTop = if (isResumedBlock) 0f else StylePolicy.clampVerticalMargin(style.marginTopEm * fontPx, fontPx, space.heightPx)
             // Discard top margin at start of page unless forced break
             val collapsedTop = if (items.isEmpty() && !style.pageBreakBefore) 0f
             else max(rawMarginTop, prevMarginBottom)
-            val marginBottom = style.marginBottomEm * fontPx
-            val leftMargin = style.marginLeftEm * fontPx
-            val rightMargin = style.marginRightEm * fontPx
+            val marginBottom = StylePolicy.clampVerticalMargin(style.marginBottomEm * fontPx, fontPx, space.heightPx)
+            val (leftMargin, rightMargin) = StylePolicy.clampHorizontalMargins(
+                style.marginLeftEm * fontPx,
+                style.marginRightEm * fontPx,
+                space.widthPx
+            )
+
+            // Blank spacer paragraphs (1em tall, discarded at top of page — Section 3.7)
+            if (block is EpubBlock.Paragraph && block.isBlankSpacer) {
+                if (items.isNotEmpty() || space.isInfiniteHeight) {
+                    val spacerH = space.fontSizePx
+                    if (space.isInfiniteHeight || y + spacerH <= space.heightPx) {
+                        y += spacerH
+                    }
+                }
+                prevMarginBottom = 0f
+                continue
+            }
 
             when (block) {
+                is EpubBlock.MediaPlaceholder -> {
+                    val h = fontPx * 2.4f
+                    val totalH = collapsedTop + h
+                    if (!space.isInfiniteHeight && items.isNotEmpty() && y + totalH > space.heightPx) {
+                        nextToken = BreakToken(bIdx, 0)
+                        break
+                    }
+                    val boxTop = y + collapsedTop
+                    val boxRect = FloatRect(leftMargin, boxTop, space.widthPx - rightMargin, boxTop + h)
+                    items += DrawItem.Background(
+                        rect = boxRect,
+                        colorArgb = applyAlpha(space.themeFgArgb, 0.06f),
+                        cornerRadiusPx = 6f * space.density,
+                        ink = InkColor.Role(ColorRole.CODE_BACKGROUND)
+                    )
+                    items += DrawItem.Border(
+                        rect = boxRect,
+                        colorArgb = applyAlpha(space.themeFgArgb, 0.2f),
+                        strokeWidthPx = max(1f, 0.8f * space.density),
+                        cornerRadiusPx = 6f * space.density,
+                        ink = InkColor.Role(ColorRole.RULE)
+                    )
+                    val labelW = shaper.measureText(block.label, fontPx * 0.88f, false, false, false, 0f)
+                    val lx = leftMargin + ((space.widthPx - leftMargin - rightMargin) - labelW).coerceAtLeast(0f) / 2f
+                    val metrics = shaper.fontMetrics(fontPx * 0.88f, false, false, false)
+                    val base = boxTop + (h - metrics.lineHeight) / 2f - metrics.ascent
+                    items += DrawItem.TextItem(
+                        rect = boxRect,
+                        text = block.label,
+                        x = lx,
+                        baseline = base,
+                        fontSizePx = fontPx * 0.88f,
+                        colorArgb = space.themeFgArgb,
+                        bold = false,
+                        italic = false,
+                        monospace = false,
+                        letterSpacingPx = 0f,
+                        chapterIndex = chapterIndex,
+                        blockId = block.id,
+                        sourceStartOffset = block.charOffset,
+                        charPositions = computeNaturalPositions(block.label, lx, fontPx * 0.88f, false, false, false, 0f),
+                        ink = InkColor.Role(ColorRole.TEXT_SECONDARY)
+                    )
+                    y = boxTop + h
+                    prevMarginBottom = marginBottom
+                }
+
+                is EpubBlock.ContainerBox -> {
+                    val padL = style.paddingLeftEm * fontPx
+                    val padR = style.paddingRightEm * fontPx
+                    val padT = style.paddingTopEm * fontPx
+                    val padB = style.paddingBottomEm * fontPx
+                    val innerW = (space.widthPx - leftMargin - rightMargin - padL - padR).coerceAtLeast(fontPx * 4f)
+                    val boxStartY = y + collapsedTop
+                    val availH = if (space.isInfiniteHeight) Float.POSITIVE_INFINITY
+                    else (space.heightPx - boxStartY - padT - padB).coerceAtLeast(fontPx * 2f)
+                    val subSpace = space.copy(
+                        widthPx = innerW,
+                        heightPx = availH,
+                        ignoreBreaksAndOrphans = space.ignoreBreaksAndOrphans
+                    )
+                    val subFrag = layoutInternal(chapterIndex, block.children, subSpace, null, null, 0, shouldCancel)
+                    val boxH = padT + subFrag.usedHeightPx + padB
+                    if (!space.isInfiniteHeight && items.isNotEmpty() && boxStartY + boxH > space.heightPx && subFrag.items.isEmpty()) {
+                        nextToken = BreakToken(bIdx, 0)
+                        break
+                    }
+                    val boxRect = FloatRect(leftMargin, boxStartY, space.widthPx - rightMargin, boxStartY + boxH)
+                    val radiusPx = style.borderRadiusEm * fontPx
+                    val rawBg = style.backgroundColorArgb
+                    if (rawBg != null && ((rawBg ushr 24) and 0xFFL) >= 0x10L) {
+                        items += DrawItem.Background(
+                            rect = boxRect,
+                            colorArgb = rawBg,
+                            cornerRadiusPx = radiusPx,
+                            ink = InkColor.Book(rawBg)
+                        )
+                    }
+                    if (style.borderStyle != BorderStyle.NONE) {
+                        val bw = max(style.borderWidthEm, maxOf(style.borderTopWidthEm, style.borderRightWidthEm, style.borderBottomWidthEm, style.borderLeftWidthEm)) * fontPx
+                        val effectiveBw = if (bw > 0f) bw.coerceAtLeast(1f) else 0f
+                        if (effectiveBw > 0f) {
+                            val bColor = style.borderColorArgb ?: applyAlpha(space.themeFgArgb, 0.25f)
+                            val bInk = if (style.borderColorArgb != null) InkColor.Book(style.borderColorArgb) else InkColor.Role(ColorRole.RULE)
+                            items += DrawItem.Border(
+                                rect = boxRect,
+                                colorArgb = bColor,
+                                strokeWidthPx = effectiveBw,
+                                borderStyle = style.borderStyle,
+                                cornerRadiusPx = radiusPx,
+                                ink = bInk
+                            )
+                        }
+                    }
+                    val dx = leftMargin + padL
+                    val dy = boxStartY + padT
+                    for (subItem in subFrag.items) {
+                        val sr = subItem.rect
+                        val shifted = FloatRect(sr.left + dx, sr.top + dy, sr.right + dx, sr.bottom + dy)
+                        items += when (subItem) {
+                            is DrawItem.Background -> subItem.copy(rect = shifted)
+                            is DrawItem.Border -> subItem.copy(rect = shifted)
+                            is DrawItem.Decoration -> subItem.copy(rect = shifted)
+                            is DrawItem.ImageItem -> subItem.copy(rect = shifted)
+                            is DrawItem.ScrollTable -> subItem.copy(rect = shifted)
+                            is DrawItem.TextItem -> subItem.copy(
+                                rect = shifted,
+                                x = subItem.x + dx,
+                                baseline = subItem.baseline + dy,
+                                charPositions = FloatArray(subItem.charPositions.size) { k -> subItem.charPositions[k] + dx }
+                            )
+                        }
+                    }
+                    if (firstOffset < 0 && subFrag.items.isNotEmpty()) firstOffset = subFrag.firstCharOffset
+                    if (subFrag.items.isNotEmpty()) lastOffset = max(lastOffset, subFrag.lastCharOffset)
+                    y = boxStartY + boxH
+                    prevMarginBottom = marginBottom
+                }
+
                 is EpubBlock.HorizontalRule -> {
                     val ruleH = max(1f * space.density, 1f)
                     val totalH = collapsedTop + ruleH + 8f * space.density
@@ -3197,27 +3338,40 @@ class EpubLayoutEngine(
                         }
                     }
                     val colCount = maxColCount.coerceAtLeast(1)
-                    val colWeights = FloatArray(colCount) { fontPx * 2f }
+                    val maxContentW = FloatArray(colCount) { fontPx * 2.5f }
                     for (rIdx in rows.indices) {
                         for (pc in placedByRow[rIdx]) {
                             val cell = pc.cell
                             val w = shaper.measureText(cell.text, fontPx * 0.92f, cell.isHeader || cell.style.bold, cell.style.italic, false, 0f)
-                            val perCol = (w / pc.colspan).coerceAtLeast(fontPx * 2f)
+                            val perCol = ((w + fontPx * 1.1f) / pc.colspan).coerceAtLeast(fontPx * 2.5f)
                             for (k in pc.col until (pc.col + pc.colspan).coerceAtMost(colCount)) {
-                                if (perCol > colWeights[k]) colWeights[k] = perCol
+                                if (perCol > maxContentW[k]) maxContentW[k] = perCol
                             }
                         }
                     }
-                    val minColW = (fontPx * 2.5f).coerceAtMost(tableWidth / colCount)
-                    val weightSum = colWeights.sum().coerceAtLeast(1f)
-                    val colWidths = FloatArray(colCount) { i ->
-                        (tableWidth * colWeights[i] / weightSum).coerceAtLeast(minColW)
+                    // Section 3.1: minReadableW = min(maxContentW, 6em); cap single col at 16em when scrolling
+                    val minReadableW = FloatArray(colCount) { i -> min(maxContentW[i], fontPx * 6f) }
+                    val sumMax = maxContentW.sum()
+                    val sumMin = minReadableW.sum()
+                    val needsScroll = sumMin > tableWidth
+                    val colWidths = when {
+                        sumMax <= tableWidth && sumMax > 0f -> {
+                            val scale = tableWidth / sumMax
+                            FloatArray(colCount) { i -> maxContentW[i] * scale }
+                        }
+                        !needsScroll && sumMin > 0f -> {
+                            val extra = (tableWidth - sumMin).coerceAtLeast(0f)
+                            val diffs = FloatArray(colCount) { i -> (maxContentW[i] - minReadableW[i]).coerceAtLeast(0f) }
+                            val diffSum = diffs.sum().coerceAtLeast(1f)
+                            FloatArray(colCount) { i -> minReadableW[i] + extra * (diffs[i] / diffSum) }
+                        }
+                        else -> {
+                            FloatArray(colCount) { i -> maxContentW[i].coerceIn(fontPx * 3f, fontPx * 16f) }
+                        }
                     }
-                    val totalColW = colWidths.sum()
-                    if (totalColW > tableWidth && totalColW > 0f) {
-                        val scale = tableWidth / totalColW
-                        for (i in colWidths.indices) colWidths[i] *= scale
-                    }
+                    val renderedTableW = if (needsScroll) colWidths.sum() else tableWidth
+                    val tableItems = if (needsScroll) mutableListOf<DrawItem>() else items
+                    val tableOriginX = if (needsScroll) 0f else leftMargin
 
                     val cellFontPx = (fontPx * 0.92f).coerceAtLeast(10f * space.density)
                     val cellLineH = cellFontPx * 1.45f
@@ -3267,7 +3421,8 @@ class EpubLayoutEngine(
                                 chapterIndex = chapterIndex,
                                 blockId = block.id,
                                 sourceStartOffset = block.charOffset,
-                                charPositions = cp
+                                charPositions = cp,
+                                ink = InkColor.Role(ColorRole.TEXT)
                             )
                             curY += cellLineH
                         }
@@ -3286,7 +3441,7 @@ class EpubLayoutEngine(
 
                         placedCells.forEachIndexed { listIdx, pc ->
                             val cell = pc.cell
-                            var cellX = leftMargin
+                            var cellX = tableOriginX
                             for (k in 0 until pc.col.coerceAtMost(colCount)) cellX += colWidths[k]
                             var cellW = 0f
                             for (k in pc.col until (pc.col + pc.colspan).coerceAtMost(colCount)) cellW += colWidths[k]
@@ -3332,9 +3487,16 @@ class EpubLayoutEngine(
                         }
 
                         val rowH = maxRowH
-                        if (!space.isInfiniteHeight && (items.isNotEmpty() || emittedAnyRow) && curY + rowH > space.heightPx) {
+                        // Fix Bug #6: ensure forward progress even if caption + first row exceeds page height.
+                        if (!space.isInfiniteHeight && emittedAnyRow && curY + rowH > space.heightPx) {
                             pausedAtRow = rIdx
                             break
+                        } else if (!space.isInfiniteHeight && !emittedAnyRow && items.isNotEmpty() && curY + rowH > space.heightPx) {
+                            if (startRow > 0 || (block.caption.isNullOrBlank())) {
+                                pausedAtRow = rIdx
+                                break
+                            }
+                            // Force at least the first row on this page when caption + first row > page height
                         }
 
                         // Row background (header or subtle zebra stripe)
@@ -3344,8 +3506,8 @@ class EpubLayoutEngine(
                             else -> null
                         }
                         if (bg != null) {
-                            items += DrawItem.Background(
-                                rect = FloatRect(leftMargin, curY, leftMargin + tableWidth, curY + rowH),
+                            tableItems += DrawItem.Background(
+                                rect = FloatRect(tableOriginX, curY, tableOriginX + renderedTableW, curY + rowH),
                                 colorArgb = bg,
                                 ink = InkColor.Role(ColorRole.TABLE_HEADER)
                             )
@@ -3364,11 +3526,12 @@ class EpubLayoutEngine(
                                 for (subItem in subFrag.items) {
                                     val sr = subItem.rect
                                     val shiftedRect = FloatRect(sr.left + dx, sr.top + dy, sr.right + dx, sr.bottom + dy)
-                                    items += when (subItem) {
+                                    tableItems += when (subItem) {
                                         is DrawItem.Background -> subItem.copy(rect = shiftedRect)
                                         is DrawItem.Border -> subItem.copy(rect = shiftedRect)
                                         is DrawItem.Decoration -> subItem.copy(rect = shiftedRect)
                                         is DrawItem.ImageItem -> subItem.copy(rect = shiftedRect)
+                                        is DrawItem.ScrollTable -> subItem.copy(rect = shiftedRect)
                                         is DrawItem.TextItem -> subItem.copy(
                                             rect = shiftedRect,
                                             x = subItem.x + dx,
@@ -3401,7 +3564,11 @@ class EpubLayoutEngine(
                                         spans = lSpans,
                                         baseStyle = cell.style.copy(bold = cBold)
                                     )
-                                    items += DrawItem.TextItem(
+                                    val cInk: InkColor = cell.style.colorArgb?.let {
+                                        if (StylePolicy.isNearBlack(it)) InkColor.Role(ColorRole.TEXT)
+                                        else InkColor.Book(it, cell.style.backgroundColorArgb)
+                                    } ?: InkColor.Role(ColorRole.TEXT)
+                                    tableItems += DrawItem.TextItem(
                                         rect = FloatRect(cx, ly, cx + cw, ly + cellLineH),
                                         text = line.text,
                                         x = lx,
@@ -3416,26 +3583,29 @@ class EpubLayoutEngine(
                                         blockId = block.id,
                                         sourceStartOffset = block.charOffset + cellTextOffset + line.startChar,
                                         charPositions = cp,
-                                        spans = lSpans
+                                        spans = lSpans,
+                                        ink = cInk
                                     )
                                     ly += cellLineH
                                 }
                             }
                             if (pc.col > 0) {
-                                items += DrawItem.Border(
+                                tableItems += DrawItem.Border(
                                     rect = FloatRect(cx, curY, cx + borderW, curY + rowH),
                                     colorArgb = borderColor,
-                                    strokeWidthPx = borderW
+                                    strokeWidthPx = borderW,
+                                    ink = InkColor.Role(ColorRole.RULE)
                                 )
                             }
                             cellTextOffset += cell.text.length + 1
                         }
 
                         // Horizontal row bottom border
-                        items += DrawItem.Border(
-                            rect = FloatRect(leftMargin, curY + rowH - borderW, leftMargin + tableWidth, curY + rowH),
+                        tableItems += DrawItem.Border(
+                            rect = FloatRect(tableOriginX, curY + rowH - borderW, tableOriginX + renderedTableW, curY + rowH),
                             colorArgb = borderColor,
-                            strokeWidthPx = borderW
+                            strokeWidthPx = borderW,
+                            ink = InkColor.Role(ColorRole.RULE)
                         )
                         if (firstOffset < 0) firstOffset = block.charOffset + rowStartChars[rIdx]
                         lastOffset = max(lastOffset, block.charOffset + rowStartChars[rIdx])
@@ -3445,21 +3615,48 @@ class EpubLayoutEngine(
 
                     // Outer table border (top/left/right)
                     if (emittedAnyRow) {
-                        items += DrawItem.Border(
-                            rect = FloatRect(leftMargin, tableStartY, leftMargin + tableWidth, tableStartY + borderW),
+                        tableItems += DrawItem.Border(
+                            rect = FloatRect(tableOriginX, tableStartY, tableOriginX + renderedTableW, tableStartY + borderW),
                             colorArgb = borderColor,
-                            strokeWidthPx = borderW
+                            strokeWidthPx = borderW,
+                            ink = InkColor.Role(ColorRole.RULE)
                         )
-                        items += DrawItem.Border(
-                            rect = FloatRect(leftMargin, tableStartY, leftMargin + borderW, curY),
+                        tableItems += DrawItem.Border(
+                            rect = FloatRect(tableOriginX, tableStartY, tableOriginX + borderW, curY),
                             colorArgb = borderColor,
-                            strokeWidthPx = borderW
+                            strokeWidthPx = borderW,
+                            ink = InkColor.Role(ColorRole.RULE)
                         )
-                        items += DrawItem.Border(
-                            rect = FloatRect(leftMargin + tableWidth - borderW, tableStartY, leftMargin + tableWidth, curY),
+                        tableItems += DrawItem.Border(
+                            rect = FloatRect(tableOriginX + renderedTableW - borderW, tableStartY, tableOriginX + renderedTableW, curY),
                             colorArgb = borderColor,
-                            strokeWidthPx = borderW
+                            strokeWidthPx = borderW,
+                            ink = InkColor.Role(ColorRole.RULE)
                         )
+                        if (needsScroll) {
+                            val localItems = tableItems.map { ti ->
+                                val r = ti.rect
+                                val lr = FloatRect(r.left, r.top - tableStartY, r.right, r.bottom - tableStartY)
+                                when (ti) {
+                                    is DrawItem.Background -> ti.copy(rect = lr)
+                                    is DrawItem.Border -> ti.copy(rect = lr)
+                                    is DrawItem.Decoration -> ti.copy(rect = lr)
+                                    is DrawItem.ImageItem -> ti.copy(rect = lr)
+                                    is DrawItem.ScrollTable -> ti.copy(rect = lr)
+                                    is DrawItem.TextItem -> ti.copy(
+                                        rect = lr,
+                                        baseline = ti.baseline - tableStartY
+                                    )
+                                }
+                            }
+                            items += DrawItem.ScrollTable(
+                                rect = FloatRect(leftMargin, tableStartY, leftMargin + tableWidth, curY),
+                                contentWidth = renderedTableW,
+                                items = localItems,
+                                tableBlockId = block.id,
+                                startRow = startRow
+                            )
+                        }
                     }
 
                     y = curY
@@ -3792,7 +3989,8 @@ class EpubLayoutEngine(
                                 chapterIndex = chapterIndex,
                                 blockId = block.id,
                                 sourceStartOffset = block.charOffset,
-                                charPositions = markerPositions
+                                charPositions = markerPositions,
+                                ink = textInk
                             )
                         }
 
@@ -3954,6 +4152,19 @@ class EpubLayoutEngine(
                 st.mono,
                 letterSpacingPx
             )
+            // Fix Bug #2: replace U+FFFC glyph width with actual inline image width
+            for (k in 0 until w.size) {
+                val absIdx = i + k
+                if (text[absIdx] == '\uFFFC') {
+                    val imgSpan = spans.firstOrNull { absIdx in it.start until it.end && it.inlineImagePath != null }
+                    if (imgSpan != null) {
+                        val imgH = (imgSpan.imageHeightEm ?: 1f) * fontSizePx
+                        val aspect = imgSpan.inlineImageAspect ?: 1f
+                        val imgW = imgSpan.imageWidthEm?.let { it * fontSizePx } ?: (imgH * aspect)
+                        w[k] = imgW.coerceAtLeast(fontSizePx * 0.5f)
+                    }
+                }
+            }
             System.arraycopy(w, 0, out, i, w.size)
             i = j
         }
@@ -4308,7 +4519,15 @@ data class InlineSpan(
     val inlineImageAspect: Float? = null,
     val letterSpacingEm: Float = 0f,
     val smallCaps: Boolean = false,
-    val textTransform: String? = null
+    val textTransform: String? = null,
+    val imageWidthEm: Float? = null,
+    val imageHeightEm: Float? = null,
+    val verticalAlign: String? = null,
+    val footnoteId: String? = null,
+    val footnoteText: String? = null,
+    val isFootnoteRef: Boolean = false,
+    val rubyText: String? = null,
+    val emphasisDot: Boolean = false
 )
 
 enum class TextAlignMode {
@@ -4362,7 +4581,9 @@ data class BlockStyle(
     val textTransform: String? = null,
     val smallCaps: Boolean = false,
     val opacity: Float = 1f,
-    val listStyleType: String? = null
+    val listStyleType: String? = null,
+    val emphasisDot: Boolean = false,
+    val floatMode: String? = null
 )
 
 data class EpubTableCell(
@@ -4422,7 +4643,9 @@ sealed interface EpubBlock {
         val spans: List<InlineSpan> = emptyList(),
         override val style: BlockStyle = BlockStyle(),
         override val anchorIds: Set<String> = emptySet(),
-        override val charOffset: Int = 0
+        override val charOffset: Int = 0,
+        val isBlankSpacer: Boolean = false,
+        val isCaption: Boolean = false
     ) : EpubBlock {
         override val plainText: String get() = text
         override val codePointLength: Int get() = text.codePointCount(0, text.length)
@@ -4531,6 +4754,38 @@ sealed interface EpubBlock {
         override val plainText: String get() = ""
         override val codePointLength: Int get() = 0
     }
+
+    data class ContainerBox(
+        override val id: String,
+        val children: List<EpubBlock>,
+        override val style: BlockStyle = BlockStyle(
+            textAlign = TextAlignMode.START,
+            marginTopEm = 0.5f,
+            marginBottomEm = 0.65f
+        ),
+        override val anchorIds: Set<String> = emptySet(),
+        override val charOffset: Int = 0
+    ) : EpubBlock {
+        override val plainText: String get() = children.joinToString("\n") { it.plainText }
+        override val offsetText: String get() = children.joinToString("") { it.offsetText }
+        override val codePointLength: Int get() = children.sumOf { it.codePointLength }
+    }
+
+    data class MediaPlaceholder(
+        override val id: String,
+        val mediaKind: String, // "audio" or "video"
+        val label: String,
+        override val style: BlockStyle = BlockStyle(
+            textAlign = TextAlignMode.CENTER,
+            marginTopEm = 0.5f,
+            marginBottomEm = 0.5f
+        ),
+        override val anchorIds: Set<String> = emptySet(),
+        override val charOffset: Int = 0
+    ) : EpubBlock {
+        override val plainText: String get() = label
+        override val codePointLength: Int get() = 0
+    }
 }
 
 data class EpubChapter(
@@ -4538,7 +4793,8 @@ data class EpubChapter(
     val href: String,
     val title: String,
     val blocks: List<EpubBlock>,
-    val textLength: Int = blocks.sumOf { it.codePointLength }
+    val textLength: Int = blocks.sumOf { it.codePointLength },
+    val footnotes: Map<String, List<EpubBlock>> = emptyMap()
 ) {
     /** Plain paragraph texts for sentence iteration and search. */
     val paragraphs: List<String>
@@ -4850,7 +5106,8 @@ object EpubPackageParser {
                             id = "chapter-$idx",
                             href = chapterPath,
                             title = parsed.title ?: "第 ${idx + 1} 章",
-                            blocks = parsed.blocks
+                            blocks = parsed.blocks,
+                            footnotes = parsed.footnotes
                         )
                     } else {
                         pendingBlankSpinePaths += normalizeZipKey(chapterPath)
@@ -5025,7 +5282,8 @@ object EpubPackageParser {
                     id = "chapter-$chapterIndex",
                     href = chapterPath,
                     title = parsed.title ?: tocTitle ?: "第 ${chapterIndex + 1} 章",
-                    blocks = parsed.blocks
+                    blocks = parsed.blocks,
+                    footnotes = parsed.footnotes
                 )
                 parsedChapters[chapterIndex] = ch
                 return ch
@@ -5809,7 +6067,7 @@ private object NcxParser {
     }
 }
 
-private data class ExtractedChapterContent(val title: String?, val blocks: List<EpubBlock>)
+private data class ExtractedChapterContent(val title: String?, val blocks: List<EpubBlock>, val footnotes: Map<String, List<EpubBlock>> = emptyMap())
 
 private object ChapterXhtmlParser {
     private val SKIP_TAGS = setOf("script", "style", "head", "noscript", "title", "rp")
@@ -5901,7 +6159,8 @@ private object ChapterXhtmlParser {
         }
         return ExtractedChapterContent(
             title = handler.firstHeading ?: headTitle,
-            blocks = handler.blocks
+            blocks = handler.blocks,
+            footnotes = handler.footnotes
         )
     }
 
@@ -5967,7 +6226,43 @@ private object ChapterXhtmlParser {
         private val resolveImagePath: (String) -> String?
     ) : DefaultHandler() {
         val blocks = mutableListOf<EpubBlock>()
+        val footnotes = LinkedHashMap<String, List<EpubBlock>>()
+        private val footnoteTextSeen = HashSet<String>()
         var firstHeading: String? = null
+
+        // Footnote collection state (collected BEFORE hidden-element skipping)
+        private var footnoteCaptureDepth = 0
+        private var footnoteCaptureId: String? = null
+        private val footnoteCaptureBlocks = mutableListOf<EpubBlock>()
+        private var inDuokanFootnoteListDepth = 0
+
+        // Container box stack (div/section/article/aside/figure with visible bg/border)
+        private class ContainerFrame(
+            val tag: String,
+            val depth: Int,
+            val style: BlockStyle,
+            val anchors: Set<String>,
+            val startOffset: Int,
+            val children: MutableList<EpubBlock> = mutableListOf()
+        )
+        private val containerStack = ArrayDeque<ContainerFrame>()
+
+        // Blank spacer tracking (max 2 consecutive)
+        private var consecutiveBlankSpacers = 0
+        private var currentParagraphHadBreakOrNbsp = false
+        private var currentBlockIsCaption = false
+
+        // Ruby state (<ruby>base<rt>annotation</rt></ruby>)
+        private var inRuby = false
+        private var inRt = false
+        private var rubyBaseStart = 0
+        private val rtBuffer = StringBuilder()
+
+        // MathML isolation state
+        private var mathDepth = 0
+
+        // Inline display:block span tracking
+        private val displayBlockSpanStack = ArrayDeque<String>()
 
         private val elementStack = mutableListOf<CssStylesheet.ElementNode>()
         private val childrenByParentDepth = HashMap<Int, MutableList<CssStylesheet.ElementNode>>()
@@ -6012,25 +6307,60 @@ private object ChapterXhtmlParser {
             val href: String? = null,
             val letterSpacingEm: Float = 0f,
             val smallCaps: Boolean = false,
-            val textTransform: String? = null
+            val textTransform: String? = null,
+            val footnoteId: String? = null,
+            val footnoteText: String? = null,
+            val isFootnoteRef: Boolean = false,
+            val rubyText: String? = null,
+            val emphasisDot: Boolean = false
         ) {
             fun hasVisualEffect(): Boolean =
                 bold || italic || underline || strikethrough || superscript || subscript ||
                     monospace || colorArgb != null || backgroundArgb != null ||
                     fontScale != 1f || href != null || letterSpacingEm != 0f ||
-                    smallCaps || textTransform != null
+                    smallCaps || textTransform != null || isFootnoteRef ||
+                    rubyText != null || emphasisDot
         }
 
         private fun currentWrapperIndent(): Float = wrapperIndentStack.sum()
 
         private fun appendBlock(block: EpubBlock) {
+            val isBlank = block is EpubBlock.Paragraph && block.isBlankSpacer
+            if (!isBlank) consecutiveBlankSpacers = 0
+
             val cell = activeCell
             if (cell != null) {
                 cell.blocks += block
+            } else if (footnoteCaptureDepth > 0) {
+                footnoteCaptureBlocks += block
+            } else if (containerStack.isNotEmpty()) {
+                containerStack.last().children += block
             } else {
                 blocks += block
                 charOffset += block.codePointLength
             }
+        }
+
+        private fun hasVisibleBox(style: BlockStyle): Boolean {
+            if (style.backgroundColorArgb != null && ((style.backgroundColorArgb ushr 24) and 0xFFL) >= 0x10L) {
+                return true
+            }
+            return style.borderStyle != BorderStyle.NONE && (
+                style.borderWidthEm > 0f ||
+                    style.borderTopWidthEm > 0f ||
+                    style.borderRightWidthEm > 0f ||
+                    style.borderBottomWidthEm > 0f ||
+                    style.borderLeftWidthEm > 0f
+                )
+        }
+
+        private fun storeFootnote(id: String, content: List<EpubBlock>) {
+            val cleanId = id.trim()
+            if (cleanId.isEmpty() || content.isEmpty()) return
+            if (footnotes.containsKey(cleanId)) return
+            val normalizedText = content.joinToString(" ") { it.plainText }.trim().replace(Regex("\s+"), " ")
+            if (normalizedText.isNotEmpty() && !footnoteTextSeen.add(normalizedText)) return
+            footnotes[cleanId] = content
         }
 
         override fun startElement(u: String?, localName: String?, qName: String?, attrs: Attributes?) {
@@ -6040,7 +6370,11 @@ private object ChapterXhtmlParser {
                 return
             }
             if (skipDepth > 0) return
-            if (hiddenDepth > 0) {
+            if (mathDepth > 0) {
+                mathDepth++
+                return
+            }
+            if (hiddenDepth > 0 && footnoteCaptureDepth == 0) {
                 hiddenDepth++
                 hiddenElementStack.addLast(name)
                 return
@@ -6085,9 +6419,72 @@ private object ChapterXhtmlParser {
             elementStack += node
 
             val resolvedDecls = stylesheet.resolveDeclarations(elementStack)
+            val ownDecls = stylesheet.resolveAuthorOwnDeclarations(elementStack)
+
+            // Collect explicit footnotes BEFORE hidden-element skipping (Section 3.3)
+            val epubType = (attrMap["epub:type"] ?: attrMap["type"]).orEmpty().lowercase(Locale.ROOT)
+            val roleAttr = attrMap["role"].orEmpty().lowercase(Locale.ROOT)
+            val isDuokanFnList = name == "ol" && "duokan-footnote-content" in classAttr
+            if (isDuokanFnList) {
+                inDuokanFootnoteListDepth++
+            }
+            val isEpub3Footnote = name == "aside" && (epubType.contains("footnote") || roleAttr.contains("doc-footnote"))
+            val isDuokanFootnoteItem = name == "li" && inDuokanFootnoteListDepth > 0
+            if (footnoteCaptureDepth > 0) {
+                footnoteCaptureDepth++
+            } else if ((isEpub3Footnote || isDuokanFootnoteItem) && idAttr != null) {
+                flushBlock()
+                footnoteCaptureDepth = 1
+                footnoteCaptureId = idAttr
+                footnoteCaptureBlocks.clear()
+            }
+
+            // MathML isolation: prefer altimg, then alttext (Section 3.7)
+            if (name == "math") {
+                val altImg = attrs?.getValue("altimg")?.takeIf(String::isNotBlank)?.let(resolveImagePath)
+                val altText = attrs?.getValue("alttext")?.takeIf(String::isNotBlank)
+                if (altImg != null) {
+                    flushBlock()
+                    appendBlock(
+                        EpubBlock.ImageBlock(
+                            id = "c$chapterIndex-b${blockCounter++}",
+                            entryPath = altImg,
+                            alt = altText.orEmpty(),
+                            anchorIds = activeAnchors.toSet(),
+                            charOffset = charOffset
+                        )
+                    )
+                    activeAnchors.clear()
+                } else if (altText != null) {
+                    if (activeBlockTag == null) activeBlockTag = "p"
+                    inlineText.append(altText)
+                }
+                mathDepth = 1
+                return
+            }
+
+            // Audio/Video placeholder (Section 2 / P2)
+            if (name == "audio" || name == "video") {
+                flushBlock()
+                val label = if (name == "audio") "音频内容（暂不支持播放）" else "视频内容（暂不支持播放）"
+                appendBlock(
+                    EpubBlock.MediaPlaceholder(
+                        id = "c$chapterIndex-b${blockCounter++}",
+                        mediaKind = name,
+                        label = label,
+                        anchorIds = activeAnchors.toSet(),
+                        charOffset = charOffset
+                    )
+                )
+                activeAnchors.clear()
+                skipDepth++
+                return
+            }
+
+            // Skip hidden elements ONLY when not collecting a footnote
             val isDisplayNone = resolvedDecls["display"]?.trim()?.equals("none", ignoreCase = true) == true
             val isVisibilityHidden = resolvedDecls["visibility"]?.trim()?.equals("hidden", ignoreCase = true) == true
-            if (hasHiddenAttr || isDisplayNone || isVisibilityHidden) {
+            if (footnoteCaptureDepth == 0 && (hasHiddenAttr || isDisplayNone || isVisibilityHidden)) {
                 hiddenDepth = 1
                 hiddenElementStack.addLast(name)
                 return
@@ -6135,7 +6532,20 @@ private object ChapterXhtmlParser {
                 }
                 "ul" -> listCounters.addLast(null)
                 "ol" -> listCounters.addLast(0)
-                "br" -> if (activeBlockTag != null || cellTag != null) inlineText.append('\n')
+                "br" -> {
+                    currentParagraphHadBreakOrNbsp = true
+                    if (activeBlockTag != null || cellTag != null) inlineText.append('\n')
+                }
+                "ruby" -> {
+                    inRuby = true
+                    rubyBaseStart = inlineText.length
+                }
+                "rt" -> {
+                    if (inRuby) {
+                        inRt = true
+                        rtBuffer.clear()
+                    }
+                }
                 "hr" -> {
                     flushBlock()
                     val style = stylesheet.applyToBlockStyle(
@@ -6160,23 +6570,54 @@ private object ChapterXhtmlParser {
                     if (!src.isNullOrBlank()) {
                         val resolved = resolveImagePath(src)
                         if (resolved != null) {
+                            val alt = attrs?.getValue("alt").orEmpty()
+                            val isZhangyueFootnote = "zhangyue-footnote" in classAttr && alt.isNotBlank()
                             val (widthRatio, aspectHint) = parseImageDimensions(attrs, resolvedDecls)
-                            val insideTextParagraph = activeBlockTag != null &&
-                                activeBlockTag !in setOf("td", "th", "caption") &&
-                                inlineText.isNotEmpty()
-                            val isSmallInline = isInlineImage(attrs, resolvedDecls)
-                            if (insideTextParagraph && isSmallInline) {
+                            val (inlineWEm, inlineHEm) = parseInlineImageSizeEm(attrs, resolvedDecls, isZhangyueFootnote)
+                            val vAlign = resolvedDecls["vertical-align"]?.trim()?.lowercase(Locale.ROOT)
+                            val isSmallInline = isZhangyueFootnote || isInlineImage(attrs, resolvedDecls)
+                            val inInlineContext = activeBlockTag != null && (inlineText.isNotEmpty() || isSmallInline)
+                            val isFloatedBlock = resolvedDecls["float"]?.trim()?.lowercase(Locale.ROOT) in setOf("left", "right") && !isSmallInline
+                            if (isZhangyueFootnote) {
+                                val fnId = idAttr ?: "zy-fn-${blockCounter++}"
+                                storeFootnote(
+                                    fnId,
+                                    listOf(
+                                        EpubBlock.Paragraph(
+                                            id = "$fnId-p0",
+                                            text = alt.trim(),
+                                            style = BlockStyle(textAlign = TextAlignMode.START, marginBottomEm = 0.25f)
+                                        )
+                                    )
+                                )
                                 val startIdx = inlineText.length
-                                inlineText.append('￼')
+                                inlineText.append('\uFFFC')
                                 activeSpans += InlineSpan(
                                     start = startIdx,
                                     end = startIdx + 1,
                                     inlineImagePath = resolved,
-                                    inlineImageAspect = aspectHint
+                                    inlineImageAspect = aspectHint ?: 1f,
+                                    imageWidthEm = inlineWEm ?: 1f,
+                                    imageHeightEm = inlineHEm ?: 1f,
+                                    verticalAlign = vAlign ?: "middle",
+                                    footnoteId = fnId,
+                                    footnoteText = alt.trim(),
+                                    isFootnoteRef = true
+                                )
+                            } else if (inInlineContext && isSmallInline && !isFloatedBlock) {
+                                val startIdx = inlineText.length
+                                inlineText.append('\uFFFC')
+                                activeSpans += InlineSpan(
+                                    start = startIdx,
+                                    end = startIdx + 1,
+                                    inlineImagePath = resolved,
+                                    inlineImageAspect = aspectHint,
+                                    imageWidthEm = inlineWEm,
+                                    imageHeightEm = inlineHEm ?: 1f,
+                                    verticalAlign = vAlign ?: "baseline"
                                 )
                             } else {
                                 flushBlock()
-                                val alt = attrs?.getValue("alt").orEmpty()
                                 val style = stylesheet.applyToBlockStyle(
                                     BlockStyle(textAlign = TextAlignMode.CENTER, marginTopEm = 0.6f, marginBottomEm = 0.6f),
                                     resolvedDecls
@@ -6221,6 +6662,12 @@ private object ChapterXhtmlParser {
                         val marker = formatListMarker(counter, resolvedDecls["list-style-type"], depth)
                         pendingListMarker = marker to depth
                     }
+                    if (name == "figcaption" ||
+                        "duokan-image-maintitle" in classAttr ||
+                        "duokan-image-subtitle" in classAttr
+                    ) {
+                        currentBlockIsCaption = true
+                    }
                     activeBlockTag = name
                     val htmlAlign = parseHtmlAlign(attrs?.getValue("align"))
                     val base = defaultStyleForTag(name).let { b ->
@@ -6230,13 +6677,12 @@ private object ChapterXhtmlParser {
                             else -> b
                         }
                     }
-                    val ownDecls = stylesheet.resolveAuthorOwnDeclarations(elementStack)
                     val cascadeDecls = if (name in HEADING_TAGS && "font-size" !in ownDecls) {
                         resolvedDecls.filterKeys { it != "font-size" }
                     } else {
                         resolvedDecls
                     }
-                    activeBlockStyle = stylesheet.applyToBlockStyle(base, cascadeDecls)
+                    val computedStyle = stylesheet.applyToBlockStyle(base, cascadeDecls)
                         .let { st ->
                             val extraIndent = if (name in WRAPPER_TAGS) 0f else currentWrapperIndent()
                             st.copy(
@@ -6244,6 +6690,22 @@ private object ChapterXhtmlParser {
                                 quoteDepth = if (name == "blockquote") blockquoteDepth else maxOf(st.quoteDepth, blockquoteDepth)
                             )
                         }
+                    activeBlockStyle = computedStyle
+                    // Wrap container elements with visible background or border into ContainerBox (Section 3.6)
+                    if (name in setOf("div", "section", "article", "aside", "figure") &&
+                        footnoteCaptureDepth == 0 && activeCell == null && hasVisibleBox(computedStyle)
+                    ) {
+                        containerStack.addLast(
+                            ContainerFrame(
+                                tag = name,
+                                depth = elementStack.size,
+                                style = computedStyle,
+                                anchors = activeAnchors.toSet(),
+                                startOffset = charOffset
+                            )
+                        )
+                        activeAnchors.clear()
+                    }
                 }
                 in INLINE_TAGS -> {
                     val color = resolvedDecls["color"]?.let(CssStylesheet::parseColorArgb)
@@ -6264,13 +6726,19 @@ private object ChapterXhtmlParser {
                     val vAlign = resolvedDecls["vertical-align"]?.trim()?.lowercase(Locale.ROOT)
                     val isSup = name == "sup" || name == "rt" || vAlign == "super"
                     val isSub = name == "sub" || vAlign == "sub"
+                    val isDisplayBlock = ownDecls["display"]?.trim()?.equals("block", ignoreCase = true) == true
+                    if (isDisplayBlock) {
+                        if (inlineText.isNotEmpty() && inlineText.last() != '\n') inlineText.append('\n')
+                        displayBlockSpanStack.addLast(name)
+                    }
+                    // Fix Bug #1: read font-size ONLY from ownDecls so inherited parent font-size is NOT multiplied twice.
                     val fontScale = when (name) {
-                        "rt" -> 0.6f
+                        "rt" -> 0.5f
                         "small" -> 0.85f
                         "big" -> 1.15f
                         "sup", "sub" -> 0.72f
                         else -> {
-                            val baseScale = resolvedDecls["font-size"]?.let { CssStylesheet.parseScale(it, 1f) }?.coerceIn(0.6f, 1.8f) ?: 1f
+                            val baseScale = ownDecls["font-size"]?.let { CssStylesheet.parseScale(it, 1f) }?.coerceIn(0.2f, 6.0f) ?: 1f
                             if (isSup || isSub) minOf(baseScale, 0.72f) else baseScale
                         }
                     }
@@ -6278,7 +6746,23 @@ private object ChapterXhtmlParser {
                     val smallCaps = resolvedDecls["font-variant"]?.contains("small-caps", ignoreCase = true) == true
                     val textTransform = resolvedDecls["text-transform"]?.trim()?.lowercase(Locale.ROOT)
                         ?.takeIf { it in setOf("uppercase", "lowercase", "capitalize") }
+                    val emphasisVal = (resolvedDecls["text-emphasis"]
+                        ?: resolvedDecls["text-emphasis-style"]
+                        ?: resolvedDecls["-webkit-text-emphasis"]
+                        ?: resolvedDecls["-webkit-text-emphasis-style"])?.lowercase(Locale.ROOT)
+                    val hasEmphasisDot = emphasisVal != null && !emphasisVal.contains("none") && (
+                        emphasisVal.contains("dot") || emphasisVal.contains("circle") ||
+                            emphasisVal.contains("sesame") || emphasisVal.contains("triangle") ||
+                            emphasisVal.contains("filled") || emphasisVal.contains("open")
+                        )
                     val href = if (name == "a") attrs?.getValue("href") else null
+                    val isFnRef = name == "a" && (
+                        epubType.contains("noteref") ||
+                            roleAttr.contains("doc-noteref") ||
+                            "duokan-footnote" in classAttr ||
+                            "noteref" in classAttr
+                        )
+                    val fnId = if (isFnRef) href?.substringAfter('#', "")?.takeIf(String::isNotBlank) ?: idAttr else null
                     openSpanStack.addLast(
                         OpenSpan(
                             tag = name,
@@ -6287,16 +6771,19 @@ private object ChapterXhtmlParser {
                             italic = isItalic,
                             underline = isUnderline,
                             strikethrough = isStrike,
-                            superscript = isSup,
+                            superscript = isSup || isFnRef,
                             subscript = isSub,
                             monospace = isMono,
                             colorArgb = color,
                             backgroundArgb = bgColor,
-                            fontScale = fontScale,
+                            fontScale = if (isFnRef) minOf(fontScale, 0.78f) else fontScale,
                             href = href,
                             letterSpacingEm = letterSpacing,
                             smallCaps = smallCaps,
-                            textTransform = textTransform
+                            textTransform = textTransform,
+                            footnoteId = fnId,
+                            isFootnoteRef = isFnRef,
+                            emphasisDot = hasEmphasisDot
                         )
                     )
                 }
@@ -6304,7 +6791,17 @@ private object ChapterXhtmlParser {
         }
 
         override fun characters(ch: CharArray?, start: Int, length: Int) {
-            if (skipDepth > 0 || hiddenDepth > 0 || ch == null) return
+            if (skipDepth > 0 || mathDepth > 0 || (hiddenDepth > 0 && footnoteCaptureDepth == 0) || ch == null) return
+            if (inRt) {
+                rtBuffer.appendRange(ch, start, start + length)
+                return
+            }
+            for (i in start until start + length) {
+                if (ch[i] == '\u00A0') {
+                    currentParagraphHadBreakOrNbsp = true
+                    break
+                }
+            }
             inlineText.appendRange(ch, start, start + length)
         }
 
@@ -6315,7 +6812,15 @@ private object ChapterXhtmlParser {
                 return
             }
             if (skipDepth > 0) return
-            if (hiddenDepth > 0) {
+            if (mathDepth > 0) {
+                mathDepth--
+                if (mathDepth == 0 && elementStack.isNotEmpty()) {
+                    childrenByParentDepth.remove(elementStack.size)
+                    elementStack.removeAt(elementStack.lastIndex)
+                }
+                return
+            }
+            if (hiddenDepth > 0 && footnoteCaptureDepth == 0) {
                 hiddenDepth--
                 if (hiddenElementStack.isNotEmpty()) hiddenElementStack.removeLast()
                 if (elementStack.isNotEmpty()) {
@@ -6323,6 +6828,21 @@ private object ChapterXhtmlParser {
                     elementStack.removeAt(elementStack.lastIndex)
                 }
                 return
+            }
+            if (name == "rt" && inRt) {
+                val rtText = rtBuffer.toString().trim()
+                rtBuffer.clear()
+                inRt = false
+                if (rtText.isNotEmpty() && inlineText.length > rubyBaseStart) {
+                    activeSpans += InlineSpan(
+                        start = rubyBaseStart,
+                        end = inlineText.length,
+                        rubyText = rtText
+                    )
+                }
+            }
+            if (name == "ruby" && inRuby) {
+                inRuby = false
             }
 
             // Robust span closing: pop from top down to the first matching tag
@@ -6347,10 +6867,19 @@ private object ChapterXhtmlParser {
                             href = span.href,
                             letterSpacingEm = span.letterSpacingEm,
                             smallCaps = span.smallCaps,
-                            textTransform = span.textTransform
+                            textTransform = span.textTransform,
+                            footnoteId = span.footnoteId,
+                            footnoteText = span.footnoteText,
+                            isFootnoteRef = span.isFootnoteRef,
+                            rubyText = span.rubyText,
+                            emphasisDot = span.emphasisDot
                         )
                     }
                     if (span.tag == name) break
+                }
+                if (displayBlockSpanStack.isNotEmpty() && displayBlockSpanStack.last() == name) {
+                    displayBlockSpanStack.removeLast()
+                    if (inlineText.isNotEmpty() && inlineText.last() != '\n') inlineText.append('\n')
                 }
             }
 
@@ -6359,13 +6888,33 @@ private object ChapterXhtmlParser {
                     flushBlock()
                     val cell = cellStack.removeLastOrNull()
                     if (cell != null) {
-                        val combinedText = cell.blocks.mapNotNull { it.plainText.takeIf(String::isNotBlank) }
-                            .joinToString("\n")
-                        val firstParaSpans = (cell.blocks.singleOrNull() as? EpubBlock.Paragraph)?.spans.orEmpty()
+                        val textBuilder = StringBuilder()
+                        val mergedSpans = mutableListOf<InlineSpan>()
+                        for (b in cell.blocks) {
+                            val pt = b.plainText
+                            if (pt.isBlank()) continue
+                            if (textBuilder.isNotEmpty()) textBuilder.append('\n')
+                            val baseOff = textBuilder.length
+                            textBuilder.append(pt)
+                            val bSpans = when (b) {
+                                is EpubBlock.Paragraph -> b.spans
+                                is EpubBlock.Heading -> b.spans
+                                is EpubBlock.BlockQuote -> b.spans
+                                is EpubBlock.ListItem -> b.spans
+                                else -> emptyList()
+                            }
+                            for (sp in bSpans) {
+                                mergedSpans += sp.copy(
+                                    start = (sp.start + baseOff).coerceIn(0, textBuilder.length),
+                                    end = (sp.end + baseOff).coerceIn(0, textBuilder.length)
+                                )
+                            }
+                        }
+                        val combinedText = textBuilder.toString()
                         tableStack.lastOrNull()?.currentRow?.add(
                             EpubTableCell(
                                 text = combinedText,
-                                spans = firstParaSpans,
+                                spans = mergedSpans,
                                 style = cell.style,
                                 colspan = cell.colspan,
                                 rowspan = cell.rowspan,
@@ -6419,6 +6968,35 @@ private object ChapterXhtmlParser {
                 "caption" -> flushBlock()
             }
 
+            if (containerStack.isNotEmpty() && containerStack.last().depth == elementStack.size) {
+                flushBlock()
+                val frame = containerStack.removeLast()
+                if (frame.children.isNotEmpty()) {
+                    val box = EpubBlock.ContainerBox(
+                        id = "c$chapterIndex-b${blockCounter++}",
+                        children = frame.children.toList(),
+                        style = frame.style,
+                        anchorIds = frame.anchors,
+                        charOffset = frame.startOffset
+                    )
+                    appendBlock(box)
+                }
+            }
+            if (footnoteCaptureDepth > 0) {
+                footnoteCaptureDepth--
+                if (footnoteCaptureDepth == 0) {
+                    flushBlock()
+                    val fnId = footnoteCaptureId
+                    if (fnId != null && footnoteCaptureBlocks.isNotEmpty()) {
+                        storeFootnote(fnId, footnoteCaptureBlocks.toList())
+                    }
+                    footnoteCaptureId = null
+                    footnoteCaptureBlocks.clear()
+                }
+            }
+            if (name == "ol" && inDuokanFootnoteListDepth > 0) {
+                inDuokanFootnoteListDepth--
+            }
             if ((name == "ul" || name == "ol") && listCounters.isNotEmpty()) listCounters.removeLast()
             if (elementStack.isNotEmpty()) {
                 childrenByParentDepth.remove(elementStack.size)
@@ -6447,7 +7025,12 @@ private object ChapterXhtmlParser {
                         href = span.href,
                         letterSpacingEm = span.letterSpacingEm,
                         smallCaps = span.smallCaps,
-                        textTransform = span.textTransform
+                        textTransform = span.textTransform,
+                        footnoteId = span.footnoteId,
+                        footnoteText = span.footnoteText,
+                        isFootnoteRef = span.isFootnoteRef,
+                        rubyText = span.rubyText,
+                        emphasisDot = span.emphasisDot
                     )
                 }
             }
@@ -6503,11 +7086,38 @@ private object ChapterXhtmlParser {
                         EpubBlock.Preformatted(blockId, text, activeBlockStyle, anchors, charOffset)
                     }
                     else -> {
-                        EpubBlock.Paragraph(blockId, text, spans, activeBlockStyle, anchors, charOffset)
+                        EpubBlock.Paragraph(
+                            id = blockId,
+                            text = text,
+                            spans = spans,
+                            style = activeBlockStyle,
+                            anchorIds = anchors,
+                            charOffset = charOffset,
+                            isCaption = currentBlockIsCaption || tag == "figcaption"
+                        )
                     }
                 }
                 appendBlock(block)
+            } else if (tag == "p" && currentParagraphHadBreakOrNbsp && activeCell == null &&
+                footnoteCaptureDepth == 0 && consecutiveBlankSpacers < 2
+            ) {
+                consecutiveBlankSpacers++
+                val blockId = "c$chapterIndex-b${blockCounter++}"
+                appendBlock(
+                    EpubBlock.Paragraph(
+                        id = blockId,
+                        text = "",
+                        spans = emptyList(),
+                        style = activeBlockStyle,
+                        anchorIds = activeAnchors.toSet(),
+                        charOffset = charOffset,
+                        isBlankSpacer = true
+                    )
+                )
+                activeAnchors.clear()
             }
+            currentParagraphHadBreakOrNbsp = false
+            currentBlockIsCaption = false
             activeBlockTag = activeCell?.tag
             activeBlockStyle = activeCell?.style ?: BlockStyle()
         }
@@ -6519,8 +7129,21 @@ private object ChapterXhtmlParser {
             val hPx = rawH?.removeSuffix("px")?.toFloatOrNull()?.takeIf { rawH.endsWith("px") || rawH.all { c -> c.isDigit() || c == '.' } }
             val wEm = rawW?.removeSuffix("em")?.toFloatOrNull()?.takeIf { rawW.endsWith("em") }
             val hEm = rawH?.removeSuffix("em")?.toFloatOrNull()?.takeIf { rawH.endsWith("em") }
-            return (wPx != null && wPx <= 96f) || (hPx != null && hPx <= 48f) ||
+            return (wPx != null && wPx <= 64f) || (hPx != null && hPx <= 64f) ||
                 (wEm != null && wEm <= 4f) || (hEm != null && hEm <= 2.5f)
+        }
+
+        private fun parseInlineImageSizeEm(
+            attrs: Attributes?,
+            decls: Map<String, String>,
+            isFootnoteIcon: Boolean
+        ): Pair<Float?, Float?> {
+            if (isFootnoteIcon) return 0.95f to 0.95f
+            val rawW = (decls["width"] ?: attrs?.getValue("width"))?.trim()?.lowercase(Locale.ROOT)
+            val rawH = (decls["height"] ?: attrs?.getValue("height"))?.trim()?.lowercase(Locale.ROOT)
+            val wEm = rawW?.let(CssStylesheet::parseEm)?.coerceIn(0.4f, 4.0f)
+            val hEm = rawH?.let(CssStylesheet::parseEm)?.coerceIn(0.4f, 2.5f)
+            return wEm to hEm
         }
 
         private fun parseImageDimensions(attrs: Attributes?, decls: Map<String, String>): Pair<Float?, Float?> {
@@ -7795,8 +8418,7 @@ data class ReaderPreferences(
     val longPressSelect: Boolean = true,
     val fontKey: String = FONT_SERIF,
     val fontFilePath: String? = null,
-    val themeIndex: Int = 0,
-    val useBookStyles: Boolean = true
+    val themeIndex: Int = 0
 ) {
     companion object {
         const val FONT_SERIF = "serif"
@@ -8024,17 +8646,46 @@ data class ReaderPalette(
      *   On dark / eye-care themes, only adjusts when contrast against its actual background
      *   ([InkColor.Book.on] or this palette's [background]) is below 4.5:1.
      */
+    fun adaptBackgroundForTheme(bgArgb: Long): Long {
+        if (!isDark) return bgArgb
+        val a = (bgArgb shr 24) and 0xFF
+        if (a < 0x10L) return bgArgb
+        if (!isLightColor(bgArgb) && relativeLuminance(bgArgb) <= 0.35) return bgArgb
+        // Darken light author backgrounds consistently on dark theme instead of dropping them,
+        // keeping a subtle tinted dark surface so card boundaries remain legible.
+        val r = ((bgArgb shr 16) and 0xFF).toInt()
+        val g = ((bgArgb shr 8) and 0xFF).toInt()
+        val b = (bgArgb and 0xFF).toInt()
+        val baseR = 0x24
+        val baseG = 0x24
+        val baseB = 0x28
+        val nr = (baseR + (r - baseR) * 0.16f).toInt().coerceIn(0, 255)
+        val ng = (baseG + (g - baseG) * 0.16f).toInt().coerceIn(0, 255)
+        val nb = (baseB + (b - baseB) * 0.16f).toInt().coerceIn(0, 255)
+        val outA = maxOf(a, 0xE6L)
+        return (outA shl 24) or (nr.toLong() shl 16) or (ng.toLong() shl 8) or nb.toLong()
+    }
+
     fun resolve(ink: InkColor, isForeground: Boolean = true): Int = when (ink) {
         is InkColor.Role -> colorFor(ink.role)
         is InkColor.Book -> {
             if (!isForeground) {
-                if (isDark && isLightColor(ink.argb)) 0x00000000 else ink.argb.toInt()
-            } else if (!isDark && id != "eye_care") {
-                // Light/warm themes preserve original book colors by default.
-                ink.argb.toInt()
+                adaptBackgroundForTheme(ink.argb).toInt()
             } else {
-                val effectiveBg = ink.on ?: (background.toLong() and 0xFFFFFFFFL)
-                adaptForContrast(ink.argb, text.toLong() and 0xFFFFFFFFL, effectiveBg).toInt()
+                // Pair foreground with the ACTUAL adapted background on ALL themes.
+                val effectiveBg = ink.on?.let { adaptBackgroundForTheme(it) }
+                    ?: (background.toLong() and 0xFFFFFFFFL)
+                // Near-black body text on default background adopts the theme text color.
+                if (ink.on == null && StylePolicy.isNearBlack(ink.argb)) {
+                    text
+                } else {
+                    val fgCandidate = if (StylePolicy.isNearBlack(ink.argb) && isDark) {
+                        text.toLong() and 0xFFFFFFFFL
+                    } else {
+                        ink.argb
+                    }
+                    adaptForContrast(fgCandidate, text.toLong() and 0xFFFFFFFFL, effectiveBg).toInt()
+                }
             }
         }
     }
@@ -8386,8 +9037,7 @@ private data class LayoutKey(
     val fontSizeSp: Float,
     val lineHeightMultiplier: Float,
     val isVerticalScroll: Boolean,
-    val fontKey: String,
-    val useBookStyles: Boolean = true
+    val fontKey: String
 )
 
 private data class ViewportState(
@@ -8558,8 +9208,7 @@ private class RealBookSession(
             fontSizeSp = prefs.fontSizeSp,
             lineHeightMultiplier = prefs.lineHeightMultiplier,
             isVerticalScroll = prefs.isVerticalScroll,
-            fontKey = prefs.fontKey,
-            useBookStyles = prefs.useBookStyles
+            fontKey = prefs.fontKey
         )
     }
 
@@ -8574,7 +9223,7 @@ private class RealBookSession(
             themeFgArgb = base.text.toLong() and 0xFFFFFFFFL,
             themeBgArgb = base.background.toLong() and 0xFFFFFFFFL,
             ignoreBreaksAndOrphans = key.isVerticalScroll,
-            useBookStyles = key.useBookStyles
+            bookContext = currentBookContext
         )
     }
 
@@ -8770,7 +9419,7 @@ private class RealBookSession(
                 joined.substring(probeUtf16, (probeUtf16 + probe.length).coerceAtMost(joined.length))
             } else ""
             if (atOffset != probe) {
-                val foundUtf16 = joined.indexOf(probe)
+                val foundUtf16 = findClosestIndex(joined, probe, loc.charOffset)
                 if (foundUtf16 >= 0) {
                     anchorOffsetCp = cpIdx?.utf16ToCodePoint(foundUtf16)
                         ?: ChineseTextLayout.utf16ToCodePointIndex(joined, foundUtf16)
@@ -9457,11 +10106,252 @@ private class RealBookSession(
         lazyArchive.close()
         onClosed(bookId)
     }
+
+    /** Computes and caches the book's body baseline font-size scale from initial chapters (>= 2000 chars). */
+    fun updateBookContextBaseline(chapters: List<EpubChapter>) {
+        val baseline = StylePolicy.computeBaseline(chapters)
+        currentBookContext = BookContext(baselineFontScale = baseline)
+    }
+
+    /** Resolves a footnote href (same-file `#id` or cross-file `notes.xhtml#n3`). */
+    fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? {
+        val frag = href.substringAfter('#', "").trim()
+        val filePart = href.substringBefore('#', "").trim()
+        val handle = openHandle ?: return null
+        val targetChapter = if (filePart.isEmpty()) {
+            loadChapter(currentChapterIndex)
+        } else {
+            val resolvedIdx = handle.resolveHrefToChapterIndex(filePart) ?: currentChapterIndex
+            loadChapter(resolvedIdx)
+        } ?: return null
+        if (frag.isNotEmpty()) {
+            targetChapter.footnotes[frag]?.let { return it }
+            targetChapter.blocks.firstOrNull { frag in it.anchorIds }?.let { return listOf(it) }
+        }
+        return null
+    }
+
+    /** Finds the occurrence of [probe] in [haystack] closest to [targetOffset] (Section 6). */
+    private fun findClosestIndex(haystack: String, probe: String, targetOffset: Int): Int {
+        if (probe.isEmpty() || haystack.isEmpty()) return -1
+        var bestIdx = -1
+        var bestDist = Int.MAX_VALUE
+        var idx = haystack.indexOf(probe)
+        while (idx >= 0) {
+            val dist = kotlin.math.abs(idx - targetOffset)
+            if (dist < bestDist) {
+                bestDist = dist
+                bestIdx = idx
+            }
+            idx = haystack.indexOf(probe, idx + 1)
+        }
+        return bestIdx
+    }
+}
+```
+
+<a id="appsrcmainjavacomyuedureaderenginestylepolicykt"></a>
+## 22. `app/src/main/java/com/yuedu/reader/engine/StylePolicy.kt`
+
+```kotlin
+package com.yuedu.reader.engine
+
+import kotlin.math.min
+
+/**
+ * Per-book context supplied to [StylePolicy] for font-size normalization and color decisions.
+ */
+data class BookContext(
+    val baselineFontScale: Float = 1.0f,
+    val bodyColorArgb: Long? = null
+)
+
+/**
+ * Pure-Kotlin style reconciliation layer sitting between CSS cascade and layout.
+ *
+ * Implements the compromise typography rule:
+ *   body text follows the reader's settings; structure & emphasis follow the book.
+ */
+object StylePolicy {
+    const val MIN_SCALE = 0.75f
+    const val SOFT_CAP_START = 1.4f
+    const val COMPRESSION_FACTOR = 0.25f
+    const val HARD_CAP = 1.6f
+    const val MIN_HEADING_FALLBACK = 1.15f
+    const val HEADING_SHRINK_STEP = 0.9f
+    const val MAX_HEADING_LINES_BEFORE_SHRINK = 3
+
+    const val HEADING_LINE_HEIGHT = 1.35f
+    const val PRE_LINE_HEIGHT = 1.45f
+
+    const val MAX_HORIZONTAL_MARGIN_RATIO = 0.25f
+    const val MAX_VERTICAL_MARGIN_EM = 2.0f
+    const val MAX_VERTICAL_MARGIN_PAGE_RATIO = 0.15f
+    const val MAX_LETTER_SPACING_EM = 0.2f
+
+    const val BASELINE_SAMPLE_TARGET_CHARS = 2000
+
+    /**
+     * Normalizes an un-clamped book font scale relative to [baseline], preserving small/medium
+     * hierarchy and softly compressing oversized headings toward [HARD_CAP].
+     */
+    fun displayScale(bookScale: Float, baseline: Float): Float {
+        val safeBaseline = if (baseline > 0.01f && baseline.isFinite()) baseline else 1.0f
+        val safeBook = if (bookScale > 0.01f && bookScale.isFinite()) bookScale else safeBaseline
+        val r = safeBook / safeBaseline
+        return when {
+            r < MIN_SCALE -> MIN_SCALE
+            r <= SOFT_CAP_START -> r
+            else -> min(SOFT_CAP_START + (r - SOFT_CAP_START) * COMPRESSION_FACTOR, HARD_CAP)
+        }
+    }
+
+    /**
+     * Computes the relative scale to store on [InlineSpan.fontScale]:
+     * `displayScale(inlineRawScale) / displayScale(blockRawScale)`.
+     */
+    fun relativeInlineScale(inlineRawScale: Float, blockRawScale: Float, baseline: Float): Float {
+        val blockDisplay = displayScale(blockRawScale, baseline).coerceAtLeast(0.01f)
+        val inlineDisplay = displayScale(inlineRawScale, baseline)
+        return (inlineDisplay / blockDisplay).coerceIn(0.6f, 2.0f)
+    }
+
+    /**
+     * Treats near-black author text colors (e.g. #000, #333) as "unspecified" so the active
+     * reader theme foreground color applies cleanly.
+     */
+    fun isNearBlack(argb: Long): Boolean {
+        val r = ((argb shr 16) and 0xFF).toInt()
+        val g = ((argb shr 8) and 0xFF).toInt()
+        val b = (argb and 0xFF).toInt()
+        return r <= 0x44 && g <= 0x44 && b <= 0x44
+    }
+
+    /**
+     * Determines the dominant body paragraph font-size scale across the sampled chapters.
+     * Accumulates character counts from body paragraphs until at least [BASELINE_SAMPLE_TARGET_CHARS]
+     * characters have been observed. Falls back to 1.0f if insufficient body text exists.
+     */
+    fun computeBaseline(chapters: List<EpubChapter>): Float {
+        val weights = HashMap<Int, Long>()
+        var totalChars = 0L
+        for (chapter in chapters) {
+            for (block in chapter.blocks) {
+                totalChars += accumulateBodyScale(block, weights)
+            }
+            if (totalChars >= BASELINE_SAMPLE_TARGET_CHARS) break
+        }
+        if (totalChars < BASELINE_SAMPLE_TARGET_CHARS || weights.isEmpty()) return 1.0f
+        val bestKey = weights.maxByOrNull { it.value }?.key ?: return 1.0f
+        return (bestKey / 100f).coerceIn(0.4f, 3.0f)
+    }
+
+    /**
+     * Computes baseline from a flat list of blocks (e.g. incrementally across chapters).
+     */
+    fun accumulateBodyScale(block: EpubBlock, weights: MutableMap<Int, Long>): Long {
+        return when (block) {
+            is EpubBlock.Paragraph -> {
+                if (block.isBlankSpacer || block.isCaption) return 0L
+                val len = block.codePointLength.toLong()
+                if (len <= 0L) return 0L
+                val bucket = Math.round(block.style.fontSizeScale.coerceIn(0.3f, 4.0f) * 100f)
+                weights[bucket] = (weights[bucket] ?: 0L) + len
+                len
+            }
+            is EpubBlock.ContainerBox -> {
+                var sum = 0L
+                for (child in block.children) sum += accumulateBodyScale(child, weights)
+                sum
+            }
+            else -> 0L
+        }
+    }
+
+    /**
+     * Applies the compromise typography policy to a block's raw cascaded [BlockStyle].
+     * Replaces the old `if (space.useBookStyles) ... else ...` branching in layout.
+     */
+    fun apply(raw: BlockStyle, block: EpubBlock, ctx: BookContext): BlockStyle {
+        val isHeading = block is EpubBlock.Heading
+        val isPre = block is EpubBlock.Preformatted
+        val isCaption = block is EpubBlock.Paragraph && block.isCaption
+
+        val normalizedScale = when {
+            isCaption -> min(displayScale(raw.fontSizeScale, ctx.baselineFontScale), 0.88f)
+            isPre -> min(displayScale(raw.fontSizeScale, ctx.baselineFontScale), 0.92f)
+            else -> displayScale(raw.fontSizeScale, ctx.baselineFontScale)
+        }
+
+        val resolvedLineHeight: Float? = when {
+            isHeading -> HEADING_LINE_HEIGHT
+            isPre -> PRE_LINE_HEIGHT
+            else -> null // Body text ALWAYS follows reader's lineHeightMultiplier
+        }
+
+        val resolvedLetterSpacing = when {
+            isHeading -> raw.letterSpacingEm.coerceIn(0f, MAX_LETTER_SPACING_EM)
+            else -> 0f // Body letter-spacing reset to 0
+        }
+
+        // Near-black body text color treated as unspecified (uses theme text color).
+        val resolvedColor = raw.colorArgb?.takeUnless { isNearBlack(it) }
+
+        // Avoid double-indenting paragraphs that already start with full-width ideographic space.
+        val startsWithFullWidthSpace = block.plainText.startsWith('\u3000')
+        val resolvedIndent = if (startsWithFullWidthSpace && raw.textIndentEm > 0f) {
+            0f
+        } else {
+            raw.textIndentEm
+        }
+
+        // Cap vertical margins to 2em per side (viewport 15% cap applied during layout).
+        val resolvedMarginTop = raw.marginTopEm.coerceIn(-MAX_VERTICAL_MARGIN_EM, MAX_VERTICAL_MARGIN_EM)
+        val resolvedMarginBottom = raw.marginBottomEm.coerceIn(-MAX_VERTICAL_MARGIN_EM, MAX_VERTICAL_MARGIN_EM)
+
+        return raw.copy(
+            fontSizeScale = normalizedScale,
+            lineHeightRatio = resolvedLineHeight,
+            letterSpacingEm = resolvedLetterSpacing,
+            colorArgb = resolvedColor,
+            textIndentEm = resolvedIndent,
+            marginTopEm = resolvedMarginTop,
+            marginBottomEm = resolvedMarginBottom
+        )
+    }
+
+    /**
+     * Clamps combined left + right horizontal margin (in px) to at most 25% of [viewportWidthPx].
+     */
+    fun clampHorizontalMargins(
+        leftPx: Float,
+        rightPx: Float,
+        viewportWidthPx: Float
+    ): Pair<Float, Float> {
+        val maxTotal = (viewportWidthPx * MAX_HORIZONTAL_MARGIN_RATIO).coerceAtLeast(0f)
+        val posL = leftPx.coerceAtLeast(0f)
+        val posR = rightPx.coerceAtLeast(0f)
+        val sum = posL + posR
+        if (sum <= maxTotal || sum <= 0f) return leftPx to rightPx
+        val factor = maxTotal / sum
+        return (if (leftPx > 0f) leftPx * factor else leftPx) to
+            (if (rightPx > 0f) rightPx * factor else rightPx)
+    }
+
+    /**
+     * Clamps a single vertical margin (in px) to `min(2em, 15% of page height)`.
+     */
+    fun clampVerticalMargin(marginPx: Float, fontPx: Float, pageHeightPx: Float): Float {
+        val emCap = MAX_VERTICAL_MARGIN_EM * fontPx
+        val pageCap = if (pageHeightPx.isFinite()) pageHeightPx * MAX_VERTICAL_MARGIN_PAGE_RATIO else emCap
+        val cap = min(emCap, pageCap).coerceAtLeast(0f)
+        return marginPx.coerceIn(-cap, cap)
+    }
 }
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginesyncmergeenginekt"></a>
-## 22. `app/src/main/java/com/yuedu/reader/engine/SyncMergeEngine.kt`
+## 23. `app/src/main/java/com/yuedu/reader/engine/SyncMergeEngine.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -9588,7 +10478,7 @@ object SyncMergeEngine {
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireaderactionskt"></a>
-## 23. `app/src/main/java/com/yuedu/reader/ui/ReaderActions.kt`
+## 24. `app/src/main/java/com/yuedu/reader/ui/ReaderActions.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
@@ -9656,7 +10546,6 @@ sealed interface ReaderAction {
     data class SetFontSize(val size: Int) : ReaderAction
     data class SetLineHeight(val ratio: Float) : ReaderAction
     data class SetVerticalScroll(val enabled: Boolean) : ReaderAction
-    data class SetUseBookStyles(val enabled: Boolean) : ReaderAction
 
     data object OpenNoteSearch : ReaderAction
     data object CloseNoteSearch : ReaderAction
@@ -9699,7 +10588,7 @@ enum class SwitchSettingKey {
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireaderuistatekt"></a>
-## 24. `app/src/main/java/com/yuedu/reader/ui/ReaderUiState.kt`
+## 25. `app/src/main/java/com/yuedu/reader/ui/ReaderUiState.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
@@ -9779,7 +10668,6 @@ data class ReaderUiState(
     val fontSizeSp: Int = 18,
     val lineHeightRatio: Float = 1.9f,
     val isVerticalScroll: Boolean = false,
-    val useBookStyles: Boolean = true,
     val hasAccount: Boolean = false,
     val provider: SyncProvider = SyncProvider.WEBDAV,
     val syncStatus: SyncStatus = SyncStatus.UNSET,
@@ -9812,7 +10700,7 @@ data class ReaderUiState(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireaderviewmodelkt"></a>
-## 25. `app/src/main/java/com/yuedu/reader/ui/ReaderViewModel.kt`
+## 26. `app/src/main/java/com/yuedu/reader/ui/ReaderViewModel.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
@@ -9931,7 +10819,6 @@ class ReaderViewModel @JvmOverloads constructor(
     private var fontSizeSp = 18
     private var lineHeightRatio = 1.9f
     private var isVerticalScroll = false
-    private var useBookStyles = true
     private var isDualPage = false
 
     private var hasAccount = false
@@ -10021,7 +10908,6 @@ class ReaderViewModel @JvmOverloads constructor(
                 fontSizeSp = persisted.fontSizeSp.coerceIn(14, 26)
                 lineHeightRatio = persisted.lineHeightRatio.coerceIn(1.4f, 2.4f)
                 isVerticalScroll = persisted.isVerticalScroll
-                useBookStyles = persisted.useBookStyles
                 translateToolIndex = persisted.translateToolIndex
                 darkModeIndex = persisted.darkModeIndex
                 switches = persisted.switches
@@ -10170,7 +11056,6 @@ class ReaderViewModel @JvmOverloads constructor(
             fontSizeSp = fontSizeSp,
             lineHeightRatio = lineHeightRatio,
             isVerticalScroll = isVerticalScroll,
-            useBookStyles = useBookStyles,
             translateToolIndex = translateToolIndex,
             darkModeIndex = darkModeIndex,
             switches = switches,
@@ -10292,11 +11177,6 @@ class ReaderViewModel @JvmOverloads constructor(
             }
             is ReaderAction.SetVerticalScroll -> {
                 isVerticalScroll = action.enabled
-                applyReaderPreferences()
-                schedulePersist()
-            }
-            is ReaderAction.SetUseBookStyles -> {
-                useBookStyles = action.enabled
                 applyReaderPreferences()
                 schedulePersist()
             }
@@ -10539,8 +11419,7 @@ class ReaderViewModel @JvmOverloads constructor(
             longPressSelect = switches.longPressSelect,
             fontKey = fontKey,
             fontFilePath = fontPath,
-            themeIndex = effectiveThemeIndex,
-            useBookStyles = useBookStyles
+            themeIndex = effectiveThemeIndex
         )
     }
 
@@ -10617,7 +11496,6 @@ class ReaderViewModel @JvmOverloads constructor(
             fontSizeSp = fontSizeSp,
             lineHeightRatio = lineHeightRatio,
             isVerticalScroll = isVerticalScroll,
-            useBookStyles = useBookStyles,
             hasAccount = hasAccount,
             provider = SyncProvider.WEBDAV,
             syncStatus = syncStatus,
@@ -11294,7 +12172,7 @@ class ReaderViewModel @JvmOverloads constructor(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuiyueduappkt"></a>
-## 26. `app/src/main/java/com/yuedu/reader/ui/YueduApp.kt`
+## 27. `app/src/main/java/com/yuedu/reader/ui/YueduApp.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
@@ -11860,7 +12738,7 @@ private fun launchTranslation(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuicomponentscommoncomponentskt"></a>
-## 27. `app/src/main/java/com/yuedu/reader/ui/components/CommonComponents.kt`
+## 28. `app/src/main/java/com/yuedu/reader/ui/components/CommonComponents.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.components
@@ -12140,7 +13018,7 @@ fun EmptyOrErrorState(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuicomponentsoverlayskt"></a>
-## 28. `app/src/main/java/com/yuedu/reader/ui/components/Overlays.kt`
+## 29. `app/src/main/java/com/yuedu/reader/ui/components/Overlays.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.components
@@ -12367,24 +13245,6 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                             }
                         }
                     )
-                    Spacer(Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { actions.dispatch(ReaderAction.SetUseBookStyles(!uiState.useBookStyles)) }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.reader_use_book_styles), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.on)
-                            Text(stringResource(R.string.reader_use_book_styles_desc), fontSize = 12.sp, color = c.variant)
-                        }
-                        Switch(
-                            checked = uiState.useBookStyles,
-                            onCheckedChange = { actions.dispatch(ReaderAction.SetUseBookStyles(it)) }
-                        )
-                    }
                 }
             }
         }
@@ -12518,7 +13378,7 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireadingdisplaylistpainterkt"></a>
-## 29. `app/src/main/java/com/yuedu/reader/ui/reading/DisplayListPainter.kt`
+## 30. `app/src/main/java/com/yuedu/reader/ui/reading/DisplayListPainter.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.reading
@@ -12527,6 +13387,8 @@ import android.graphics.Bitmap
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
@@ -12794,6 +13656,20 @@ internal class DisplayListPainter {
                         canvas.drawText(drawLabel, tx, ty, phPaint)
                     }
                 }
+                is DrawItem.ScrollTable -> {
+                    canvas.save()
+                    canvas.clipRect(item.rect.left, item.rect.top, item.rect.right, item.rect.bottom)
+                    canvas.translate(item.rect.left, item.rect.top)
+                    drawFragment(
+                        canvas = canvas,
+                        fragment = PageFragmentResult(item.items, 0, 0, item.rect.height, null),
+                        images = images,
+                        fontKey = fontKey,
+                        fontFilePath = fontFilePath,
+                        palette = palette
+                    )
+                    canvas.restore()
+                }
                 is DrawItem.TextItem -> drawTextItem(canvas, item, images, fontKey, fontFilePath, palette)
             }
         }
@@ -12958,11 +13834,7 @@ internal class DisplayListPainter {
                             val imgSpan = item.spans.firstOrNull { ci in it.start until it.end && it.inlineImagePath != null }
                             val bmp = imgSpan?.inlineImagePath?.let { images[it] }
                             if (bmp != null) {
-                                val drawH = sizePx * 1.1f
-                                val aspect = imgSpan.inlineImageAspect?.takeIf { it > 0f } ?: (bmp.width.toFloat() / bmp.height.coerceAtLeast(1))
-                                val drawW = drawH * aspect.coerceIn(0.25f, 4f)
-                                tempRect.set(cx, baseline - drawH * 0.85f, cx + drawW, baseline + drawH * 0.15f)
-                                canvas.drawBitmap(bmp, null, tempRect, null)
+                                drawInlineBitmap(canvas, bmp, imgSpan, cx, baseline, sizePx, baseTextColor, palette.isDark)
                             }
                         } else {
                             canvas.drawText(text, ci, ci + cc, cx, baseline, paint)
@@ -12975,6 +13847,7 @@ internal class DisplayListPainter {
                 }
                 runStart = runEnd
             }
+            drawRubyAndEmphasis(canvas, item, fontKey, fontFilePath, baseTextColor)
             return
         }
 
@@ -13015,11 +13888,7 @@ internal class DisplayListPainter {
                 val imgSpan = item.spans.firstOrNull { i in it.start until it.end && it.inlineImagePath != null }
                 val bmp = imgSpan?.inlineImagePath?.let { images[it] }
                 if (bmp != null) {
-                    val drawH = sizePx * 1.1f
-                    val aspect = imgSpan.inlineImageAspect?.takeIf { it > 0f } ?: (bmp.width.toFloat() / bmp.height.coerceAtLeast(1))
-                    val drawW = drawH * aspect.coerceIn(0.25f, 4f)
-                    tempRect.set(x, baseline - drawH * 0.85f, x + drawW, baseline + drawH * 0.15f)
-                    canvas.drawBitmap(bmp, null, tempRect, null)
+                    drawInlineBitmap(canvas, bmp, imgSpan, x, baseline, sizePx, baseTextColor, palette.isDark)
                 }
             } else {
                 val glyph = EpubLayoutEngine.applyTextTransformForLayout(text.substring(i, end), style.textTransform, style.smallCaps)
@@ -13027,12 +13896,89 @@ internal class DisplayListPainter {
             }
             i = end
         }
+        drawRubyAndEmphasis(canvas, item, fontKey, fontFilePath, baseTextColor)
+    }
+
+    private fun drawInlineBitmap(
+        canvas: android.graphics.Canvas,
+        bmp: Bitmap,
+        imgSpan: com.yuedu.reader.engine.InlineSpan,
+        x: Float,
+        baseline: Float,
+        sizePx: Float,
+        tintColor: Int,
+        isDark: Boolean
+    ) {
+        val drawH = (imgSpan.imageHeightEm ?: 1.0f) * sizePx
+        val aspect = imgSpan.inlineImageAspect?.takeIf { it > 0f }
+            ?: (bmp.width.toFloat() / bmp.height.coerceAtLeast(1))
+        val drawW = imgSpan.imageWidthEm?.let { it * sizePx } ?: (drawH * aspect.coerceIn(0.25f, 4f))
+        val top = when (imgSpan.verticalAlign) {
+            "middle" -> baseline - sizePx * 0.35f - drawH / 2f
+            "super" -> baseline - sizePx * 0.34f - drawH * 0.85f
+            "sub" -> baseline + sizePx * 0.16f - drawH * 0.85f
+            else -> baseline - drawH * 0.88f
+        }
+        tempRect.set(x, top, x + drawW, top + drawH)
+        if (isDark && bmp.width <= 128 && bmp.height <= 128 && bmp.hasAlpha()) {
+            val prevFilter = shapePaint.colorFilter
+            shapePaint.colorFilter = PorterDuffColorFilter(tintColor, PorterDuff.Mode.SRC_IN)
+            canvas.drawBitmap(bmp, null, tempRect, shapePaint)
+            shapePaint.colorFilter = prevFilter
+        } else {
+            canvas.drawBitmap(bmp, null, tempRect, null)
+        }
+    }
+
+    private fun drawRubyAndEmphasis(
+        canvas: android.graphics.Canvas,
+        item: DrawItem.TextItem,
+        fontKey: String,
+        fontFilePath: String?,
+        baseTextColor: Int
+    ) {
+        val text = item.text
+        if (item.spans.isEmpty() || item.charPositions.size < text.length) return
+        for (sp in item.spans) {
+            val s = sp.start.coerceIn(0, text.length - 1)
+            val e = sp.end.coerceIn(s + 1, text.length)
+            if (!sp.rubyText.isNullOrBlank()) {
+                val x0 = item.charPositions[s]
+                val x1 = if (e < item.charPositions.size) item.charPositions[e] else item.rect.right
+                val rubySize = (item.fontSizePx * 0.5f).coerceAtLeast(8f)
+                val rubyPaint = paintFor(
+                    fontKey, fontFilePath, rubySize,
+                    bold = false, italic = false, monospace = false,
+                    colorInt = baseTextColor, underline = false, strikethrough = false
+                )
+                val rw = rubyPaint.measureText(sp.rubyText)
+                val rx = x0 + ((x1 - x0) - rw) / 2f
+                val ry = item.baseline - item.fontSizePx * 0.92f
+                canvas.drawText(sp.rubyText, rx, ry, rubyPaint)
+            }
+            if (sp.emphasisDot) {
+                shapePaint.color = baseTextColor
+                shapePaint.style = Paint.Style.FILL
+                val dotRadius = (item.fontSizePx * 0.085f).coerceAtLeast(1.8f)
+                var ci = s
+                while (ci < e) {
+                    val cp = text.codePointAt(ci)
+                    val cc = Character.charCount(cp)
+                    if (!Character.isWhitespace(cp)) {
+                        val cx0 = item.charPositions[ci]
+                        val cx1 = if (ci + cc < item.charPositions.size) item.charPositions[ci + cc] else (cx0 + item.fontSizePx)
+                        canvas.drawCircle((cx0 + cx1) / 2f, item.baseline + item.fontSizePx * 0.24f, dotRadius, shapePaint)
+                    }
+                    ci += cc
+                }
+            }
+        }
     }
 }
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireadingpagerendererkt"></a>
-## 30. `app/src/main/java/com/yuedu/reader/ui/reading/PageRenderer.kt`
+## 31. `app/src/main/java/com/yuedu/reader/ui/reading/PageRenderer.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.reading
@@ -13768,7 +14714,7 @@ private fun PageSpreadRow(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireadingselectiongeometrykt"></a>
-## 31. `app/src/main/java/com/yuedu/reader/ui/reading/SelectionGeometry.kt`
+## 32. `app/src/main/java/com/yuedu/reader/ui/reading/SelectionGeometry.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.reading
@@ -13892,7 +14838,7 @@ internal fun hitTestCodePoint(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuiscreenslibraryanddetailscreenskt"></a>
-## 32. `app/src/main/java/com/yuedu/reader/ui/screens/LibraryAndDetailScreens.kt`
+## 33. `app/src/main/java/com/yuedu/reader/ui/screens/LibraryAndDetailScreens.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.screens
@@ -14389,7 +15335,7 @@ fun BookDetailScreen(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuiscreensreadingandnotesscreenskt"></a>
-## 33. `app/src/main/java/com/yuedu/reader/ui/screens/ReadingAndNotesScreens.kt`
+## 34. `app/src/main/java/com/yuedu/reader/ui/screens/ReadingAndNotesScreens.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.screens
@@ -15037,7 +15983,7 @@ fun NoteEditScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Mod
 ```
 
 <a id="appsrcmainjavacomyuedureaderuiscreenssettingsandsyncscreenskt"></a>
-## 34. `app/src/main/java/com/yuedu/reader/ui/screens/SettingsAndSyncScreens.kt`
+## 35. `app/src/main/java/com/yuedu/reader/ui/screens/SettingsAndSyncScreens.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.screens
@@ -15401,7 +16347,7 @@ fun FontsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Modifi
 ```
 
 <a id="appsrcmainjavacomyuedureaderuithememotionkt"></a>
-## 35. `app/src/main/java/com/yuedu/reader/ui/theme/Motion.kt`
+## 36. `app/src/main/java/com/yuedu/reader/ui/theme/Motion.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.theme
@@ -15457,7 +16403,7 @@ val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { nu
 ```
 
 <a id="appsrcmainjavacomyuedureaderuithemethemekt"></a>
-## 36. `app/src/main/java/com/yuedu/reader/ui/theme/Theme.kt`
+## 37. `app/src/main/java/com/yuedu/reader/ui/theme/Theme.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.theme
@@ -15612,7 +16558,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresvaluesstringsxml"></a>
-## 37. `app/src/main/res/values/strings.xml`
+## 38. `app/src/main/res/values/strings.xml`
 
 ```xml
 <resources>
@@ -15739,8 +16685,6 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
     <string name="reader_line_height">行距 %1$.1f</string>
     <string name="reader_horizontal_pages">水平翻页</string>
     <string name="reader_vertical_scroll">竖直滚动</string>
-    <string name="reader_use_book_styles">使用原书排版</string>
-    <string name="reader_use_book_styles_desc">保留书籍自带字体大小、颜色、边距与装饰样式</string>
     <string name="thought_optional">补充说明（可不填）</string>
     <string name="write_thought">写下补充说明</string>
     <string name="cancel">取消</string>
@@ -15818,7 +16762,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresvaluesthemesxml"></a>
-## 38. `app/src/main/res/values/themes.xml`
+## 39. `app/src/main/res/values/themes.xml`
 
 ```xml
 <resources>
@@ -15827,7 +16771,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresvaluesnightthemesxml"></a>
-## 39. `app/src/main/res/values-night/themes.xml`
+## 40. `app/src/main/res/values-night/themes.xml`
 
 ```xml
 <resources>
@@ -15839,7 +16783,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresxmlbackuprulesxml"></a>
-## 40. `app/src/main/res/xml/backup_rules.xml`
+## 41. `app/src/main/res/xml/backup_rules.xml`
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -15851,7 +16795,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresxmldataextractionrulesxml"></a>
-## 41. `app/src/main/res/xml/data_extraction_rules.xml`
+## 42. `app/src/main/res/xml/data_extraction_rules.xml`
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -15870,7 +16814,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrctestjavacomyuedureaderenginerealreaderenginetestkt"></a>
-## 42. `app/src/test/java/com/yuedu/reader/engine/RealReaderEngineTest.kt`
+## 43. `app/src/test/java/com/yuedu/reader/engine/RealReaderEngineTest.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -16423,7 +17367,7 @@ class RealReaderEngineTest {
         assertEquals(listOf("sub.css"), sheet.imports)
         assertTrue("Print-only rule should be skipped", sheet.rules.none { r -> r.declarations.any { it.value.equals("#00ff00", true) } })
         assertTrue("Unsupported :hover selector should be dropped", sheet.rules.none { r -> r.declarations.any { it.value.equals("#ff0000", true) } })
-        assertTrue("Unsupported ::first-line selector should be dropped", sheet.rules.none { r -> r.declarations.any { it.property == "font-weight" } })
+        assertTrue("Unsupported ::first-line selector should be dropped", sheet.rules.none { r -> r.declarations.any { it.key == "font-weight" } })
         assertTrue("Valid rule should be preserved", sheet.rules.any { r -> r.declarations.any { it.value == "#123456" } })
     }
 
@@ -16535,11 +17479,59 @@ class RealReaderEngineTest {
         }
         return file
     }
+
+    @Test
+    fun stylePolicyNormalizesAndCompressesFontScales() {
+        assertEquals(0.75f, StylePolicy.displayScale(0.5f, 1.0f), 0.001f)
+        assertEquals(1.2f, StylePolicy.displayScale(1.2f, 1.0f), 0.001f)
+        assertEquals(1.4125f, StylePolicy.displayScale(1.45f, 1.0f), 0.001f)
+        assertEquals(1.55f, StylePolicy.displayScale(2.0f, 1.0f), 0.001f)
+        assertEquals(1.6f, StylePolicy.displayScale(2.8f, 1.0f), 0.001f)
+        assertEquals(1.0f, StylePolicy.displayScale(0.8f, 0.8f), 0.001f)
+    }
+
+    @Test
+    fun stylePolicyNearBlackAndMarginClamps() {
+        assertTrue(StylePolicy.isNearBlack(0xFF000000L))
+        assertTrue(StylePolicy.isNearBlack(0xFF333333L))
+        assertFalse(StylePolicy.isNearBlack(0xFF0B57D0L))
+        val (l, r) = StylePolicy.clampHorizontalMargins(120f, 120f, 400f)
+        assertEquals(100f, l + r, 0.01f)
+        val v = StylePolicy.clampVerticalMargin(200f, 16f, 600f)
+        assertEquals(32f, v, 0.01f)
+    }
+
+    @Test
+    fun darkThemeAdaptsLightBackgroundInsteadOfDroppingIt() {
+        val adaptedBg = ReaderPalette.DARK.adaptBackgroundForTheme(0xFFF5F5F5L)
+        val bgAlpha = (adaptedBg ushr 24) and 0xFFL
+        assertTrue("Adapted background must remain visible in dark theme", bgAlpha >= 0xE0L)
+        val fg = ReaderPalette.DARK.resolve(InkColor.Book(0xFF111111L, on = 0xFFF5F5F5L), isForeground = true)
+        val contrast = ReaderPalette.contrastRatio(
+            ReaderPalette.relativeLuminance(fg.toLong() and 0xFFFFFFFFL),
+            ReaderPalette.relativeLuminance(adaptedBg)
+        )
+        assertTrue("Dark theme fg/bg contrast should be >= 4.5, got $contrast", contrast >= 4.5)
+    }
+
+    @Test
+    fun inlineFontSizeIsNotDoubleMultiplied() {
+        val xhtml = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><body>
+<p style="font-size:1.25em"><b>粗体字</b></p>
+</body></html>"""
+        val parsed = ChapterXhtmlParser.parse(xhtml, CssStylesheet(), 0) { null }
+        val p = parsed.blocks.first() as EpubBlock.Paragraph
+        assertEquals(1.25f, p.style.fontSizeScale, 0.01f)
+        val boldSpan = p.spans.firstOrNull { it.bold }
+        assertNotNull(boldSpan)
+        assertEquals(1.0f, boldSpan!!.fontScale, 0.01f)
+    }
 }
 ```
 
 <a id="appsrctestjavacomyuedureaderenginesyncmergeandstoretestkt"></a>
-## 43. `app/src/test/java/com/yuedu/reader/engine/SyncMergeAndStoreTest.kt`
+## 44. `app/src/test/java/com/yuedu/reader/engine/SyncMergeAndStoreTest.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -16688,7 +17680,7 @@ class SyncMergeAndStoreTest {
 ```
 
 <a id="appsrctestjavacomyuedureaderenginewebdavsyncenginetestkt"></a>
-## 44. `app/src/test/java/com/yuedu/reader/engine/WebDavSyncEngineTest.kt`
+## 45. `app/src/test/java/com/yuedu/reader/engine/WebDavSyncEngineTest.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -16839,7 +17831,7 @@ class WebDavSyncEngineTest {
 ```
 
 <a id="buildgradlekts"></a>
-## 45. `build.gradle.kts`
+## 46. `build.gradle.kts`
 
 ```kotlin
 plugins {
@@ -16849,7 +17841,7 @@ plugins {
 ```
 
 <a id="gradlelibsversionstoml"></a>
-## 46. `gradle/libs.versions.toml`
+## 47. `gradle/libs.versions.toml`
 
 ```toml
 [versions]
@@ -16924,7 +17916,7 @@ hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ```
 
 <a id="gradleproperties"></a>
-## 47. `gradle.properties`
+## 48. `gradle.properties`
 
 ```properties
 org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
@@ -16934,7 +17926,7 @@ android.nonTransitiveRClass=true
 ```
 
 <a id="settingsgradlekts"></a>
-## 48. `settings.gradle.kts`
+## 49. `settings.gradle.kts`
 
 ```kotlin
 pluginManagement {
