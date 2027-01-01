@@ -15,6 +15,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashDiagnostics.install(application)
+        CrashDiagnostics.logEvent(application, "activity.on_create")
         enableEdgeToEdge()
         setContent {
             YueduApp(vm = viewModel)
@@ -22,7 +23,13 @@ class MainActivity : ComponentActivity() {
         CrashDiagnostics.showPreviousCrashIfPresent(this)
     }
 
+    override fun onResume() {
+        super.onResume()
+        CrashDiagnostics.logEvent(application, "activity.on_resume")
+    }
+
     override fun onStop() {
+        CrashDiagnostics.logEvent(application, "activity.on_stop")
         viewModel.onAppBackgrounded()
         super.onStop()
     }
@@ -30,12 +37,16 @@ class MainActivity : ComponentActivity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         return when (keyCode) {
             KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                if (viewModel.handleVolumeKeyPage(isNext = true)) true
-                else super.onKeyDown(keyCode, event)
+                if (viewModel.handleVolumeKeyPage(isNext = true)) {
+                    CrashDiagnostics.logEvent(application, "reader.page_next_volume_key")
+                    true
+                } else super.onKeyDown(keyCode, event)
             }
             KeyEvent.KEYCODE_VOLUME_UP -> {
-                if (viewModel.handleVolumeKeyPage(isNext = false)) true
-                else super.onKeyDown(keyCode, event)
+                if (viewModel.handleVolumeKeyPage(isNext = false)) {
+                    CrashDiagnostics.logEvent(application, "reader.page_previous_volume_key")
+                    true
+                } else super.onKeyDown(keyCode, event)
             }
             else -> super.onKeyDown(keyCode, event)
         }
