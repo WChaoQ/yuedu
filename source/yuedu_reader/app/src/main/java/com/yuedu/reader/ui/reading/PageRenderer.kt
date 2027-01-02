@@ -282,7 +282,10 @@ fun ReaderPageView(
             ) {
                 LazyColumn(
                     state = listState,
-                    userScrollEnabled = selection == null && !controlsVisible,
+                    userScrollEnabled = isReaderUserScrollEnabled(
+                        hasSelection = selection != null,
+                        controlsVisible = controlsVisible
+                    ),
                     modifier = Modifier
                         .fillMaxHeight()
                         .widthIn(max = outerColumnWidthDp.dp)
@@ -643,7 +646,11 @@ fun ReaderPageView(
                         if (slot != null) "${slot.pageKey.chapterIndex}-${slot.pageKey.pageIndex}-${slot.pageKey.layoutRevision}"
                         else "empty-$idx"
                     },
-                    userScrollEnabled = !isDraggingHandle && !controlsVisible && selection == null,
+                    userScrollEnabled = isReaderUserScrollEnabled(
+                        hasSelection = selection != null,
+                        controlsVisible = controlsVisible,
+                        isDraggingSelectionHandle = isDraggingHandle
+                    ),
                     beyondViewportPageCount = 1,
                     modifier = Modifier.fillMaxSize()
                 ) { slotIdx ->
