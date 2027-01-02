@@ -1,9 +1,9 @@
 # Yuedu Reader — 完整工程源代码
 
 - 工程目录：`source/yuedu_reader`
-- Git commit：`78890f77e8d15ed11296fa5bc292cbe931e066ff`
-- 生成时间：2027-01-01 10:44:04 UTC
-- 文件数量：57
+- Git commit：`fbc15a6ab779fd24a643b49949528058efa85e8f`
+- 生成时间：2027-01-02 17:43:32 UTC
+- 文件数量：68
 
 > 本文由 GitHub Actions 根据 source/yuedu_reader 当前提交的源码生成。
 > 已排除构建产物、缓存、二进制资源及本地密钥配置。
@@ -13,18 +13,16 @@
 - [`app/build.gradle.kts`](#appbuildgradlekts)
 - [`app/proguard-rules.pro`](#appproguardrulespro)
 - [`app/src/main/AndroidManifest.xml`](#appsrcmainandroidmanifestxml)
+- [`app/src/main/assets/licenses/SourceHanSerif-OFL.txt`](#appsrcmainassetslicensessourcehanserifofltxt)
 - [`app/src/main/baseline-prof.txt`](#appsrcmainbaselineproftxt)
+- [`app/src/main/java/com/yuedu/reader/CrashDiagnostics.kt`](#appsrcmainjavacomyuedureadercrashdiagnosticskt)
 - [`app/src/main/java/com/yuedu/reader/MainActivity.kt`](#appsrcmainjavacomyuedureadermainactivitykt)
 - [`app/src/main/java/com/yuedu/reader/data/CredentialStore.kt`](#appsrcmainjavacomyuedureaderdatacredentialstorekt)
 - [`app/src/main/java/com/yuedu/reader/data/LocalStore.kt`](#appsrcmainjavacomyuedureaderdatalocalstorekt)
 - [`app/src/main/java/com/yuedu/reader/data/Models.kt`](#appsrcmainjavacomyuedureaderdatamodelskt)
 - [`app/src/main/java/com/yuedu/reader/data/ReaderOptions.kt`](#appsrcmainjavacomyuedureaderdatareaderoptionskt)
 - [`app/src/main/java/com/yuedu/reader/data/ReaderRepository.kt`](#appsrcmainjavacomyuedureaderdatareaderrepositorykt)
-- [`app/src/main/java/com/yuedu/reader/data/ReaderSettingsDataStore.kt`](#appsrcmainjavacomyuedureaderdatareadersettingsdatastorekt)
-- [`app/src/main/java/com/yuedu/reader/data/SyncWorker.kt`](#appsrcmainjavacomyuedureaderdatasyncworkerkt)
-- [`app/src/main/java/com/yuedu/reader/data/db/YueduDao.kt`](#appsrcmainjavacomyuedureaderdatadbyuedudaokt)
-- [`app/src/main/java/com/yuedu/reader/data/db/YueduDatabase.kt`](#appsrcmainjavacomyuedureaderdatadbyuedudatabasekt)
-- [`app/src/main/java/com/yuedu/reader/data/db/YueduEntities.kt`](#appsrcmainjavacomyuedureaderdatadbyueduentitieskt)
+- [`app/src/main/java/com/yuedu/reader/engine/ChapterLayoutCache.kt`](#appsrcmainjavacomyuedureaderenginechapterlayoutcachekt)
 - [`app/src/main/java/com/yuedu/reader/engine/ChineseTextLayout.kt`](#appsrcmainjavacomyuedureaderenginechinesetextlayoutkt)
 - [`app/src/main/java/com/yuedu/reader/engine/CodePointIndex.kt`](#appsrcmainjavacomyuedureaderenginecodepointindexkt)
 - [`app/src/main/java/com/yuedu/reader/engine/CssSubsetParser.kt`](#appsrcmainjavacomyuedureaderenginecsssubsetparserkt)
@@ -36,9 +34,12 @@
 - [`app/src/main/java/com/yuedu/reader/engine/NativeEngines.kt`](#appsrcmainjavacomyuedureaderenginenativeengineskt)
 - [`app/src/main/java/com/yuedu/reader/engine/ReaderEngine.kt`](#appsrcmainjavacomyuedureaderenginereaderenginekt)
 - [`app/src/main/java/com/yuedu/reader/engine/ReaderPalette.kt`](#appsrcmainjavacomyuedureaderenginereaderpalettekt)
+- [`app/src/main/java/com/yuedu/reader/engine/ReadingLocatorResolver.kt`](#appsrcmainjavacomyuedureaderenginereadinglocatorresolverkt)
+- [`app/src/main/java/com/yuedu/reader/engine/ReadingProgressIndex.kt`](#appsrcmainjavacomyuedureaderenginereadingprogressindexkt)
 - [`app/src/main/java/com/yuedu/reader/engine/RealReaderEngine.kt`](#appsrcmainjavacomyuedureaderenginerealreaderenginekt)
 - [`app/src/main/java/com/yuedu/reader/engine/StylePolicy.kt`](#appsrcmainjavacomyuedureaderenginestylepolicykt)
 - [`app/src/main/java/com/yuedu/reader/engine/SyncMergeEngine.kt`](#appsrcmainjavacomyuedureaderenginesyncmergeenginekt)
+- [`app/src/main/java/com/yuedu/reader/engine/TypefaceFactory.kt`](#appsrcmainjavacomyuedureaderenginetypefacefactorykt)
 - [`app/src/main/java/com/yuedu/reader/ui/ReaderActions.kt`](#appsrcmainjavacomyuedureaderuireaderactionskt)
 - [`app/src/main/java/com/yuedu/reader/ui/ReaderUiState.kt`](#appsrcmainjavacomyuedureaderuireaderuistatekt)
 - [`app/src/main/java/com/yuedu/reader/ui/ReaderViewModel.kt`](#appsrcmainjavacomyuedureaderuireaderviewmodelkt)
@@ -48,21 +49,31 @@
 - [`app/src/main/java/com/yuedu/reader/ui/reading/DisplayListPainter.kt`](#appsrcmainjavacomyuedureaderuireadingdisplaylistpainterkt)
 - [`app/src/main/java/com/yuedu/reader/ui/reading/HorizontalPagerBookView.kt`](#appsrcmainjavacomyuedureaderuireadinghorizontalpagerbookviewkt)
 - [`app/src/main/java/com/yuedu/reader/ui/reading/PageRenderer.kt`](#appsrcmainjavacomyuedureaderuireadingpagerendererkt)
+- [`app/src/main/java/com/yuedu/reader/ui/reading/ReaderInteractionPolicy.kt`](#appsrcmainjavacomyuedureaderuireadingreaderinteractionpolicykt)
 - [`app/src/main/java/com/yuedu/reader/ui/reading/SelectionGeometry.kt`](#appsrcmainjavacomyuedureaderuireadingselectiongeometrykt)
 - [`app/src/main/java/com/yuedu/reader/ui/screens/LibraryAndDetailScreens.kt`](#appsrcmainjavacomyuedureaderuiscreenslibraryanddetailscreenskt)
 - [`app/src/main/java/com/yuedu/reader/ui/screens/ReadingAndNotesScreens.kt`](#appsrcmainjavacomyuedureaderuiscreensreadingandnotesscreenskt)
 - [`app/src/main/java/com/yuedu/reader/ui/screens/SettingsAndSyncScreens.kt`](#appsrcmainjavacomyuedureaderuiscreenssettingsandsyncscreenskt)
 - [`app/src/main/java/com/yuedu/reader/ui/theme/Motion.kt`](#appsrcmainjavacomyuedureaderuithememotionkt)
 - [`app/src/main/java/com/yuedu/reader/ui/theme/Theme.kt`](#appsrcmainjavacomyuedureaderuithemethemekt)
+- [`app/src/main/res/drawable/ic_app_icon.xml`](#appsrcmainresdrawableicappiconxml)
+- [`app/src/main/res/drawable/ic_launcher_background.xml`](#appsrcmainresdrawableiclauncherbackgroundxml)
+- [`app/src/main/res/drawable/ic_launcher_foreground.xml`](#appsrcmainresdrawableiclauncherforegroundxml)
+- [`app/src/main/res/drawable/ic_launcher_monochrome.xml`](#appsrcmainresdrawableiclaunchermonochromexml)
+- [`app/src/main/res/mipmap/ic_launcher.xml`](#appsrcmainresmipmapiclauncherxml)
+- [`app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`](#appsrcmainresmipmapanydpiv26iclauncherxml)
 - [`app/src/main/res/values/strings.xml`](#appsrcmainresvaluesstringsxml)
 - [`app/src/main/res/values/themes.xml`](#appsrcmainresvaluesthemesxml)
 - [`app/src/main/res/values-night/themes.xml`](#appsrcmainresvaluesnightthemesxml)
 - [`app/src/main/res/xml/backup_rules.xml`](#appsrcmainresxmlbackuprulesxml)
 - [`app/src/main/res/xml/data_extraction_rules.xml`](#appsrcmainresxmldataextractionrulesxml)
 - [`app/src/main/res/xml/network_security_config.xml`](#appsrcmainresxmlnetworksecurityconfigxml)
+- [`app/src/test/java/com/yuedu/reader/engine/ChapterLayoutCacheTest.kt`](#appsrctestjavacomyuedureaderenginechapterlayoutcachetestkt)
+- [`app/src/test/java/com/yuedu/reader/engine/ReadingLocatorResolverTest.kt`](#appsrctestjavacomyuedureaderenginereadinglocatorresolvertestkt)
 - [`app/src/test/java/com/yuedu/reader/engine/RealReaderEngineTest.kt`](#appsrctestjavacomyuedureaderenginerealreaderenginetestkt)
 - [`app/src/test/java/com/yuedu/reader/engine/SyncMergeAndStoreTest.kt`](#appsrctestjavacomyuedureaderenginesyncmergeandstoretestkt)
 - [`app/src/test/java/com/yuedu/reader/engine/WebDavSyncEngineTest.kt`](#appsrctestjavacomyuedureaderenginewebdavsyncenginetestkt)
+- [`app/src/test/java/com/yuedu/reader/ui/reading/ReaderInteractionPolicyTest.kt`](#appsrctestjavacomyuedureaderuireadingreaderinteractionpolicytestkt)
 - [`build.gradle.kts`](#buildgradlekts)
 - [`gradle/libs.versions.toml`](#gradlelibsversionstoml)
 - [`gradle.properties`](#gradleproperties)
@@ -79,15 +90,17 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.ksp)
 }
 
 val keystorePropsFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties().apply {
-    if (keystorePropsFile.exists()) {
+    if (keystorePropsFile.isFile) {
         keystorePropsFile.inputStream().use(::load)
     }
 }
+
+val storePath = keystoreProps.getProperty("storeFile")
+    ?: System.getenv("YUEDU_KEYSTORE_FILE")
 
 android {
     namespace = "com.yuedu.reader"
@@ -102,13 +115,15 @@ android {
     }
 
     signingConfigs {
-        val storePath = keystoreProps.getProperty("storeFile") ?: System.getenv("YUEDU_KEYSTORE_FILE")
-        if (!storePath.isNullOrBlank() && file(storePath).exists()) {
+        if (!storePath.isNullOrBlank() && file(storePath).isFile) {
             create("release") {
                 storeFile = file(storePath)
-                storePassword = keystoreProps.getProperty("storePassword") ?: System.getenv("YUEDU_KEYSTORE_PASSWORD")
-                keyAlias = keystoreProps.getProperty("keyAlias") ?: System.getenv("YUEDU_KEY_ALIAS")
-                keyPassword = keystoreProps.getProperty("keyPassword") ?: System.getenv("YUEDU_KEY_PASSWORD")
+                storePassword = keystoreProps.getProperty("storePassword")
+                    ?: System.getenv("YUEDU_KEYSTORE_PASSWORD")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                    ?: System.getenv("YUEDU_KEY_ALIAS")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+                    ?: System.getenv("YUEDU_KEY_PASSWORD")
             }
         }
     }
@@ -162,11 +177,6 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
-    implementation(libs.androidx.work.runtime.ktx)
-    implementation(libs.androidx.datastore.preferences)
-    implementation(libs.androidx.room3.runtime)
-    implementation(libs.androidx.sqlite.bundled)
-    ksp(libs.androidx.room3.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
     testImplementation(libs.okhttp.mockwebserver)
@@ -217,7 +227,9 @@ dependencies {
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.YueduReader"
         android:enableOnBackInvokedCallback="true">
@@ -236,8 +248,110 @@ dependencies {
 </manifest>
 ```
 
+<a id="appsrcmainassetslicensessourcehanserifofltxt"></a>
+## 4. `app/src/main/assets/licenses/SourceHanSerif-OFL.txt`
+
+```txt
+Copyright 2017-2022 Adobe (http://www.adobe.com/), with Reserved Font
+Name 'Source'. Source is a trademark of Adobe in the United States
+and/or other countries.
+
+This Font Software is licensed under the SIL Open Font License,
+Version 1.1.
+
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font
+creation efforts of academic and linguistic communities, and to
+provide a free and open framework in which fonts may be shared and
+improved in partnership with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply to
+any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software
+components as distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to,
+deleting, or substituting -- in part or in whole -- any of the
+components of the Original Version, by changing formats or by porting
+the Font Software to a new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed,
+modify, redistribute, and sell modified and unmodified copies of the
+Font Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components, in
+Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the
+corresponding Copyright Holder. This restriction only applies to the
+primary font name as presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created using
+the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
+
 <a id="appsrcmainbaselineproftxt"></a>
-## 4. `app/src/main/baseline-prof.txt`
+## 5. `app/src/main/baseline-prof.txt`
 
 ```txt
 # Baseline Profile rules for Yuedu Reader hot paths:
@@ -249,8 +363,227 @@ HSPLcom/yuedu/reader/ui/reading/DisplayListPainter;->drawFragment(Landroid/graph
 HSPLcom/yuedu/reader/engine/ReaderPalette;->resolve(Lcom/yuedu/reader/engine/InkColor;Z)I
 ```
 
+<a id="appsrcmainjavacomyuedureadercrashdiagnosticskt"></a>
+## 6. `app/src/main/java/com/yuedu/reader/CrashDiagnostics.kt`
+
+```kotlin
+package com.yuedu.reader
+
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
+import android.app.AlertDialog
+import android.app.Application
+import android.content.Intent
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Local-only diagnostics. All files are stored in app-private storage.
+ * No network requests or automatic uploads are performed.
+ */
+object CrashDiagnostics {
+    private const val DIRECTORY = "crash-diagnostics"
+    private const val CRASH_FILE = "latest-crash.txt"
+    private const val EXIT_FILE = "latest-exit.txt"
+    private const val EVENTS_FILE = "events.log"
+    private const val MAX_EVENT_LOG_BYTES = 64 * 1024
+    private const val SAMPLE_INTERVAL_MS = 30_000L
+
+    @Volatile private var installed = false
+    private val lock = Any()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun directory(application: Application): File =
+        File(application.filesDir, DIRECTORY).apply { mkdirs() }
+
+    private fun crashFile(application: Application) = File(directory(application), CRASH_FILE)
+    private fun exitFile(application: Application) = File(directory(application), EXIT_FILE)
+    private fun eventsFile(application: Application) = File(directory(application), EVENTS_FILE)
+
+    private fun timestamp(): String =
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US).format(Date())
+
+    /** Record only an event label; do not pass book names, paths, or book content. */
+    fun logEvent(application: Application, event: String) {
+        runCatching {
+            val safeEvent = event.replace(Regex("[^A-Za-z0-9_.:-]"), "_").take(100)
+            synchronized(lock) {
+                val file = eventsFile(application)
+                file.appendText("${timestamp()} | ${safeEvent}\n")
+                if (file.length() > MAX_EVENT_LOG_BYTES) {
+                    val lines = file.readLines().takeLast(400)
+                    file.writeText(lines.joinToString(separator = "\n", postfix = "\n"))
+                }
+            }
+        }
+    }
+
+    @Synchronized
+    fun install(application: Application) {
+        if (installed) return
+        installed = true
+
+        capturePreviousProcessExit(application)
+        logEvent(application, "process.started")
+
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                val runtime = Runtime.getRuntime()
+                val used = runtime.totalMemory() - runtime.freeMemory()
+                val writer = StringWriter()
+                PrintWriter(writer).use { throwable.printStackTrace(it) }
+                val report = buildString {
+                    appendLine("Yuedu Reader Java/Kotlin crash report")
+                    appendLine("Time: ${timestamp()}")
+                    appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+                    appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+                    appendLine("Process ID: ${Process.myPid()}")
+                    appendLine("Thread: ${thread.name} (id=${thread.id})")
+                    appendLine("Memory used: ${used / (1024 * 1024)} MiB")
+                    appendLine("Heap allocated: ${runtime.totalMemory() / (1024 * 1024)} MiB")
+                    appendLine("Heap max: ${runtime.maxMemory() / (1024 * 1024)} MiB")
+                    appendLine()
+                    appendLine("Stack trace:")
+                    append(writer.toString())
+                }
+                crashFile(application).writeText(report)
+                logEvent(application, "crash.uncaught_exception")
+            }
+            // Preserve Android's original crash handling after writing the local report.
+            if (previous != null) previous.uncaughtException(thread, throwable)
+            else {
+                Process.killProcess(Process.myPid())
+                kotlin.system.exitProcess(10)
+            }
+        }
+
+        startMemorySampler(application)
+    }
+
+    private fun startMemorySampler(application: Application) {
+        val sample = object : Runnable {
+            override fun run() {
+                runCatching {
+                    val runtime = Runtime.getRuntime()
+                    val used = runtime.totalMemory() - runtime.freeMemory()
+                    logEvent(
+                        application,
+                        "memory.heap_used_${used / (1024 * 1024)}MiB_heap_max_${runtime.maxMemory() / (1024 * 1024)}MiB"
+                    )
+                }
+                mainHandler.postDelayed(this, SAMPLE_INTERVAL_MS)
+            }
+        }
+        mainHandler.postDelayed(sample, SAMPLE_INTERVAL_MS)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun capturePreviousProcessExit(application: Application) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        runCatching {
+            val manager = application.getSystemService(ActivityManager::class.java) ?: return
+            val exits = manager.getHistoricalProcessExitReasons(application.packageName, 0, 8)
+            val relevant = exits.firstOrNull() ?: return
+            if (relevant.reason == ApplicationExitInfo.REASON_EXIT_SELF ||
+                relevant.reason == ApplicationExitInfo.REASON_USER_REQUESTED ||
+                relevant.reason == ApplicationExitInfo.REASON_USER_STOPPED
+            ) return
+
+            val reasonName = when (relevant.reason) {
+                ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY (system low-memory kill)"
+                ApplicationExitInfo.REASON_CRASH -> "CRASH (Java crash)"
+                ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE (native crash)"
+                ApplicationExitInfo.REASON_ANR -> "ANR (application not responding)"
+                ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE_USAGE"
+                ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INITIALIZATION_FAILURE"
+                ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "DEPENDENCY_DIED"
+                ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
+                else -> "OTHER (reason code=${relevant.reason})"
+            }
+            val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US)
+                .format(Date(relevant.timestamp))
+            val runtime = Runtime.getRuntime()
+            val report = buildString {
+                appendLine("Yuedu Reader process exit report")
+                appendLine("Previous process exit time: $time")
+                appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+                appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+                appendLine("Exit type: $reasonName")
+                appendLine("Reason code: ${relevant.reason}")
+                appendLine("Status: ${relevant.status}")
+                appendLine("Importance: ${relevant.importance}")
+                appendLine("Description: ${relevant.description ?: "(none)"}")
+                appendLine("Process: ${relevant.processName}")
+                appendLine("PSS: ${relevant.pss} KiB")
+                appendLine("RSS: ${relevant.rss} KiB")
+                appendLine("Current heap max: ${runtime.maxMemory() / (1024 * 1024)} MiB")
+                appendLine()
+                appendLine("Android historical process-exit metadata; this does not necessarily contain a Java stack trace.")
+            }
+            exitFile(application).writeText(report)
+            logEvent(application, "previous_process_exit.${relevant.reason}")
+        }
+    }
+
+    fun showPreviousCrashIfPresent(activity: MainActivity) {
+        val app = activity.application
+        val crash = crashFile(app)
+        val exit = exitFile(app)
+        val events = eventsFile(app)
+        if (!crash.isFile && !exit.isFile) return
+
+        activity.window.decorView.post {
+            if (activity.isFinishing || activity.isDestroyed) return@post
+            AlertDialog.Builder(activity)
+                .setTitle("检测到上次阅读器异常退出")
+                .setMessage("本地已保存诊断报告和阅读前后的事件/内存记录。日志不会自动上传；你可以主动分享给开发者。")
+                .setPositiveButton("分享诊断日志") { _, _ -> share(activity, crash, exit, events) }
+                .setNegativeButton("稍后") { _, _ -> }
+                .setNeutralButton("删除日志") { _, _ ->
+                    crash.delete()
+                    exit.delete()
+                    events.delete()
+                }
+                .show()
+        }
+    }
+
+    private fun share(activity: MainActivity, crash: File, exit: File, events: File) {
+        val text = buildString {
+            if (crash.isFile) {
+                appendLine("========== JAVA/KOTLIN CRASH ==========")
+                appendLine(runCatching { crash.readText() }.getOrElse { "Unable to read crash report: $it" })
+            }
+            if (exit.isFile) {
+                appendLine("\n========== ANDROID PROCESS EXIT ==========")
+                appendLine(runCatching { exit.readText() }.getOrElse { "Unable to read exit report: $it" })
+            }
+            if (events.isFile) {
+                appendLine("\n========== RECENT LOCAL EVENTS ==========")
+                appendLine(runCatching { events.readText() }.getOrElse { "Unable to read event log: $it" })
+            }
+        }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Yuedu Reader local crash diagnostics")
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        activity.startActivity(Intent.createChooser(intent, "分享本地诊断日志"))
+    }
+}
+```
+
 <a id="appsrcmainjavacomyuedureadermainactivitykt"></a>
-## 5. `app/src/main/java/com/yuedu/reader/MainActivity.kt`
+## 7. `app/src/main/java/com/yuedu/reader/MainActivity.kt`
 
 ```kotlin
 package com.yuedu.reader
@@ -269,13 +602,22 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashDiagnostics.install(application)
+        CrashDiagnostics.logEvent(application, "activity.on_create")
         enableEdgeToEdge()
         setContent {
             YueduApp(vm = viewModel)
         }
+        CrashDiagnostics.showPreviousCrashIfPresent(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        CrashDiagnostics.logEvent(application, "activity.on_resume")
     }
 
     override fun onStop() {
+        CrashDiagnostics.logEvent(application, "activity.on_stop")
         viewModel.onAppBackgrounded()
         super.onStop()
     }
@@ -283,12 +625,16 @@ class MainActivity : ComponentActivity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         return when (keyCode) {
             KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                if (viewModel.handleVolumeKeyPage(isNext = true)) true
-                else super.onKeyDown(keyCode, event)
+                if (viewModel.handleVolumeKeyPage(isNext = true)) {
+                    CrashDiagnostics.logEvent(application, "reader.page_next_volume_key")
+                    true
+                } else super.onKeyDown(keyCode, event)
             }
             KeyEvent.KEYCODE_VOLUME_UP -> {
-                if (viewModel.handleVolumeKeyPage(isNext = false)) true
-                else super.onKeyDown(keyCode, event)
+                if (viewModel.handleVolumeKeyPage(isNext = false)) {
+                    CrashDiagnostics.logEvent(application, "reader.page_previous_volume_key")
+                    true
+                } else super.onKeyDown(keyCode, event)
             }
             else -> super.onKeyDown(keyCode, event)
         }
@@ -297,7 +643,7 @@ class MainActivity : ComponentActivity() {
 ```
 
 <a id="appsrcmainjavacomyuedureaderdatacredentialstorekt"></a>
-## 6. `app/src/main/java/com/yuedu/reader/data/CredentialStore.kt`
+## 8. `app/src/main/java/com/yuedu/reader/data/CredentialStore.kt`
 
 ```kotlin
 package com.yuedu.reader.data
@@ -382,7 +728,7 @@ class CredentialStore(context: Context) {
 ```
 
 <a id="appsrcmainjavacomyuedureaderdatalocalstorekt"></a>
-## 7. `app/src/main/java/com/yuedu/reader/data/LocalStore.kt`
+## 9. `app/src/main/java/com/yuedu/reader/data/LocalStore.kt`
 
 ```kotlin
 package com.yuedu.reader.data
@@ -393,6 +739,7 @@ import com.yuedu.reader.engine.Locator
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -402,7 +749,8 @@ data class PersistedBookRecord(
     val sha256: String = "",
     val locator: Locator? = null,
     val addedAt: Long = 0L,
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    val progressUpdatedAt: Long = book.progressUpdatedAt
 )
 
 data class PersistedFontRecord(
@@ -416,12 +764,14 @@ data class PersistedAppState(
     val notes: List<ThoughtNote> = emptyList(),
     val deletedNoteIds: Set<String> = emptySet(),
     val deletedBookHashes: Map<String, Long> = emptyMap(),
+    val uploadedBookHashes: Set<String> = emptySet(),
+    val deletedRemoteBookHashes: Set<String> = emptySet(),
     val fonts: List<PersistedFontRecord> = emptyList(),
     val readerThemeIndex: Int = 0,
     val fontIndex: Int = 0,
-    val fontSizeSp: Int = 18,
-    val lineHeightRatio: Float = 1.9f,
-    val isVerticalScroll: Boolean = false,
+    val fontSizeSp: Int = ReaderOptions.FONT_SIZE_DEFAULT_SP,
+    val lineHeightRatio: Float = ReaderOptions.LINE_HEIGHT_DEFAULT,
+    val isVerticalScroll: Boolean = true,
     val translateToolIndex: Int = 0,
     val darkModeIndex: Int = 0,
     val switches: SwitchSettings = SwitchSettings(),
@@ -438,23 +788,31 @@ data class PersistedAppState(
 
 sealed interface StoreLoadResult {
     data object NoFile : StoreLoadResult
-    data class Success(val state: PersistedAppState, val migratedFromVersion: Int? = null) : StoreLoadResult
+    data class Success(
+        val state: PersistedAppState,
+        val migratedFromVersion: Int? = null,
+        val recoveredFromBackup: Boolean = false
+    ) : StoreLoadResult
     data class Corrupt(val reason: String, val backupPath: String?) : StoreLoadResult
     data class VersionTooNew(val foundVersion: Int, val supportedVersion: Int) : StoreLoadResult
 }
 
 /**
- * Crash-safe local persistence using [AtomicFile] with backup & read-only protection.
+ * Crash-safe local persistence using [AtomicFile] with backup recovery & serialized writes.
  *
  * Guarantees:
  * - Distinguishes "no file" (first launch) from "corrupt file" (read failure).
- * - On corrupt or newer-schema files, blocks writes so existing user data is never overwritten.
- * - Persists cloud-only books (nullable [PersistedBookRecord.filePath]), tombstones
- *   ([PersistedAppState.deletedNoteIds], [PersistedAppState.deletedBookHashes]), and timestamps.
- * - Migrates legacy v1 state files (integer note IDs -> UUID, path-hash book IDs -> SHA-256)
- *   while preserving a backup of the original file.
+ * - Attempts recovery from `yuedu_state.json.bak` before entering read-only mode.
+ * - Serializes concurrent saves with [writeLock] and a monotonic sequence number so stale
+ *   snapshots can never overwrite newer state.
+ * - Persists `baseContentHash` (local 3-way merge baseline), `progressUpdatedAt`, and
+ *   remote sync tracking sets (`uploadedBookHashes`, `deletedRemoteBookHashes`).
  */
 class LocalStore(private val context: Context) {
+    private val writeLock = Any()
+    private val nextSeq = AtomicLong(0L)
+    private var lastAppliedSeq = -1L
+
     private val storeFile: File
         get() = File(context.filesDir, "yuedu_state.json")
 
@@ -468,9 +826,19 @@ class LocalStore(private val context: Context) {
     var writeBlocked: Boolean = false
         private set
 
-    fun load(): StoreLoadResult {
+    fun nextWriteSeq(): Long = nextSeq.incrementAndGet()
+
+    fun load(): StoreLoadResult = synchronized(writeLock) {
         val file = storeFile
         if (!file.exists()) {
+            val bak = backupFile
+            if (bak.exists() && bak.length() > 0L) {
+                val bakParsed = tryLoadBackup(bak)
+                if (bakParsed != null) {
+                    writeBlocked = false
+                    return bakParsed
+                }
+            }
             writeBlocked = false
             return StoreLoadResult.NoFile
         }
@@ -478,12 +846,20 @@ class LocalStore(private val context: Context) {
             String(atomicFile.readFully(), Charsets.UTF_8)
         }.getOrElse { err ->
             val backupPath = backupCorruptFile(file)
+            tryLoadBackup(backupFile)?.let { recovered ->
+                writeBlocked = false
+                return recovered
+            }
             writeBlocked = true
             return StoreLoadResult.Corrupt(err.message ?: "无法读取状态文件", backupPath)
         }
         val parsed = parseStateJson(raw)
         if (parsed is StoreLoadResult.Corrupt) {
             val backupPath = backupCorruptFile(file)
+            tryLoadBackup(backupFile)?.let { recovered ->
+                writeBlocked = false
+                return recovered
+            }
             writeBlocked = true
             return parsed.copy(backupPath = backupPath)
         }
@@ -503,12 +879,22 @@ class LocalStore(private val context: Context) {
         return parsed
     }
 
+    private fun tryLoadBackup(bak: File): StoreLoadResult.Success? {
+        if (!bak.exists() || bak.length() == 0L) return null
+        val bakRaw = runCatching { bak.readText(Charsets.UTF_8) }.getOrNull() ?: return null
+        val bakParsed = parseStateJson(bakRaw)
+        return if (bakParsed is StoreLoadResult.Success) {
+            bakParsed.copy(recoveredFromBackup = true)
+        } else null
+    }
+
     /**
-     * Attempts to save [state] atomically. Returns `false` if writes are blocked due to
-     * a prior corrupt or newer-schema load failure.
+     * Attempts to save [state] atomically under [writeLock].
+     * Stale snapshots (with [seq] lower than the last applied sequence) are dropped cleanly.
      */
-    fun save(state: PersistedAppState): Boolean {
+    fun save(state: PersistedAppState, seq: Long = nextWriteSeq()): Boolean = synchronized(writeLock) {
         if (writeBlocked) return false
+        if (seq < lastAppliedSeq) return false
         val json = serializeStateJson(state.copy(schemaVersion = PersistedAppState.CURRENT_SCHEMA_VERSION))
         val target = atomicFile
         var stream: FileOutputStream? = null
@@ -519,6 +905,7 @@ class LocalStore(private val context: Context) {
             stream = target.startWrite()
             stream.write(json.toByteArray(Charsets.UTF_8))
             target.finishWrite(stream)
+            lastAppliedSeq = seq
             true
         } catch (_: Exception) {
             if (stream != null) target.failWrite(stream)
@@ -560,20 +947,27 @@ class LocalStore(private val context: Context) {
                         val nullablePath = rawPath.takeIf { it.isNotBlank() }
                         val status = runCatching { BookReadingStatus.valueOf(obj.optString("status")) }
                             .getOrDefault(BookReadingStatus.UNREAD)
+                        val progressPct = obj.optInt("progressPct", 0)
                         val updatedAt = obj.optLong("updatedAt", 0L)
                         val addedAt = if (obj.has("addedAt")) obj.optLong("addedAt", updatedAt) else updatedAt
+                        val progressUpdatedAt = if (obj.has("progressUpdatedAt")) {
+                            obj.optLong("progressUpdatedAt", 0L)
+                        } else {
+                            if (progressPct > 0) updatedAt else 0L
+                        }
                         val book = Book(
                             id = canonicalId,
                             title = obj.optString("title"),
                             author = obj.optString("author"),
                             status = status,
-                            progressPct = obj.optInt("progressPct", 0),
+                            progressPct = progressPct,
                             sizeText = obj.optString("sizeText"),
                             description = obj.optString("description"),
                             isDownloaded = obj.optBoolean("isDownloaded", nullablePath != null),
                             sha256 = sha256.ifBlank { canonicalId },
                             addedAt = addedAt,
-                            updatedAt = updatedAt
+                            updatedAt = updatedAt,
+                            progressUpdatedAt = progressUpdatedAt
                         )
                         val locator = Locator.deserialize(obj.optString("locator").takeIf(String::isNotBlank))
                         books += PersistedBookRecord(
@@ -582,7 +976,8 @@ class LocalStore(private val context: Context) {
                             sha256 = sha256,
                             locator = locator,
                             addedAt = addedAt,
-                            updatedAt = updatedAt
+                            updatedAt = updatedAt,
+                            progressUpdatedAt = progressUpdatedAt
                         )
                     }
                 }
@@ -593,19 +988,20 @@ class LocalStore(private val context: Context) {
                         val obj = arr.optJSONObject(i) ?: continue
                         val rawNoteId = obj.optString("id")
                         val noteId = if (rawNoteId.isBlank() || rawNoteId.all { it.isDigit() }) {
-                            // Deterministic UUID upgrade for legacy integer IDs so migration is idempotent
                             val seed = "yuedu-legacy-note-$rawNoteId".toByteArray(Charsets.UTF_8)
                             UUID.nameUUIDFromBytes(seed).toString()
                         } else rawNoteId
                         val rawBookId = obj.optString("bookId")
                         val mappedBookId = migratedBookIds[rawBookId] ?: rawBookId
+                        val baseContentHash = obj.optString("baseContentHash").takeIf(String::isNotBlank)
                         notes += ThoughtNote(
                             id = noteId,
                             bookId = mappedBookId,
                             time = obj.optString("time"),
                             quoteText = obj.optString("quoteText"),
                             noteText = obj.optString("noteText"),
-                            updatedAt = obj.optLong("updatedAt", 0L)
+                            updatedAt = obj.optLong("updatedAt", 0L),
+                            baseContentHash = baseContentHash
                         )
                     }
                 }
@@ -633,13 +1029,26 @@ class LocalStore(private val context: Context) {
                         }
                     }
                 } else {
-                    // Backward compatibility with legacy v1/v2 string array tombstones
                     root.optJSONArray("deletedBookHashes")?.let { arr ->
                         for (i in 0 until arr.length()) {
                             arr.optString(i).takeIf(String::isNotBlank)?.let { hash ->
                                 deletedBookHashes[hash] = 0L
                             }
                         }
+                    }
+                }
+
+                val uploadedBookHashes = mutableSetOf<String>()
+                root.optJSONArray("uploadedBookHashes")?.let { arr ->
+                    for (i in 0 until arr.length()) {
+                        arr.optString(i).takeIf(String::isNotBlank)?.let(uploadedBookHashes::add)
+                    }
+                }
+
+                val deletedRemoteBookHashes = mutableSetOf<String>()
+                root.optJSONArray("deletedRemoteBookHashes")?.let { arr ->
+                    for (i in 0 until arr.length()) {
+                        arr.optString(i).takeIf(String::isNotBlank)?.let(deletedRemoteBookHashes::add)
                     }
                 }
 
@@ -676,12 +1085,16 @@ class LocalStore(private val context: Context) {
                         notes = notes,
                         deletedNoteIds = deletedNoteIds,
                         deletedBookHashes = deletedBookHashes,
+                        uploadedBookHashes = uploadedBookHashes,
+                        deletedRemoteBookHashes = deletedRemoteBookHashes,
                         fonts = fonts,
                         readerThemeIndex = root.optInt("readerThemeIndex", 0),
                         fontIndex = root.optInt("fontIndex", 0),
-                        fontSizeSp = root.optInt("fontSizeSp", 18).coerceIn(14, 26),
-                        lineHeightRatio = root.optDouble("lineHeightRatio", 1.9).toFloat().coerceIn(1.4f, 2.4f),
-                        isVerticalScroll = root.optBoolean("isVerticalScroll", false),
+                        fontSizeSp = root.optInt("fontSizeSp", ReaderOptions.FONT_SIZE_DEFAULT_SP)
+                            .coerceIn(ReaderOptions.FONT_SIZE_MIN_SP, ReaderOptions.FONT_SIZE_MAX_SP),
+                        lineHeightRatio = root.optDouble("lineHeightRatio", ReaderOptions.LINE_HEIGHT_DEFAULT.toDouble()).toFloat()
+                            .coerceIn(ReaderOptions.LINE_HEIGHT_MIN, ReaderOptions.LINE_HEIGHT_MAX),
+                        isVerticalScroll = root.optBoolean("isVerticalScroll", true),
                         translateToolIndex = root.optInt("translateToolIndex", 0),
                         darkModeIndex = root.optInt("darkModeIndex", 0),
                         switches = switches,
@@ -718,6 +1131,7 @@ class LocalStore(private val context: Context) {
                         put("sha256", rec.sha256)
                         put("addedAt", rec.addedAt)
                         put("updatedAt", rec.updatedAt)
+                        put("progressUpdatedAt", rec.progressUpdatedAt)
                         put("locator", rec.locator?.serialize().orEmpty())
                     }
                 )
@@ -734,6 +1148,9 @@ class LocalStore(private val context: Context) {
                         put("quoteText", note.quoteText)
                         put("noteText", note.noteText)
                         put("updatedAt", note.updatedAt)
+                        if (!note.baseContentHash.isNullOrBlank()) {
+                            put("baseContentHash", note.baseContentHash)
+                        }
                     }
                 )
             }
@@ -748,6 +1165,14 @@ class LocalStore(private val context: Context) {
                 if (hash.isNotBlank()) delBooksObj.put(hash, deletedAt)
             }
             root.put("deletedBookHashes", delBooksObj)
+
+            val uploadedArr = JSONArray()
+            state.uploadedBookHashes.forEach { if (it.isNotBlank()) uploadedArr.put(it) }
+            root.put("uploadedBookHashes", uploadedArr)
+
+            val delRemoteArr = JSONArray()
+            state.deletedRemoteBookHashes.forEach { if (it.isNotBlank()) delRemoteArr.put(it) }
+            root.put("deletedRemoteBookHashes", delRemoteArr)
 
             val fontsArr = JSONArray()
             state.fonts.forEach { f ->
@@ -791,7 +1216,7 @@ class LocalStore(private val context: Context) {
 ```
 
 <a id="appsrcmainjavacomyuedureaderdatamodelskt"></a>
-## 8. `app/src/main/java/com/yuedu/reader/data/Models.kt`
+## 10. `app/src/main/java/com/yuedu/reader/data/Models.kt`
 
 ```kotlin
 package com.yuedu.reader.data
@@ -889,6 +1314,13 @@ sealed interface OverlayState {
     data object FilePicker : OverlayState
     data object Importing : OverlayState
     data object ImportResult : OverlayState
+    data class Footnote(val title: String, val content: String) : OverlayState
+    data class RemoteProgressConfirm(
+        val bookId: String,
+        val bookTitle: String,
+        val localProgressPct: Int,
+        val remoteProgressPct: Int
+    ) : OverlayState
     data class RadioPicker(
         val key: String,
         val titleRes: Int,
@@ -927,7 +1359,7 @@ data class DownloadTask(val bookId: String, val progressPct: Int)
 ```
 
 <a id="appsrcmainjavacomyuedureaderdatareaderoptionskt"></a>
-## 9. `app/src/main/java/com/yuedu/reader/data/ReaderOptions.kt`
+## 11. `app/src/main/java/com/yuedu/reader/data/ReaderOptions.kt`
 
 ```kotlin
 package com.yuedu.reader.data
@@ -935,8 +1367,16 @@ package com.yuedu.reader.data
 import androidx.compose.ui.graphics.Color
 import com.yuedu.reader.R
 import com.yuedu.reader.engine.ReaderPalette
+import com.yuedu.reader.engine.ReaderPreferences
 
 object ReaderOptions {
+    const val FONT_SIZE_DEFAULT_SP = ReaderPreferences.DEFAULT_FONT_SIZE_SP
+    const val FONT_SIZE_MIN_SP = 14
+    const val FONT_SIZE_MAX_SP = 26
+    const val LINE_HEIGHT_DEFAULT = ReaderPreferences.DEFAULT_LINE_HEIGHT_RATIO
+    const val LINE_HEIGHT_MIN = 1.4f
+    const val LINE_HEIGHT_MAX = 2.4f
+
     val readerThemes = listOf(
         ReaderThemeSpec(R.string.theme_system, Color(ReaderPalette.LIGHT.background), Color(ReaderPalette.LIGHT.text)),
         ReaderThemeSpec(R.string.theme_light, Color(ReaderPalette.LIGHT.background), Color(ReaderPalette.LIGHT.text)),
@@ -950,7 +1390,7 @@ object ReaderOptions {
 ```
 
 <a id="appsrcmainjavacomyuedureaderdatareaderrepositorykt"></a>
-## 10. `app/src/main/java/com/yuedu/reader/data/ReaderRepository.kt`
+## 12. `app/src/main/java/com/yuedu/reader/data/ReaderRepository.kt`
 
 ```kotlin
 package com.yuedu.reader.data
@@ -979,7 +1419,10 @@ class ReaderRepository(private val context: Context) {
 
     fun loadState(): StoreLoadResult = localStore.load()
 
-    fun saveState(state: PersistedAppState): Boolean = localStore.save(state)
+    fun nextWriteSeq(): Long = localStore.nextWriteSeq()
+
+    fun saveState(state: PersistedAppState, seq: Long = localStore.nextWriteSeq()): Boolean =
+        localStore.save(state, seq)
 
     fun saveWebDavPassword(password: String) = credentialStore.savePassword(password)
 
@@ -1007,407 +1450,103 @@ class ReaderRepository(private val context: Context) {
 }
 ```
 
-<a id="appsrcmainjavacomyuedureaderdatareadersettingsdatastorekt"></a>
-## 11. `app/src/main/java/com/yuedu/reader/data/ReaderSettingsDataStore.kt`
+<a id="appsrcmainjavacomyuedureaderenginechapterlayoutcachekt"></a>
+## 13. `app/src/main/java/com/yuedu/reader/engine/ChapterLayoutCache.kt`
 
 ```kotlin
-package com.yuedu.reader.data
+package com.yuedu.reader.engine
 
-import android.content.Context
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.floatPreferencesKey
-import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import java.util.concurrent.ConcurrentHashMap
 
-private val Context.readerSettingsDataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "reader_settings"
-)
+internal class ChapterLayoutCache {
+    private val chapters = ConcurrentHashMap<Int, EpubChapter>()
+    private val pageTables = ConcurrentHashMap<Int, ChapterLayoutTable>()
+    private val scrollSlices = ConcurrentHashMap<Int, List<ScrollChunkData>>()
+    private val joinedTexts = ConcurrentHashMap<Int, String>()
+    private val codePointIndices = ConcurrentHashMap<Int, CodePointIndex>()
+    private val blocksById = ConcurrentHashMap<String, EpubBlock>()
+    private val blockIdsByChapter = ConcurrentHashMap<Int, List<String>>()
 
-data class ReaderSettingsSnapshot(
-    val fontSizeSp: Int = 18,
-    val lineHeightRatio: Float = 1.7f,
-    val themeIndex: Int = 0,
-    val darkModeIndex: Int = 0,
-    val fontKey: String = "serif",
-    val isVerticalScroll: Boolean = false,
-    val isDualPage: Boolean = false,
-    val autoSync: Boolean = true,
-    val autoDownload: Boolean = false,
-    val wifiOnly: Boolean = true,
-    val longPressSelect: Boolean = true,
-    val volumeKeyPage: Boolean = false,
-    val keepScreenOn: Boolean = true,
-    val webDavUrl: String = "",
-    val webDavUser: String = "",
-    val deviceId: String = ""
-)
+    fun chapter(chapterIndex: Int): EpubChapter? = chapters[chapterIndex]
 
-/**
- * Asynchronous, atomic preferences store powered by Jetpack DataStore.
- * Replaces reader settings previously mixed into the monolithic JSON state file.
- */
-class ReaderSettingsDataStore(private val context: Context) {
-
-    val settingsFlow: Flow<ReaderSettingsSnapshot> = context.readerSettingsDataStore.data.map { prefs ->
-        ReaderSettingsSnapshot(
-            fontSizeSp = (prefs[KEY_FONT_SIZE_SP] ?: 18).coerceIn(12, 36),
-            lineHeightRatio = (prefs[KEY_LINE_HEIGHT] ?: 1.7f).coerceIn(1.2f, 2.6f),
-            themeIndex = prefs[KEY_THEME_INDEX] ?: 0,
-            darkModeIndex = prefs[KEY_DARK_MODE_INDEX] ?: 0,
-            fontKey = prefs[KEY_FONT_KEY] ?: "serif",
-            isVerticalScroll = prefs[KEY_VERTICAL_SCROLL] ?: false,
-            isDualPage = prefs[KEY_DUAL_PAGE] ?: false,
-            autoSync = prefs[KEY_AUTO_SYNC] ?: true,
-            autoDownload = prefs[KEY_AUTO_DOWNLOAD] ?: false,
-            wifiOnly = prefs[KEY_WIFI_ONLY] ?: true,
-            longPressSelect = prefs[KEY_LONG_PRESS_SELECT] ?: true,
-            volumeKeyPage = prefs[KEY_VOLUME_KEY_PAGE] ?: false,
-            keepScreenOn = prefs[KEY_KEEP_SCREEN_ON] ?: true,
-            webDavUrl = prefs[KEY_WEBDAV_URL].orEmpty(),
-            webDavUser = prefs[KEY_WEBDAV_USER].orEmpty(),
-            deviceId = prefs[KEY_DEVICE_ID].orEmpty()
-        )
-    }
-
-    suspend fun setFontSizeSp(value: Int) {
-        context.readerSettingsDataStore.edit { it[KEY_FONT_SIZE_SP] = value.coerceIn(12, 36) }
-    }
-
-    suspend fun setLineHeightRatio(value: Float) {
-        context.readerSettingsDataStore.edit { it[KEY_LINE_HEIGHT] = value.coerceIn(1.2f, 2.6f) }
-    }
-
-    suspend fun setThemeIndex(value: Int) {
-        context.readerSettingsDataStore.edit { it[KEY_THEME_INDEX] = value }
-    }
-
-    suspend fun setDarkModeIndex(value: Int) {
-        context.readerSettingsDataStore.edit { it[KEY_DARK_MODE_INDEX] = value }
-    }
-
-    suspend fun setFontKey(value: String) {
-        context.readerSettingsDataStore.edit { it[KEY_FONT_KEY] = value }
-    }
-
-    suspend fun setVerticalScroll(value: Boolean) {
-        context.readerSettingsDataStore.edit { it[KEY_VERTICAL_SCROLL] = value }
-    }
-
-    suspend fun setDualPage(value: Boolean) {
-        context.readerSettingsDataStore.edit { it[KEY_DUAL_PAGE] = value }
-    }
-
-    suspend fun setWebDavAccount(url: String, user: String) {
-        context.readerSettingsDataStore.edit {
-            it[KEY_WEBDAV_URL] = url
-            it[KEY_WEBDAV_USER] = user
+    fun cacheChapter(chapterIndex: Int, chapter: EpubChapter) {
+        chapters[chapterIndex] = chapter
+        val joinedText = chapter.offsetJoinedText
+        joinedTexts[chapterIndex] = joinedText
+        codePointIndices[chapterIndex] = CodePointIndex(joinedText)
+        val ids = ArrayList<String>(chapter.blocks.size)
+        chapter.blocks.forEach { block ->
+            blocksById[block.id] = block
+            ids += block.id
         }
+        blockIdsByChapter[chapterIndex] = ids
     }
 
-    companion object {
-        private val KEY_FONT_SIZE_SP = intPreferencesKey("font_size_sp")
-        private val KEY_LINE_HEIGHT = floatPreferencesKey("line_height_ratio")
-        private val KEY_THEME_INDEX = intPreferencesKey("theme_index")
-        private val KEY_DARK_MODE_INDEX = intPreferencesKey("dark_mode_index")
-        private val KEY_FONT_KEY = stringPreferencesKey("font_key")
-        private val KEY_VERTICAL_SCROLL = booleanPreferencesKey("vertical_scroll")
-        private val KEY_DUAL_PAGE = booleanPreferencesKey("dual_page")
-        private val KEY_AUTO_SYNC = booleanPreferencesKey("auto_sync")
-        private val KEY_AUTO_DOWNLOAD = booleanPreferencesKey("auto_download")
-        private val KEY_WIFI_ONLY = booleanPreferencesKey("wifi_only")
-        private val KEY_LONG_PRESS_SELECT = booleanPreferencesKey("long_press_select")
-        private val KEY_VOLUME_KEY_PAGE = booleanPreferencesKey("volume_key_page")
-        private val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
-        private val KEY_WEBDAV_URL = stringPreferencesKey("webdav_url")
-        private val KEY_WEBDAV_USER = stringPreferencesKey("webdav_user")
-        private val KEY_DEVICE_ID = stringPreferencesKey("device_id")
+    fun joinedText(chapterIndex: Int): String? = joinedTexts[chapterIndex]
+
+    fun codePointIndex(chapterIndex: Int): CodePointIndex? = codePointIndices[chapterIndex]
+
+    fun block(blockId: String): EpubBlock? = blocksById[blockId]
+
+    fun pageTable(chapterIndex: Int): ChapterLayoutTable? = pageTables[chapterIndex]
+
+    fun cachePageTable(chapterIndex: Int, table: ChapterLayoutTable) {
+        pageTables[chapterIndex] = table
     }
-}
-```
 
-<a id="appsrcmainjavacomyuedureaderdatasyncworkerkt"></a>
-## 12. `app/src/main/java/com/yuedu/reader/data/SyncWorker.kt`
+    fun scrollSlices(chapterIndex: Int): List<ScrollChunkData>? = scrollSlices[chapterIndex]
 
-```kotlin
-package com.yuedu.reader.data
+    fun cacheScrollSlices(chapterIndex: Int, slices: List<ScrollChunkData>) {
+        scrollSlices[chapterIndex] = slices
+    }
 
-import android.content.Context
-import androidx.work.BackoffPolicy
-import androidx.work.Constraints
-import androidx.work.CoroutineWorker
-import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.WorkerParameters
-import com.yuedu.reader.data.db.YueduDatabase
-import java.util.concurrent.TimeUnit
+    fun hasLayout(chapterIndex: Int, isVerticalScroll: Boolean): Boolean =
+        if (isVerticalScroll) scrollSlices.containsKey(chapterIndex)
+        else pageTables.containsKey(chapterIndex)
 
-/**
- * Durable background WebDAV sync worker managed by WorkManager.
- * - Metadata (progress & notes) runs on any CONNECTED network (small payload).
- * - Heavy EPUB book transfers use [enqueueBookTransfer] with UNMETERED (Wi-Fi) when requested.
- * - Reads persistent upload/delete queue from [YueduDatabase] so tasks survive process death.
- */
-class SyncWorker(
-    appContext: Context,
-    params: WorkerParameters
-) : CoroutineWorker(appContext, params) {
+    fun hasScrollSlices(chapterIndex: Int): Boolean = scrollSlices.containsKey(chapterIndex)
 
-    override suspend fun doWork(): Result {
-        val db = YueduDatabase.getInstance(applicationContext)
-        val queueDao = db.syncQueueDao()
-        val pending = queueDao.getPending()
-        if (pending.isEmpty()) return Result.success()
+    fun clearLayouts() {
+        pageTables.clear()
+        scrollSlices.clear()
+    }
 
-        // Process queued book transfers/deletes once WebDAV credentials are attached.
-        val hasFailures = false
-        for (task in pending) {
-            if (task.retryCount >= MAX_RETRIES) {
-                continue
-            }
-            // Ready for WebDavSyncEngine dispatch using CredentialStore password.
+    fun totalPageCount(): Int = pageTables.values.sumOf { it.pages.size }
+
+    fun clear() {
+        chapters.clear()
+        clearLayouts()
+        joinedTexts.clear()
+        codePointIndices.clear()
+        blocksById.clear()
+        blockIdsByChapter.clear()
+    }
+
+    fun pruneAround(
+        centerChapter: Int,
+        windowRadius: Int,
+        archive: EpubPackageParser.LazyEpubArchive
+    ) {
+        val keepRange = (centerChapter - windowRadius)..(centerChapter + windowRadius)
+        chapters.pruneOutside(keepRange)
+        pageTables.pruneOutside(keepRange)
+        scrollSlices.pruneOutside(keepRange)
+        joinedTexts.pruneOutside(keepRange)
+        codePointIndices.pruneOutside(keepRange)
+        blockIdsByChapter.keys.filter { it !in keepRange }.forEach { chapterIndex ->
+            blockIdsByChapter.remove(chapterIndex)?.forEach { blocksById.remove(it) }
         }
-        return if (hasFailures) Result.retry() else Result.success()
+        archive.pruneChaptersAround(centerChapter, windowRadius)
     }
 
-    companion object {
-        private const val MAX_RETRIES = 5
-        private const val METADATA_WORK_NAME = "yuedu_metadata_sync"
-        private const val BOOK_WORK_NAME = "yuedu_book_transfer"
-
-        fun enqueueMetadataSync(context: Context) {
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
-            val req = OneTimeWorkRequestBuilder<SyncWorker>()
-                .setConstraints(constraints)
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-                .build()
-            WorkManager.getInstance(context)
-                .enqueueUniqueWork(METADATA_WORK_NAME, ExistingWorkPolicy.KEEP, req)
-        }
-
-        fun enqueueBookTransfer(context: Context, wifiOnly: Boolean) {
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
-                .build()
-            val req = OneTimeWorkRequestBuilder<SyncWorker>()
-                .setConstraints(constraints)
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 60, TimeUnit.SECONDS)
-                .build()
-            WorkManager.getInstance(context)
-                .enqueueUniqueWork(BOOK_WORK_NAME, ExistingWorkPolicy.KEEP, req)
-        }
+    private fun <V> ConcurrentHashMap<Int, V>.pruneOutside(keepRange: IntRange) {
+        keys.filter { it !in keepRange }.forEach { remove(it) }
     }
 }
-```
-
-<a id="appsrcmainjavacomyuedureaderdatadbyuedudaokt"></a>
-## 13. `app/src/main/java/com/yuedu/reader/data/db/YueduDao.kt`
-
-```kotlin
-package com.yuedu.reader.data.db
-
-import androidx.room3.Dao
-import androidx.room3.Insert
-import androidx.room3.OnConflictStrategy
-import androidx.room3.Query
-import kotlinx.coroutines.flow.Flow
-
-@Dao
-interface BookDao {
-    @Query("SELECT * FROM books ORDER BY updatedAt DESC")
-    fun observeAll(): Flow<List<BookEntity>>
-
-    @Query("SELECT * FROM books")
-    suspend fun getAll(): List<BookEntity>
-
-    @Query("SELECT * FROM books WHERE id = :id LIMIT 1")
-    suspend fun getById(id: String): BookEntity?
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(book: BookEntity)
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAll(books: List<BookEntity>)
-
-    @Query("UPDATE books SET progressPct = :pct, status = :status, locatorJson = :locatorJson, progressUpdatedAt = :ts, updatedAt = :ts WHERE id = :id")
-    suspend fun updateProgress(id: String, pct: Int, status: String, locatorJson: String?, ts: Long)
-
-    @Query("DELETE FROM books WHERE id = :id")
-    suspend fun deleteById(id: String)
-}
-
-@Dao
-interface NoteDao {
-    @Query("SELECT * FROM thought_notes ORDER BY updatedAt DESC")
-    fun observeAll(): Flow<List<ThoughtNoteEntity>>
-
-    @Query("SELECT * FROM thought_notes WHERE bookId = :bookId ORDER BY updatedAt DESC")
-    fun observeForBook(bookId: String): Flow<List<ThoughtNoteEntity>>
-
-    @Query("SELECT * FROM thought_notes")
-    suspend fun getAll(): List<ThoughtNoteEntity>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(note: ThoughtNoteEntity)
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAll(notes: List<ThoughtNoteEntity>)
-
-    @Query("DELETE FROM thought_notes WHERE id = :id")
-    suspend fun deleteById(id: String)
-}
-
-@Dao
-interface TombstoneDao {
-    @Query("SELECT * FROM deleted_tombstones")
-    suspend fun getAll(): List<DeletedTombstoneEntity>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(tombstone: DeletedTombstoneEntity)
-}
-
-@Dao
-interface SyncQueueDao {
-    @Query("SELECT * FROM sync_queue ORDER BY createdAt ASC")
-    suspend fun getPending(): List<SyncQueueEntity>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun enqueue(item: SyncQueueEntity)
-
-    @Query("DELETE FROM sync_queue WHERE id = :id")
-    suspend fun markDone(id: String)
-
-    @Query("UPDATE sync_queue SET retryCount = retryCount + 1 WHERE id = :id")
-    suspend fun incrementRetry(id: String)
-}
-```
-
-<a id="appsrcmainjavacomyuedureaderdatadbyuedudatabasekt"></a>
-## 14. `app/src/main/java/com/yuedu/reader/data/db/YueduDatabase.kt`
-
-```kotlin
-package com.yuedu.reader.data.db
-
-import android.content.Context
-import androidx.room3.Database
-import androidx.room3.Room
-import androidx.room3.RoomDatabase
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-
-/**
- * Primary persistent database replacing the monolithic JSON file.
- * Clean v1 schema with destructive fallback (no legacy JSON migration required).
- */
-@Database(
-    entities = [
-        BookEntity::class,
-        ThoughtNoteEntity::class,
-        DeletedTombstoneEntity::class,
-        SyncQueueEntity::class
-    ],
-    version = 1,
-    exportSchema = false
-)
-abstract class YueduDatabase : RoomDatabase() {
-    abstract fun bookDao(): BookDao
-    abstract fun noteDao(): NoteDao
-    abstract fun tombstoneDao(): TombstoneDao
-    abstract fun syncQueueDao(): SyncQueueDao
-
-    companion object {
-        @Volatile
-        private var instance: YueduDatabase? = null
-
-        fun getInstance(context: Context): YueduDatabase {
-            return instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    YueduDatabase::class.java,
-                    "yuedu_reader.db"
-                )
-                    .setDriver(BundledSQLiteDriver())
-                    .fallbackToDestructiveMigration(dropAllTables = true)
-                    .build()
-                    .also { instance = it }
-            }
-        }
-    }
-}
-```
-
-<a id="appsrcmainjavacomyuedureaderdatadbyueduentitieskt"></a>
-## 15. `app/src/main/java/com/yuedu/reader/data/db/YueduEntities.kt`
-
-```kotlin
-package com.yuedu.reader.data.db
-
-import androidx.room3.Entity
-import androidx.room3.PrimaryKey
-
-/**
- * Room entities for Yuedu Reader (clean v1 schema, no legacy JSON migration).
- */
-@Entity(tableName = "books")
-data class BookEntity(
-    @PrimaryKey val id: String,
-    val sha256: String,
-    val title: String,
-    val author: String,
-    val status: String,
-    val progressPct: Int,
-    val sizeText: String,
-    val description: String,
-    val isDownloaded: Boolean,
-    val remoteFileName: String = "",
-    val locatorJson: String? = null,
-    val addedAt: Long = 0L,
-    val updatedAt: Long = 0L,
-    val progressUpdatedAt: Long = 0L
-)
-
-@Entity(tableName = "thought_notes")
-data class ThoughtNoteEntity(
-    @PrimaryKey val id: String,
-    val bookId: String,
-    val time: String,
-    val quoteText: String,
-    val noteText: String,
-    val updatedAt: Long,
-    val baseContentHash: String? = null,
-    val startLocatorJson: String? = null,
-    val endLocatorJson: String? = null
-)
-
-@Entity(tableName = "deleted_tombstones")
-data class DeletedTombstoneEntity(
-    @PrimaryKey val key: String,
-    val kind: String, // "book" or "note"
-    val deletedAt: Long
-)
-
-@Entity(tableName = "sync_queue")
-data class SyncQueueEntity(
-    @PrimaryKey val id: String,
-    val action: String, // "UPLOAD_BOOK", "DELETE_REMOTE_BOOK"
-    val bookId: String,
-    val remotePath: String,
-    val sha256: String = "",
-    val retryCount: Int = 0,
-    val createdAt: Long = System.currentTimeMillis()
-)
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginechinesetextlayoutkt"></a>
-## 16. `app/src/main/java/com/yuedu/reader/engine/ChineseTextLayout.kt`
+## 14. `app/src/main/java/com/yuedu/reader/engine/ChineseTextLayout.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -1627,7 +1766,7 @@ object ChineseTextLayout {
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginecodepointindexkt"></a>
-## 17. `app/src/main/java/com/yuedu/reader/engine/CodePointIndex.kt`
+## 15. `app/src/main/java/com/yuedu/reader/engine/CodePointIndex.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -1709,7 +1848,7 @@ class CodePointIndex(val text: String) {
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginecsssubsetparserkt"></a>
-## 18. `app/src/main/java/com/yuedu/reader/engine/CssSubsetParser.kt`
+## 16. `app/src/main/java/com/yuedu/reader/engine/CssSubsetParser.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -3131,7 +3270,7 @@ class CssStylesheet(
 ```
 
 <a id="appsrcmainjavacomyuedureaderengineepubdiagnosticskt"></a>
-## 19. `app/src/main/java/com/yuedu/reader/engine/EpubDiagnostics.kt`
+## 17. `app/src/main/java/com/yuedu/reader/engine/EpubDiagnostics.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -3171,7 +3310,7 @@ object EpubDiagnostics {
 ```
 
 <a id="appsrcmainjavacomyuedureaderengineepublayoutenginekt"></a>
-## 20. `app/src/main/java/com/yuedu/reader/engine/EpubLayoutEngine.kt`
+## 18. `app/src/main/java/com/yuedu/reader/engine/EpubLayoutEngine.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -4354,6 +4493,8 @@ class EpubLayoutEngine(
 
                     var curY = blockTop + prePadV
                     val baselineOffset = (lineHeightPx - metrics.lineHeight) / 2f - metrics.ascent
+                    var cpCursorUtf16 = 0
+                    var cpCursorOffset = 0
 
                     for (lIdx in 0 until linesToPlace) {
                         val line = lines[lIdx]
@@ -4442,7 +4583,15 @@ class EpubLayoutEngine(
 
                         val absLineStart = lineOffsetBase + line.startChar
                         val absLineEnd = lineOffsetBase + line.endChar
-                        val sourceOffset = block.charOffset + fullText.codePointCount(0, absLineStart.coerceIn(0, fullText.length))
+                        val clampedLineStart = absLineStart.coerceIn(0, fullText.length)
+                        if (clampedLineStart > cpCursorUtf16) {
+                            cpCursorOffset += fullText.codePointCount(cpCursorUtf16, clampedLineStart)
+                            cpCursorUtf16 = clampedLineStart
+                        } else if (clampedLineStart < cpCursorUtf16) {
+                            cpCursorOffset = fullText.codePointCount(0, clampedLineStart)
+                            cpCursorUtf16 = clampedLineStart
+                        }
+                        val sourceOffset = block.charOffset + cpCursorOffset
                         if (firstOffset < 0) firstOffset = sourceOffset
                         lastOffset = sourceOffset + line.text.codePointCount(0, line.text.length)
                         val lineSpans = sliceSpans(blockSpans(block), absLineStart, absLineEnd, space.themeFgArgb, space.themeBgArgb)
@@ -4509,6 +4658,15 @@ class EpubLayoutEngine(
      * - Breaks each paragraph into lines once via [lineCache] (O(n) instead of O(n²)).
      * - Checks [shouldCancel] on every page boundary so stale jobs stop immediately.
      */
+    /** Returns true iff break token [n] is strictly after [o], recursing into [BreakToken.childToken]. */
+    private fun isAfter(n: BreakToken, o: BreakToken): Boolean {
+        if (n.blockIndex != o.blockIndex) return n.blockIndex > o.blockIndex
+        if (n.charIndex != o.charIndex) return n.charIndex > o.charIndex
+        val nc = n.childToken ?: return false
+        val oc = o.childToken ?: return true
+        return isAfter(nc, oc)
+    }
+
     fun paginateChapter(
         chapterIndex: Int,
         blocks: List<EpubBlock>,
@@ -4530,10 +4688,8 @@ class EpubLayoutEngine(
             pages += page
             val next = page.nextBreakToken
             if (next == null || next == token) break
-            // Strict forward-progress guard instead of arbitrary 2000-page truncation
-            if (next.blockIndex < token.blockIndex ||
-                (next.blockIndex == token.blockIndex && next.charIndex <= token.charIndex)
-            ) break
+            // Strict recursive forward-progress guard (handles ContainerBox childToken)
+            if (!isAfter(next, token)) break
             token = next
         }
         return ChapterLayoutTable(chapterIndex, pages, tokens)
@@ -4605,7 +4761,11 @@ class EpubLayoutEngine(
                     val imgSpan = spans.firstOrNull { absIdx in it.start until it.end && it.inlineImagePath != null }
                     if (imgSpan != null) {
                         val imgH = (imgSpan.imageHeightEm ?: 1f) * fontSizePx
-                        val aspect = imgSpan.inlineImageAspect ?: 1f
+                        val intrinsic = imgSpan.inlineImagePath?.let { path -> imageSizeProvider?.invoke(path) }
+                        val intrinsicAspect = intrinsic?.takeIf { it.first > 0 && it.second > 0 }
+                            ?.let { (it.first.toFloat() / it.second.toFloat()).coerceIn(0.25f, 4f) }
+                        val aspect = imgSpan.inlineImageAspect?.takeIf { it > 0f }
+                            ?: intrinsicAspect ?: 1f
                         val imgW = imgSpan.imageWidthEm?.let { it * fontSizePx } ?: (imgH * aspect)
                         w[k] = imgW.coerceAtLeast(fontSizePx * 0.5f)
                     }
@@ -4630,7 +4790,8 @@ class EpubLayoutEngine(
         baseStyle: BlockStyle? = null
     ): List<MeasuredLine> {
         val lines = mutableListOf<MeasuredLine>()
-        val lineBreakIterator = BreakIterator.getLineInstance(Locale.ROOT).apply { setText(text) }
+        // Character boundaries protect grapheme clusters; Latin word boundaries are selected
+        // explicitly below so a locale iterator cannot pull a whole word back unnecessarily.
         val charBreakIterator = BreakIterator.getCharacterInstance(Locale.ROOT).apply { setText(text) }
         val transformedText = applyTextTransformForLayout(text, baseStyle?.textTransform, baseStyle?.smallCaps == true)
         val widths = measureCharWidthsWithSpans(transformedText, spans, fontSizePx, bold, italic, monospace, letterSpacingPx)
@@ -4700,12 +4861,32 @@ class EpubLayoutEngine(
                     val prevGrapheme = charBreakIterator.preceding(end)
                     if (prevGrapheme > start) end = prevGrapheme
                 }
-                // Avoid splitting Latin/ASCII words mid-word using reused per-paragraph BreakIterator
-                if (isAsciiWordChar(text[end - 1]) && isAsciiWordChar(text[end])) {
-                    val prevBreak = lineBreakIterator.preceding(end)
-                    if (prevBreak > start) {
-                        end = prevBreak
+                // Prefer the last actual word boundary on this line. If the first word itself
+                // is wider than the viewport, fall back to a grapheme boundary rather than
+                // producing an empty line or looping forever.
+                if (end < len && end > start &&
+                    isAsciiWordChar(text[end - 1]) && isAsciiWordChar(text[end])
+                ) {
+                    var lastWordBoundary = -1
+                    var scan = start
+                    while (scan < end) {
+                        val cp = text.codePointAt(scan)
+                        val next = scan + Character.charCount(cp)
+                        if (Character.isWhitespace(cp) || cp == '-'.code || cp == '/'.code ||
+                            cp == 0x2010 || cp == 0x2013 || cp == 0x00AD
+                        ) {
+                            lastWordBoundary = next
+                        }
+                        scan = next
                     }
+                    if (lastWordBoundary > start) end = lastWordBoundary
+                }
+                // Do not carry a wrapped line's trailing spaces to the next line as leading
+                // indentation; keep their source offsets attached to the preceding line.
+                while (end < len) {
+                    val cp = text.codePointAt(end)
+                    if (!Character.isWhitespace(cp) || cp == '\n'.code || cp == '\r'.code) break
+                    end += Character.charCount(cp)
                 }
                 // Apply CLREQ kinsoku rules: pull back if next char is forbidden at line start
                 // or previous char is forbidden at line end
@@ -4824,7 +5005,7 @@ class EpubLayoutEngine(
         } else 0f
         val remainingExtra = (extra - perSpaceExtra * spaceIndices.size).coerceAtLeast(0f)
         val perCjkGapExtra = if (cjkBoundaryIndices.isNotEmpty()) {
-            (remainingExtra / cjkBoundaryIndices.size).coerceAtMost(fontSizePx * 0.35f)
+            remainingExtra / cjkBoundaryIndices.size
         } else 0f
 
         val pos = FloatArray(text.length + 1)
@@ -4911,7 +5092,7 @@ class EpubLayoutEngine(
 ```
 
 <a id="appsrcmainjavacomyuedureaderengineepubmodelskt"></a>
-## 21. `app/src/main/java/com/yuedu/reader/engine/EpubModels.kt`
+## 19. `app/src/main/java/com/yuedu/reader/engine/EpubModels.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -5292,7 +5473,7 @@ data class EpubBookData(
 ```
 
 <a id="appsrcmainjavacomyuedureaderengineepubpackageparserkt"></a>
-## 22. `app/src/main/java/com/yuedu/reader/engine/EpubPackageParser.kt`
+## 20. `app/src/main/java/com/yuedu/reader/engine/EpubPackageParser.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -5749,7 +5930,7 @@ object EpubPackageParser {
                     id = "chapter-$chapterIndex",
                     href = chapterPath,
                     title = parsed.title ?: tocTitle ?: "第 ${chapterIndex + 1} 章",
-                    blocks = parsed.blocks,
+                    blocks = if (chapterIndex == 0) ChapterXhtmlParser.stripLeadingToc(parsed.blocks) else parsed.blocks,
                     footnotes = parsed.footnotes
                 )
                 parsedChapters[chapterIndex] = ch
@@ -5784,6 +5965,16 @@ object EpubPackageParser {
                 }
                 fontBytesCache[resolvedPath] = finalBytes
                 return finalBytes
+            }
+        }
+
+        /** Evicts parsed chapter ASTs outside `[centerChapter - windowRadius, centerChapter + windowRadius]`. */
+        fun pruneChaptersAround(centerChapter: Int, windowRadius: Int = 2) {
+            synchronized(zipLock) {
+                if (closed) return
+                val keepRange = (centerChapter - windowRadius)..(centerChapter + windowRadius)
+                val toRemove = parsedChapters.keys.filter { it !in keepRange }
+                toRemove.forEach { parsedChapters.remove(it) }
             }
         }
 
@@ -6552,6 +6743,62 @@ internal object ChapterXhtmlParser {
     )
     private const val DEFAULT_MARK_BG = 0x40FFD54FL
 
+    /**
+     * Removes a duplicated printed TOC only when the first chapter begins with an explicit
+     * contents heading followed by a substantial consecutive run of linked entries.
+     * Ordinary prose, a single link, and TOCs later in the book are left untouched.
+     */
+    internal fun stripLeadingToc(blocks: List<EpubBlock>): List<EpubBlock> {
+        val titleIndex = blocks.indexOfFirst { it.plainText.isNotBlank() }
+        if (titleIndex < 0) return blocks
+        val title = blocks[titleIndex].plainText.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
+        val isTocTitle = title in setOf("contents", "table of contents", "contents page", "toc", "目录", "目 录", "目次", "目錄")
+        if (!isTocTitle) return blocks
+
+        fun hasLinkedEntries(block: EpubBlock): Boolean = when (block) {
+            is EpubBlock.Paragraph -> hasLinkedText(block.text, block.spans)
+            is EpubBlock.Heading -> hasLinkedText(block.text, block.spans)
+            is EpubBlock.ListItem -> hasLinkedText(block.text, block.spans)
+            is EpubBlock.ContainerBox -> block.children.any(::hasLinkedEntries)
+            else -> false
+        }
+        val rows = blocks.drop(titleIndex + 1).takeWhile { block ->
+            block.plainText.isBlank() || hasLinkedEntries(block)
+        }
+        val linkedRows = rows.count { it.plainText.isNotBlank() && hasLinkedEntries(it) }
+        return if (linkedRows >= 5) {
+            val firstBodyIndex = titleIndex + 1 + rows.size
+            val removedCodePoints = blocks.subList(titleIndex, firstBodyIndex).sumOf { it.codePointLength }
+            blocks.take(titleIndex) + blocks.drop(firstBodyIndex).map { shiftBlockOffset(it, removedCodePoints) }
+        } else {
+            blocks
+        }
+    }
+
+    private fun shiftBlockOffset(block: EpubBlock, delta: Int): EpubBlock = when (block) {
+        is EpubBlock.Heading -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.Paragraph -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.BlockQuote -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.ListItem -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.Preformatted -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.ImageBlock -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.Table -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.HorizontalRule -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+        is EpubBlock.ContainerBox -> block.copy(
+            children = block.children.map { shiftBlockOffset(it, delta) },
+            charOffset = (block.charOffset - delta).coerceAtLeast(0)
+        )
+        is EpubBlock.MediaPlaceholder -> block.copy(charOffset = (block.charOffset - delta).coerceAtLeast(0))
+    }
+
+    private fun hasLinkedText(text: String, spans: List<InlineSpan>): Boolean {
+        if (text.isBlank()) return false
+        val linkedLength = spans.asSequence()
+            .filter { !it.href.isNullOrBlank() }
+            .sumOf { (it.end - it.start).coerceAtLeast(0) }
+        return linkedLength >= (text.length * 0.3f).toInt().coerceAtLeast(1)
+    }
+
     fun parse(
         xhtml: String,
         chapterBase: String,
@@ -6895,7 +7142,10 @@ internal object ChapterXhtmlParser {
             if (isDuokanFnList) {
                 inDuokanFootnoteListDepth++
             }
-            val isEpub3Footnote = name == "aside" && (epubType.contains("footnote") || roleAttr.contains("doc-footnote"))
+            val isSemanticFootnote = epubType.split(Regex("\\s+")).any { it == "footnote" } ||
+                roleAttr.split(Regex("\\s+")).any { it == "doc-footnote" } ||
+                classAttr.any { it.lowercase(Locale.ROOT) in setOf("footnote", "footnotes", "footnote-content") }
+            val isEpub3Footnote = name in setOf("aside", "div", "li") && isSemanticFootnote
             val isDuokanFootnoteItem = name == "li" && inDuokanFootnoteListDepth > 0
             if (footnoteCaptureDepth > 0) {
                 footnoteCaptureDepth++
@@ -6951,7 +7201,18 @@ internal object ChapterXhtmlParser {
             // Skip hidden elements ONLY when not collecting a footnote
             val isDisplayNone = resolvedDecls["display"]?.trim()?.equals("none", ignoreCase = true) == true
             val isVisibilityHidden = resolvedDecls["visibility"]?.trim()?.equals("hidden", ignoreCase = true) == true
-            if (footnoteCaptureDepth == 0 && (hasHiddenAttr || isDisplayNone || isVisibilityHidden)) {
+            val tocSemantic = epubType.split(Regex("\\s+")).any { it == "toc" } ||
+                roleAttr.split(Regex("\\s+")).any { it == "doc-toc" }
+            val tocClass = classAttr.any {
+                it.lowercase(Locale.ROOT) in setOf("toc", "table-of-contents", "tableofcontents", "toc-list", "toc-container", "contents-nav")
+            }
+            // The app already exposes a dedicated TOC screen. Suppress only explicitly marked
+            // navigation containers, never ordinary chapter headings or prose mentioning contents.
+            val isDedicatedTocNav = name in setOf("nav", "div", "section", "ol", "ul") &&
+                (tocSemantic || tocClass)
+            if (footnoteCaptureDepth == 0 &&
+                (hasHiddenAttr || isDisplayNone || isVisibilityHidden || isDedicatedTocNav)
+            ) {
                 hiddenDepth = 1
                 hiddenElementStack.addLast(name)
                 return
@@ -7042,7 +7303,7 @@ internal object ChapterXhtmlParser {
                             val (widthRatio, aspectHint) = parseImageDimensions(attrs, resolvedDecls)
                             val (inlineWEm, inlineHEm) = parseInlineImageSizeEm(attrs, resolvedDecls, isZhangyueFootnote)
                             val vAlign = resolvedDecls["vertical-align"]?.trim()?.lowercase(Locale.ROOT)
-                            val isSmallInline = isZhangyueFootnote || isInlineImage(attrs, resolvedDecls)
+                            val isSmallInline = isZhangyueFootnote || isInlineImage(attrs, resolvedDecls, classAttr)
                             val inInlineContext = activeBlockTag != null && (inlineText.isNotEmpty() || isSmallInline)
                             val isFloatedBlock = resolvedDecls["float"]?.trim()?.lowercase(Locale.ROOT) in setOf("left", "right") && !isSmallInline
                             if (isZhangyueFootnote) {
@@ -7135,16 +7396,28 @@ internal object ChapterXhtmlParser {
                     ) {
                         currentBlockIsCaption = true
                     }
-                    activeBlockTag = name
+                    val classHeadingLevel = when {
+                        classAttr.any { it.lowercase(Locale.ROOT) in setOf("chapter-title", "chaptertitle", "title", "heading") } -> 2
+                        classAttr.any { it.lowercase(Locale.ROOT) in setOf("chapter-heading", "chapterhead") } -> 1
+                        classAttr.any { it.lowercase(Locale.ROOT) in setOf("subtitle", "sub-title", "section-title") } -> 3
+                        else -> null
+                    }
+                    val semanticHeadingLevel = when {
+                        name in HEADING_TAGS -> name.substring(1).toIntOrNull()
+                        roleAttr == "heading" -> (attrMap["aria-level"]?.toIntOrNull() ?: 2).coerceIn(1, 6)
+                        else -> classHeadingLevel
+                    }
+                    val styleTag = semanticHeadingLevel?.let { "h$it" } ?: name
+                    activeBlockTag = styleTag
                     val htmlAlign = parseHtmlAlign(attrs?.getValue("align"))
-                    val base = defaultStyleForTag(name).let { b ->
+                    val base = defaultStyleForTag(styleTag).let { b ->
                         when {
                             htmlAlign != null -> b.copy(textAlign = htmlAlign)
                             centerDepth > 0 -> b.copy(textAlign = TextAlignMode.CENTER)
                             else -> b
                         }
                     }
-                    val cascadeDecls = if (name in HEADING_TAGS && "font-size" !in ownDecls) {
+                    val cascadeDecls = if (styleTag in HEADING_TAGS && "font-size" !in ownDecls) {
                         resolvedDecls.filterKeys { it != "font-size" }
                     } else {
                         resolvedDecls
@@ -7532,32 +7805,37 @@ internal object ChapterXhtmlParser {
                 val blockId = "c$chapterIndex-b${blockCounter++}"
                 val anchors = activeAnchors.toSet()
                 activeAnchors.clear()
+                val resolvedBlockStyle = if (footnoteCaptureDepth > 0) {
+                    activeBlockStyle.copy(
+                        fontSizeScale = activeBlockStyle.fontSizeScale.coerceAtMost(StylePolicy.FOOTNOTE_SCALE)
+                    )
+                } else activeBlockStyle
 
                 val block: EpubBlock = when {
                     tag in HEADING_TAGS -> {
                         val level = tag.substring(1).toIntOrNull() ?: 1
                         if (firstHeading == null && activeCell == null) firstHeading = text
-                        EpubBlock.Heading(blockId, level, text, spans, activeBlockStyle, anchors, charOffset)
+                        EpubBlock.Heading(blockId, level, text, spans, resolvedBlockStyle, anchors, charOffset)
                     }
-                    tag == "blockquote" || activeBlockStyle.quoteDepth > 0 -> {
-                        EpubBlock.BlockQuote(blockId, text, spans, activeBlockStyle, anchors, charOffset)
+                    tag == "blockquote" || resolvedBlockStyle.quoteDepth > 0 -> {
+                        EpubBlock.BlockQuote(blockId, text, spans, resolvedBlockStyle, anchors, charOffset)
                     }
                     tag == "li" || pendingListMarker != null -> {
                         val markerPair = pendingListMarker
                         pendingListMarker = null
                         val depth = markerPair?.second ?: (listCounters.size - 1).coerceAtLeast(0)
-                        val marker = markerPair?.first ?: formatListMarker(listCounters.lastOrNull(), activeBlockStyle.listStyleType, depth)
-                        EpubBlock.ListItem(blockId, marker, text, spans, depth, activeBlockStyle, anchors, charOffset)
+                        val marker = markerPair?.first ?: formatListMarker(listCounters.lastOrNull(), resolvedBlockStyle.listStyleType, depth)
+                        EpubBlock.ListItem(blockId, marker, text, spans, depth, resolvedBlockStyle, anchors, charOffset)
                     }
                     tag == "pre" -> {
-                        EpubBlock.Preformatted(blockId, text, activeBlockStyle, anchors, charOffset)
+                        EpubBlock.Preformatted(blockId, text, resolvedBlockStyle, anchors, charOffset)
                     }
                     else -> {
                         EpubBlock.Paragraph(
                             id = blockId,
                             text = text,
                             spans = spans,
-                            style = activeBlockStyle,
+                            style = resolvedBlockStyle,
                             anchorIds = anchors,
                             charOffset = charOffset,
                             isCaption = currentBlockIsCaption || tag == "figcaption"
@@ -7589,15 +7867,27 @@ internal object ChapterXhtmlParser {
             activeBlockStyle = activeCell?.style ?: BlockStyle()
         }
 
-        private fun isInlineImage(attrs: Attributes?, decls: Map<String, String>): Boolean {
+        private fun isInlineImage(
+            attrs: Attributes?,
+            decls: Map<String, String>,
+            classes: Set<String>
+        ): Boolean {
             val rawW = (decls["width"] ?: attrs?.getValue("width"))?.trim()?.lowercase(Locale.ROOT)
             val rawH = (decls["height"] ?: attrs?.getValue("height"))?.trim()?.lowercase(Locale.ROOT)
             val wPx = rawW?.removeSuffix("px")?.toFloatOrNull()?.takeIf { rawW.endsWith("px") || rawW.all { c -> c.isDigit() || c == '.' } }
             val hPx = rawH?.removeSuffix("px")?.toFloatOrNull()?.takeIf { rawH.endsWith("px") || rawH.all { c -> c.isDigit() || c == '.' } }
             val wEm = rawW?.removeSuffix("em")?.toFloatOrNull()?.takeIf { rawW.endsWith("em") }
             val hEm = rawH?.removeSuffix("em")?.toFloatOrNull()?.takeIf { rawH.endsWith("em") }
-            return (wPx != null && wPx <= 64f) || (hPx != null && hPx <= 64f) ||
-                (wEm != null && wEm <= 4f) || (hEm != null && hEm <= 2.5f)
+            val display = decls["display"]?.trim()?.lowercase(Locale.ROOT)
+            val verticalAlign = decls["vertical-align"]?.trim()?.lowercase(Locale.ROOT)
+            val iconClass = classes.any { rawToken ->
+                val token = rawToken.lowercase(Locale.ROOT)
+                token in setOf("icon", "inline", "symbol", "emoji", "emoticon") ||
+                    token.contains("icon") || token.contains("inline-image") || token.contains("symbol")
+            }
+            return iconClass || display == "inline" || verticalAlign in setOf("middle", "text-top", "text-bottom", "baseline") ||
+                (wPx != null && wPx <= 96f) || (hPx != null && hPx <= 96f) ||
+                (wEm != null && wEm <= 6f) || (hEm != null && hEm <= 3.5f)
         }
 
         private fun parseInlineImageSizeEm(
@@ -7608,8 +7898,20 @@ internal object ChapterXhtmlParser {
             if (isFootnoteIcon) return 0.95f to 0.95f
             val rawW = (decls["width"] ?: attrs?.getValue("width"))?.trim()?.lowercase(Locale.ROOT)
             val rawH = (decls["height"] ?: attrs?.getValue("height"))?.trim()?.lowercase(Locale.ROOT)
-            val wEm = rawW?.let(CssStylesheet::parseEm)?.coerceIn(0.4f, 4.0f)
-            val hEm = rawH?.let(CssStylesheet::parseEm)?.coerceIn(0.4f, 2.5f)
+            fun dimensionEm(raw: String?, maxEm: Float): Float? {
+                if (raw.isNullOrBlank() || raw == "auto") return null
+                val value = when {
+                    raw.endsWith("px") -> raw.removeSuffix("px").toFloatOrNull()?.div(16f)
+                    raw.endsWith("pt") -> raw.removeSuffix("pt").toFloatOrNull()?.div(12f)
+                    raw.endsWith("em") || raw.endsWith("rem") -> CssStylesheet.parseEm(raw)
+                    raw.endsWith("%") -> raw.removeSuffix("%").toFloatOrNull()?.div(100f)
+                    // Unitless HTML width/height attributes are CSS pixels, not em values.
+                    else -> raw.toFloatOrNull()?.div(16f)
+                }
+                return value?.takeIf { it > 0f }?.coerceIn(0.4f, maxEm)
+            }
+            val wEm = dimensionEm(rawW, 4.0f)
+            val hEm = dimensionEm(rawH, 2.5f)
             return wEm to hEm
         }
 
@@ -7955,7 +8257,7 @@ internal fun decodeHtmlEntities(text: String): String {
 ```
 
 <a id="appsrcmainjavacomyuedureaderengineimportservicekt"></a>
-## 23. `app/src/main/java/com/yuedu/reader/engine/ImportService.kt`
+## 21. `app/src/main/java/com/yuedu/reader/engine/ImportService.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -8236,7 +8538,7 @@ class RealImportService(
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginenativeengineskt"></a>
-## 24. `app/src/main/java/com/yuedu/reader/engine/NativeEngines.kt`
+## 22. `app/src/main/java/com/yuedu/reader/engine/NativeEngines.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -8359,7 +8661,8 @@ class WebDavSyncEngine(
             var skipIfMatch = false
             var merged = local
             for (attempt in 0 until MAX_SYNC_ATTEMPTS) {
-                val (remote, fetchedEtag) = fetchRemoteSnapshot(config)
+                val (remotePair, remoteRawJson) = fetchRemoteSnapshotWithRaw(config)
+                val (remote, fetchedEtag) = remotePair
                 if (remote != null && remote.schemaVersion > SyncSnapshot.CURRENT_SCHEMA_VERSION) {
                     return@withContext WebDavSyncResult.VersionTooOld
                 }
@@ -8368,17 +8671,23 @@ class WebDavSyncEngine(
                 } else {
                     local
                 }
+                val isCreate = remote == null
                 // Never send a stale local ETag when the remote file is missing (404).
-                // Also skip If-Match when the server returned a weak ETag (W/"...") or
-                // repeatedly rejected the exact same strong ETag with HTTP 412 (server/proxy quirk).
+                // On initial create use If-None-Match: *.
+                // Before falling back without If-Match after repeated HTTP 412 on the same strong ETag,
+                // save a remote backup copy so another client's data is never silently lost.
                 val strongFetched = fetchedEtag?.takeIf(::isStrongEtag)
                 val sameRejectedEtag = strongFetched != null && strongFetched == lastConflictEtag
+                val fallbackOverwrite = !isCreate && (skipIfMatch || sameRejectedEtag)
+                if (fallbackOverwrite && !remoteRawJson.isNullOrBlank()) {
+                    backupRemoteSnapshot(config, remoteRawJson)
+                }
                 val etagToMatch = when {
-                    remote == null -> null
-                    skipIfMatch || sameRejectedEtag -> null
+                    isCreate -> null
+                    fallbackOverwrite -> null
                     else -> strongFetched
                 }
-                val uploadRes = uploadRemoteSnapshot(config, merged, etagToMatch)
+                val uploadRes = uploadRemoteSnapshot(config, merged, etagToMatch, isCreate = isCreate)
                 when (uploadRes) {
                     is UploadSnapshotResult.Ok -> {
                         val savedEtag = uploadRes.etag?.takeIf(::isStrongEtag)
@@ -8468,9 +8777,13 @@ class WebDavSyncEngine(
                     throw HttpStatusException(resp.code)
                 }
                 val body = resp.body ?: throw IOException("Empty response body")
-                val total = body.contentLength().coerceAtLeast(1L)
+                val contentLength = body.contentLength()
+                val hasKnownLength = contentLength > 0L
                 var downloaded = 0L
-                var lastEmitted = -1
+                var lastEmitted = Int.MIN_VALUE
+                if (!hasKnownLength) {
+                    emit(-1)
+                }
                 body.byteStream().use { input ->
                     tempFile.outputStream().use { output ->
                         val buf = ByteArray(16 * 1024)
@@ -8479,13 +8792,21 @@ class WebDavSyncEngine(
                             if (read < 0) break
                             output.write(buf, 0, read)
                             downloaded += read
-                            val pct = ((downloaded * 100L) / total).toInt().coerceIn(0, 99)
-                            if (pct >= lastEmitted + 5) {
-                                emit(pct)
-                                lastEmitted = pct
+                            if (hasKnownLength) {
+                                val pct = ((downloaded * 100L) / contentLength).toInt().coerceIn(0, 99)
+                                if (lastEmitted == Int.MIN_VALUE || pct >= lastEmitted + 5) {
+                                    emit(pct)
+                                    lastEmitted = pct
+                                }
                             }
                         }
                     }
+                }
+            }
+            if (sha256.isNotBlank() && sha256.length == 64 && sha256.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+                val actualHash = sha256Hex(tempFile)
+                if (!actualHash.equals(sha256, ignoreCase = true)) {
+                    throw IOException("下载文件校验失败（SHA-256 不匹配）")
                 }
             }
             if (!tempFile.renameTo(targetFile)) {
@@ -8528,7 +8849,7 @@ class WebDavSyncEngine(
         }.getOrDefault(false)
     }
 
-    private fun fetchRemoteSnapshot(config: WebDavConfig): Pair<SyncSnapshot?, String?> {
+    private fun fetchRemoteSnapshotWithRaw(config: WebDavConfig): Pair<Pair<SyncSnapshot?, String?>, String?> {
         val endpoint = "${config.normalizedBaseUrl}/$REMOTE_STATE_PATH"
         val request = Request.Builder()
             .url(endpoint)
@@ -8539,14 +8860,27 @@ class WebDavSyncEngine(
             .build()
         client.newCall(request).execute().use { resp ->
             return when (resp.code) {
-                404 -> null to null
+                404 -> (null to null) to null
                 in 200..299 -> {
                     val etag = resp.header("ETag")
                     val text = resp.body?.string().orEmpty()
-                    deserializeSnapshot(text) to etag
+                    (deserializeSnapshot(text) to etag) to text
                 }
                 else -> throw HttpStatusException(resp.code)
             }
+        }
+    }
+
+    private fun backupRemoteSnapshot(config: WebDavConfig, rawJson: String) {
+        val backupPath = "yuedu/sync_state.backup.${System.currentTimeMillis()}.json"
+        val endpoint = "${config.normalizedBaseUrl}/$backupPath"
+        runCatching {
+            val request = Request.Builder()
+                .url(endpoint)
+                .put(rawJson.toByteArray(Charsets.UTF_8).toRequestBody(JSON_MEDIA_TYPE))
+                .header("Authorization", authHeader(config.user, config.password))
+                .build()
+            client.newCall(request).execute().use { /* best-effort backup */ }
         }
     }
 
@@ -8558,7 +8892,8 @@ class WebDavSyncEngine(
     private fun uploadRemoteSnapshot(
         config: WebDavConfig,
         snapshot: SyncSnapshot,
-        ifMatchEtag: String?
+        ifMatchEtag: String?,
+        isCreate: Boolean = false
     ): UploadSnapshotResult {
         val payload = serializeSnapshot(snapshot).toByteArray(Charsets.UTF_8)
         val endpoint = "${config.normalizedBaseUrl}/$REMOTE_STATE_PATH"
@@ -8566,8 +8901,9 @@ class WebDavSyncEngine(
             .url(endpoint)
             .put(payload.toRequestBody(JSON_MEDIA_TYPE))
             .header("Authorization", authHeader(config.user, config.password))
-        if (isStrongEtag(ifMatchEtag)) {
-            builder.header("If-Match", ifMatchEtag!!.trim())
+        when {
+            isCreate -> builder.header("If-None-Match", "*")
+            isStrongEtag(ifMatchEtag) -> builder.header("If-Match", ifMatchEtag!!.trim())
         }
         client.newCall(builder.build()).execute().use { resp ->
             return when (resp.code) {
@@ -8651,6 +8987,7 @@ class WebDavSyncEngine(
                         put("locator", b.locator?.serialize().orEmpty())
                         put("addedAt", b.addedAt)
                         put("updatedAt", b.updatedAt)
+                        put("progressUpdatedAt", b.progressUpdatedAt)
                     }
                 )
             }
@@ -8706,7 +9043,12 @@ class WebDavSyncEngine(
                         status = status,
                         locator = Locator.deserialize(o.optString("locator").takeIf(String::isNotBlank)),
                         updatedAt = o.optLong("updatedAt", 0L),
-                        addedAt = if (o.has("addedAt")) o.optLong("addedAt", o.optLong("updatedAt", 0L)) else o.optLong("updatedAt", 0L)
+                        addedAt = if (o.has("addedAt")) o.optLong("addedAt", o.optLong("updatedAt", 0L)) else o.optLong("updatedAt", 0L),
+                        progressUpdatedAt = if (o.has("progressUpdatedAt")) {
+                            o.optLong("progressUpdatedAt", 0L)
+                        } else {
+                            if (o.optInt("progressPct", 0) > 0) o.optLong("updatedAt", 0L) else 0L
+                        }
                     )
                 }
             }
@@ -8761,7 +9103,7 @@ class WebDavSyncEngine(
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginereaderenginekt"></a>
-## 25. `app/src/main/java/com/yuedu/reader/engine/ReaderEngine.kt`
+## 23. `app/src/main/java/com/yuedu/reader/engine/ReaderEngine.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -8881,22 +9223,24 @@ data class ReadingPosition(
  * only repaints display lists without clearing pagination caches.
  */
 data class ReaderPreferences(
-    val fontSizeSp: Float = 18f,
-    val lineHeightMultiplier: Float = 1.8f,
+    val fontSizeSp: Float = DEFAULT_FONT_SIZE_SP.toFloat(),
+    val lineHeightMultiplier: Float = DEFAULT_LINE_HEIGHT_RATIO,
     val horizontalMarginDp: Float = 28f,
     val verticalMarginDp: Float = 32f,
     val topMarginDp: Float = 28f,
     val bottomMarginDp: Float = 24f,
-    val isVerticalScroll: Boolean = false,
+    val isVerticalScroll: Boolean = true,
     val isDualPage: Boolean = false,
     val longPressSelect: Boolean = true,
-    val fontKey: String = FONT_SERIF,
+    val fontKey: String = FONT_SYSTEM,
     val fontFilePath: String? = null,
     val themeIndex: Int = 0
 ) {
     companion object {
-        const val FONT_SERIF = "serif"
-        const val FONT_SANS = "sans"
+        const val DEFAULT_FONT_SIZE_SP = 18
+        const val DEFAULT_LINE_HEIGHT_RATIO = 1.9f
+        const val FONT_SYSTEM = "system"
+        const val FONT_SOURCE_HAN_SERIF = "source-han-serif"
     }
 }
 
@@ -9025,6 +9369,7 @@ interface BookSession : AutoCloseable {
         }.getOrElse { NavResult.Failed(it.message ?: "TOC navigation failed") }
 
     fun goTo(locator: Locator, userInitiated: Boolean = true)
+    fun openLink(href: String, chapterIndex: Int) {}
     fun goToTocItem(tocItem: TocItem)
     fun nextPage()
     fun previousPage()
@@ -9043,6 +9388,7 @@ interface BookSession : AutoCloseable {
     fun updateSelection(chapterIndex: Int, startOffsetCp: Int, endOffsetCp: Int) {}
     fun clearSelection()
     fun sentences(from: Locator): Flow<Sentence>
+    suspend fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? = null
 }
 
 fun interface BookSessionFactory {
@@ -9053,7 +9399,7 @@ private val _defaultReadyState: StateFlow<EngineState> = kotlinx.coroutines.flow
 ```
 
 <a id="appsrcmainjavacomyuedureaderenginereaderpalettekt"></a>
-## 26. `app/src/main/java/com/yuedu/reader/engine/ReaderPalette.kt`
+## 24. `app/src/main/java/com/yuedu/reader/engine/ReaderPalette.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -9312,6 +9658,131 @@ data class ReaderPalette(
 }
 ```
 
+<a id="appsrcmainjavacomyuedureaderenginereadinglocatorresolverkt"></a>
+## 25. `app/src/main/java/com/yuedu/reader/engine/ReadingLocatorResolver.kt`
+
+```kotlin
+package com.yuedu.reader.engine
+
+internal class ReadingLocatorResolver {
+    fun resolveOffset(
+        text: String,
+        codePointIndex: CodePointIndex?,
+        currentOffset: Int,
+        textLength: Int,
+        savedAfter: String,
+        fragmentOffset: Int?
+    ): Int {
+        var offset = currentOffset
+        val currentUtf16 = codePointIndex?.codePointToUtf16(offset)
+            ?: ChineseTextLayout.codePointToUtf16Index(text, offset)
+        var snippetMatched = savedAfter.isNotBlank() && text.startsWith(savedAfter, currentUtf16)
+
+        if (savedAfter.isNotBlank() && !snippetMatched) {
+            val matchedUtf16 = findClosestIndex(text, savedAfter, currentUtf16)
+            if (matchedUtf16 >= 0) {
+                offset = codePointIndex?.utf16ToCodePoint(matchedUtf16)
+                    ?: ChineseTextLayout.utf16ToCodePointIndex(text, matchedUtf16)
+                snippetMatched = true
+            }
+        }
+
+        if (!snippetMatched && (offset <= 0 || savedAfter.isNotBlank()) && fragmentOffset != null) {
+            offset = fragmentOffset
+        }
+        return offset.coerceIn(0, textLength.coerceAtLeast(0))
+    }
+
+    fun extractBeforeAfter(
+        text: String,
+        codePointIndex: CodePointIndex?,
+        codePointOffset: Int
+    ): Pair<String, String> {
+        if (text.isEmpty()) return "" to ""
+        val utf16Idx = codePointIndex?.codePointToUtf16(codePointOffset)
+            ?: ChineseTextLayout.codePointToUtf16Index(text, codePointOffset)
+        val beforeStartCp = (codePointOffset - 32).coerceAtLeast(0)
+        val beforeStartUtf16 = codePointIndex?.codePointToUtf16(beforeStartCp)
+            ?: ChineseTextLayout.codePointToUtf16Index(text, beforeStartCp)
+        val afterEndCp = codePointOffset + 32
+        val afterEndUtf16 = codePointIndex?.codePointToUtf16(afterEndCp)
+            ?: ChineseTextLayout.codePointToUtf16Index(text, afterEndCp)
+        return text.substring(beforeStartUtf16, utf16Idx) to text.substring(utf16Idx, afterEndUtf16)
+    }
+
+    private fun findClosestIndex(haystack: String, probe: String, targetOffset: Int): Int {
+        if (probe.isEmpty() || haystack.isEmpty()) return -1
+        var bestIdx = -1
+        var bestDist = Int.MAX_VALUE
+        var idx = haystack.indexOf(probe)
+        while (idx >= 0) {
+            val dist = kotlin.math.abs(idx - targetOffset)
+            if (dist < bestDist) {
+                bestDist = dist
+                bestIdx = idx
+            }
+            idx = haystack.indexOf(probe, idx + 1)
+        }
+        return bestIdx
+    }
+}
+```
+
+<a id="appsrcmainjavacomyuedureaderenginereadingprogressindexkt"></a>
+## 26. `app/src/main/java/com/yuedu/reader/engine/ReadingProgressIndex.kt`
+
+```kotlin
+package com.yuedu.reader.engine
+
+import java.util.concurrent.atomic.AtomicReferenceArray
+
+/**
+ * Weights chapters by extracted body text when available and uses EPUB entry sizes
+ * as a calibrated estimate for chapters that have not been opened yet.
+ */
+internal class ReadingProgressIndex(private val entrySizes: LongArray) {
+    private val textLengths = AtomicReferenceArray<Int>(entrySizes.size)
+
+    fun recordTextLength(chapterIndex: Int, textLength: Int) {
+        if (chapterIndex in entrySizes.indices) {
+            textLengths.set(chapterIndex, textLength.coerceAtLeast(1))
+        }
+    }
+
+    fun progress(chapterIndex: Int, charOffset: Int): Float {
+        if (entrySizes.isEmpty()) return 0f
+        val targetChapter = chapterIndex.coerceIn(entrySizes.indices)
+        val bytesPerCodePoint = calibratedBytesPerCodePoint()
+        var totalWeight = 0.0
+        var precedingWeight = 0.0
+        var chapterLength = 1.0
+        for (index in entrySizes.indices) {
+            val weight = textLengths.get(index)?.toDouble()
+                ?: (entrySizes[index].coerceAtLeast(1L).toDouble() / bytesPerCodePoint).coerceAtLeast(1.0)
+            totalWeight += weight
+            if (index < targetChapter) precedingWeight += weight
+            if (index == targetChapter) chapterLength = weight
+        }
+        val fraction = (charOffset.coerceAtLeast(0) / chapterLength).coerceIn(0.0, 1.0)
+        return ((precedingWeight + chapterLength * fraction) / totalWeight.coerceAtLeast(1.0))
+            .toFloat().coerceIn(0f, 1f)
+    }
+
+    private fun calibratedBytesPerCodePoint(): Double {
+        var knownBytes = 0.0
+        var knownCodePoints = 0.0
+        entrySizes.indices.forEach { index ->
+            val length = textLengths.get(index)
+            if (length != null) {
+                knownBytes += entrySizes[index].coerceAtLeast(1L).toDouble()
+                knownCodePoints += length
+            }
+        }
+        return if (knownCodePoints > 0.0) knownBytes / knownCodePoints else 1.0
+    }
+}
+```
+
 <a id="appsrcmainjavacomyuedureaderenginerealreaderenginekt"></a>
 ## 27. `app/src/main/java/com/yuedu/reader/engine/RealReaderEngine.kt`
 
@@ -9323,10 +9794,12 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.text.TextPaint
 import java.io.File
+import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -9335,6 +9808,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -9356,10 +9830,8 @@ internal class AndroidTextShaper : TextShaper {
 
     private val lock = Any()
     private val cache = LinkedHashMap<PaintKey, TextPaint>(24, 0.75f, true)
-    private val typefaceCache = ConcurrentHashMap<String, Typeface>()
-
     @Volatile
-    private var activeFontKey: String = ReaderPreferences.FONT_SERIF
+    private var activeFontKey: String = ReaderPreferences.FONT_SYSTEM
 
     @Volatile
     private var activeFontPath: String? = null
@@ -9369,21 +9841,8 @@ internal class AndroidTextShaper : TextShaper {
         activeFontPath = fontFilePath
     }
 
-    private fun resolveBaseTypeface(monospace: Boolean, fontKey: String, fontFilePath: String?): Typeface {
-        if (monospace) return Typeface.MONOSPACE
-        return when (fontKey) {
-            ReaderPreferences.FONT_SANS -> Typeface.SANS_SERIF
-            ReaderPreferences.FONT_SERIF -> Typeface.SERIF
-            else -> {
-                val path = fontFilePath
-                if (!path.isNullOrBlank()) {
-                    typefaceCache.getOrPut(path) {
-                        runCatching { Typeface.createFromFile(File(path)) }.getOrDefault(Typeface.SERIF)
-                    }
-                } else Typeface.SERIF
-            }
-        }
-    }
+    private fun resolveBaseTypeface(monospace: Boolean, fontKey: String, fontFilePath: String?): Typeface =
+        TypefaceFactory.resolve(monospace, fontKey, fontFilePath)
 
     private fun paintFor(
         fontSizePx: Float,
@@ -9464,7 +9923,7 @@ internal class AndroidTextShaper : TextShaper {
  * - Opens a lazy ZIP index (metadata, spine, TOC, global CSS only) without parsing
  *   every chapter or unused embedded fonts upfront.
  * - Keeps a single [EpubPackageParser.LazyEpubArchive] handle open for chapter and image reads.
- * - Paginates on a dedicated single-threaded dispatcher (`limitedParallelism(1)`),
+ * - Paginates on a dedicated single-thread executor dispatcher,
  *   so caches are race-free and the main thread never blocks on pagination.
  * - Separates the true reading anchor (href + code-point offset + context) from derived page indices.
  */
@@ -9545,10 +10004,14 @@ private class RealBookSession(
     @Volatile
     private var closed = false
     @Volatile private var currentBookContext: BookContext = BookContext()
+    @Volatile private var baselineComputed = false
+    @Volatile private var layoutThreadId: Long = -1L
 
-    // Single-threaded layout executor guarantees cache safety & deterministic pagination.
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val layoutDispatcher = Dispatchers.Default.limitedParallelism(1)
+    // A true dedicated thread is required because cache ownership is thread-confined.
+    // limitedParallelism(1) serializes tasks but may resume them on different pool threads.
+    private val layoutDispatcher = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "YueduLayout").apply { isDaemon = true }
+    }.asCoroutineDispatcher()
     private val sessionScope = CoroutineScope(SupervisorJob() + layoutDispatcher)
     private val imageSizeCache = ConcurrentHashMap<String, Pair<Int, Int>>()
     private val missingImageSizes = ConcurrentHashMap.newKeySet<String>()
@@ -9607,8 +10070,6 @@ private class RealBookSession(
     @Volatile
     private var pendingLocatorAfter: String = ""
     @Volatile
-    private var pendingLocatorProgression: Float = 0f
-    @Volatile
     private var pendingGoToLastPage: Boolean = false
 
     // Real viewport flag: do NOT run pagination/jumping with a fabricated default size.
@@ -9625,6 +10086,8 @@ private class RealBookSession(
     private val commandMutex = Mutex()
     private val chapterLayoutJobs = ConcurrentHashMap<Int, Job>()
     private var layoutJob: Job? = null
+    @Volatile
+    private var pendingVerticalChapter: Int? = null
 
     @Volatile
     private var scrollCommandSeq = 0L
@@ -9632,12 +10095,9 @@ private class RealBookSession(
     private var pendingScrollCommand: ScrollCommand? = null
 
     // All mutable caches are touched strictly on layoutDispatcher (or read via ConcurrentHashMap).
-    private val chapterCache = ConcurrentHashMap<Int, EpubChapter>()
-    private val chapterTableCache = ConcurrentHashMap<Int, ChapterLayoutTable>()
-    private val scrollSliceCache = ConcurrentHashMap<Int, List<ScrollChunkData>>()
-    private val chapterJoinedText = ConcurrentHashMap<Int, String>()
-    private val chapterCodePointIndex = ConcurrentHashMap<Int, CodePointIndex>()
-    private val chapterBlocksById = ConcurrentHashMap<String, EpubBlock>()
+    private val chapterLayoutCache = ChapterLayoutCache()
+    private val progressIndex = ReadingProgressIndex(lazyArchive.spineEntrySizes)
+    private val locatorResolver = ReadingLocatorResolver()
 
     private val chapterCount: Int get() = lazyArchive.spinePaths.size
 
@@ -9660,16 +10120,34 @@ private class RealBookSession(
         check(!closed) { "BookSession is already closed" }
     }
 
+    private fun markLayoutThread() {
+        val current = Thread.currentThread().id
+        if (layoutThreadId == -1L) {
+            layoutThreadId = current
+        } else {
+            check(current == layoutThreadId) {
+                "layoutDispatcher resumed on a different thread"
+            }
+        }
+    }
+
+    private fun checkLayoutThread() {
+        check(layoutThreadId != -1L && Thread.currentThread().id == layoutThreadId) {
+            "loadChapter/cache mutation must run on the dedicated layout thread"
+        }
+    }
+
     private fun loadChapter(chapterIndex: Int): EpubChapter? {
+        checkLayoutThread()
         if (chapterIndex !in 0 until chapterCount) return null
-        chapterCache[chapterIndex]?.let { return it }
+        chapterLayoutCache.chapter(chapterIndex)?.let { return it }
         val ch = lazyArchive.getOrParseChapter(chapterIndex) ?: return null
-        chapterCache[chapterIndex] = ch
-        // Unified offset text: excludes image alt so charOffset matches joined text strictly!
-        val joined = ch.offsetJoinedText
-        chapterJoinedText[chapterIndex] = joined
-        chapterCodePointIndex[chapterIndex] = CodePointIndex(joined)
-        ch.blocks.forEach { block -> chapterBlocksById[block.id] = block }
+        chapterLayoutCache.cacheChapter(chapterIndex, ch)
+        progressIndex.recordTextLength(chapterIndex, ch.textLength)
+        if (!baselineComputed && ch.textLength >= 500) {
+            baselineComputed = true
+            updateBookContextBaseline(listOf(ch))
+        }
         resolveTocFragmentsForChapter(chapterIndex, ch)
         return ch
     }
@@ -9739,9 +10217,8 @@ private class RealBookSession(
 
         val safeTargetCh = targetChapter.coerceIn(0, chapterCount - 1)
         val needWindow = windowChapters(safeTargetCh)
-        val hasAllWindow = needWindow.all { ch ->
-            if (desiredKey.isVerticalScroll) scrollSliceCache.containsKey(ch)
-            else chapterTableCache.containsKey(ch)
+        val hasAllWindow = needWindow.all { chapterIdx ->
+            chapterLayoutCache.hasLayout(chapterIdx, desiredKey.isVerticalScroll)
         }
         val keyChanged = desiredKey != appliedLayoutKey
         if (!keyChanged && hasAllWindow) {
@@ -9764,17 +10241,14 @@ private class RealBookSession(
             chapterLayoutJobs.values.forEach { it.cancel() }
             chapterLayoutJobs.clear()
         }
-        val hasTargetCached = if (desiredKey.isVerticalScroll) {
-            scrollSliceCache.containsKey(safeTargetCh)
-        } else {
-            chapterTableCache.containsKey(safeTargetCh)
-        }
+        val hasTargetCached = chapterLayoutCache.hasLayout(safeTargetCh, desiredKey.isVerticalScroll)
         if (keyChanged || !hasTargetCached) {
             _engineState.value = EngineState.Paginating
             publishRenderState(isPaginating = true)
         }
 
         val job = sessionScope.launch {
+            markLayoutThread()
             if (closed || gen != layoutGeneration) return@launch
             val space = buildSpace(desiredKey)
             val ordered = listOf(safeTargetCh) + needWindow.filter { it != safeTargetCh }
@@ -9791,7 +10265,7 @@ private class RealBookSession(
                 }
 
                 if (desiredKey.isVerticalScroll) {
-                    if (keyChanged || !scrollSliceCache.containsKey(chIdx)) {
+                    if (keyChanged || !chapterLayoutCache.hasScrollSlices(chIdx)) {
                         val table = layoutEngine.paginateChapter(
                             chapterIndex = chIdx,
                             blocks = ch.blocks,
@@ -9813,15 +10287,14 @@ private class RealBookSession(
                         }
                         if (keyChanged && !swappedRevision) {
                             // Retain old pagination until the new target chapter finishes, then swap atomically.
-                            chapterTableCache.clear()
-                            scrollSliceCache.clear()
+                            chapterLayoutCache.clearLayouts()
                             layoutRevision = nextRev
                             swappedRevision = true
                         }
-                        scrollSliceCache[chIdx] = slices
+                        chapterLayoutCache.cacheScrollSlices(chIdx, slices)
                     }
                 } else {
-                    if (keyChanged || !chapterTableCache.containsKey(chIdx)) {
+                    if (keyChanged || !chapterLayoutCache.hasLayout(chIdx, isVerticalScroll = false)) {
                         val table = layoutEngine.paginateChapter(
                             chapterIndex = chIdx,
                             blocks = ch.blocks,
@@ -9830,12 +10303,11 @@ private class RealBookSession(
                         )
                         if (closed || gen != layoutGeneration) return@launch
                         if (keyChanged && !swappedRevision) {
-                            chapterTableCache.clear()
-                            scrollSliceCache.clear()
+                            chapterLayoutCache.clearLayouts()
                             layoutRevision++
                             swappedRevision = true
                         }
-                        chapterTableCache[chIdx] = table
+                        chapterLayoutCache.cachePageTable(chIdx, table)
                     }
                 }
 
@@ -9847,7 +10319,7 @@ private class RealBookSession(
                     }
                     val pageIdx = if (pendingGoToLastPage && !desiredKey.isVerticalScroll) {
                         pendingGoToLastPage = false
-                        val pages = chapterTableCache[chIdx]?.pages.orEmpty()
+                        val pages = chapterLayoutCache.pageTable(chIdx)?.pages.orEmpty()
                         val lastIdx = if (viewport.isDual && pages.size >= 2) {
                             pages.lastIndex - (pages.lastIndex % 2)
                         } else pages.lastIndex.coerceAtLeast(0)
@@ -9863,80 +10335,59 @@ private class RealBookSession(
             }
 
             if (closed || gen != layoutGeneration) return@launch
+            pruneCachesAround(safeTargetCh)
             appliedLayoutKey = desiredKey
             _engineState.value = EngineState.Ready
             publishRenderState(isPaginating = false)
         }
         chapterLayoutJobs[safeTargetCh] = job
         if (keyChanged) layoutJob = job
-        job.invokeOnCompletion { chapterLayoutJobs.remove(safeTargetCh, job) }
+        job.invokeOnCompletion {
+            chapterLayoutJobs.remove(safeTargetCh, job)
+            if (chapterLayoutJobs.values.none { it.isActive }) {
+                val pendingChapter = pendingVerticalChapter
+                pendingVerticalChapter = null
+                if (pendingChapter != null && !closed && !chapterLayoutCache.hasScrollSlices(pendingChapter)) {
+                    requestVerticalChapterLayout(pendingChapter)
+                }
+            }
+        }
     }
 
     private fun resolvePendingAnchorIfNeeded(chapterIdx: Int) {
-        val ch = chapterCache[chapterIdx] ?: return
-        if (anchorFragment.isNotBlank()) {
-            val block = ch.blocks.firstOrNull { anchorFragment in it.anchorIds }
-            if (block != null) {
-                anchorOffsetCp = block.charOffset
-            }
-            pendingLocatorAfter = ""
-            pendingLocatorProgression = 0f
-            return
-        }
-        val probeSource = pendingLocatorAfter
-        if (probeSource.isNotBlank()) {
-            val joined = chapterJoinedText[chapterIdx].orEmpty()
-            val probe = probeSource.take(12)
-            val cpIdx = chapterCodePointIndex[chapterIdx]
-            val probeUtf16 = cpIdx?.codePointToUtf16(anchorOffsetCp)
-                ?: ChineseTextLayout.codePointToUtf16Index(joined, anchorOffsetCp)
-            val atOffset = if (probeUtf16 in joined.indices) {
-                joined.substring(probeUtf16, (probeUtf16 + probe.length).coerceAtMost(joined.length))
-            } else ""
-            if (atOffset != probe) {
-                val foundUtf16 = findClosestIndex(joined, probe, probeUtf16)
-                if (foundUtf16 >= 0) {
-                    anchorOffsetCp = cpIdx?.utf16ToCodePoint(foundUtf16)
-                        ?: ChineseTextLayout.utf16ToCodePointIndex(joined, foundUtf16)
-                } else if (pendingLocatorProgression > 0f && anchorOffsetCp > ch.textLength) {
-                    anchorOffsetCp = (ch.textLength * pendingLocatorProgression).toInt().coerceIn(0, ch.textLength)
-                }
-            }
-            pendingLocatorAfter = ""
-            pendingLocatorProgression = 0f
-        }
+        val ch = chapterLayoutCache.chapter(chapterIdx) ?: return
+        val joined = chapterLayoutCache.joinedText(chapterIdx).orEmpty()
+        val codePointIndex = chapterLayoutCache.codePointIndex(chapterIdx)
+        val fragmentOffset = if (anchorFragment.isNotBlank()) {
+            ch.blocks.firstOrNull { anchorFragment in it.anchorIds }?.charOffset
+        } else null
+        anchorOffsetCp = locatorResolver.resolveOffset(
+            text = joined,
+            codePointIndex = codePointIndex,
+            currentOffset = anchorOffsetCp,
+            textLength = ch.textLength,
+            savedAfter = pendingLocatorAfter,
+            fragmentOffset = fragmentOffset
+        )
+        pendingLocatorAfter = ""
     }
 
     private fun computeProgress(chapterIdx: Int, charOffsetCp: Int): Float {
-        if (chapterCount <= 0) return 0f
-        val safeIdx = chapterIdx.coerceIn(0, chapterCount - 1)
-        val chBytes = lazyArchive.spineEntrySizes.getOrElse(safeIdx) { 100L }
-        val startBytes = lazyArchive.chapterStartBytes.getOrElse(safeIdx) { 0L }
-        val chLen = chapterCache[safeIdx]?.textLength?.coerceAtLeast(1)
-        val inChapterFrac = if (chLen != null) {
-            (charOffsetCp.toFloat() / chLen).coerceIn(0f, 1f)
-        } else 0f
-        return ((startBytes + chBytes * inChapterFrac) / lazyArchive.totalEstimatedBytes).toFloat().coerceIn(0f, 1f)
+        return progressIndex.progress(chapterIdx, charOffsetCp)
     }
 
     /** Extracts surrounding snippet strictly using O(log p) [CodePointIndex]. */
     private fun extractBeforeAfterCp(chapterIdx: Int, codePointOffset: Int): Pair<String, String> {
-        val joined = chapterJoinedText[chapterIdx].orEmpty()
-        if (joined.isEmpty()) return "" to ""
-        val cpIdx = chapterCodePointIndex[chapterIdx]
-        val utf16Idx = cpIdx?.codePointToUtf16(codePointOffset)
-            ?: ChineseTextLayout.codePointToUtf16Index(joined, codePointOffset)
-        val beforeStartCp = (codePointOffset - 32).coerceAtLeast(0)
-        val beforeStartUtf16 = cpIdx?.codePointToUtf16(beforeStartCp)
-            ?: ChineseTextLayout.codePointToUtf16Index(joined, beforeStartCp)
-        val afterEndCp = codePointOffset + 32
-        val afterEndUtf16 = cpIdx?.codePointToUtf16(afterEndCp)
-            ?: ChineseTextLayout.codePointToUtf16Index(joined, afterEndCp)
-        return joined.substring(beforeStartUtf16, utf16Idx) to joined.substring(utf16Idx, afterEndUtf16)
+        val joined = chapterLayoutCache.joinedText(chapterIdx).orEmpty()
+        return locatorResolver.extractBeforeAfter(
+            joined,
+            chapterLayoutCache.codePointIndex(chapterIdx),
+            codePointOffset
+        )
     }
 
     private fun findSliceForOffset(chapterIdx: Int, codePointOffset: Int): Int {
-        val slices = scrollSliceCache[chapterIdx] ?: return 0
+        val slices = chapterLayoutCache.scrollSlices(chapterIdx) ?: return 0
         if (slices.isEmpty()) return 0
         val target = codePointOffset.coerceAtLeast(0)
         for (i in slices.indices) {
@@ -9946,7 +10397,7 @@ private class RealBookSession(
     }
 
     private fun findPageForOffsetFromCache(chapterIdx: Int, codePointOffset: Int): Int {
-        val pages = chapterTableCache[chapterIdx]?.pages ?: return 0
+        val pages = chapterLayoutCache.pageTable(chapterIdx)?.pages ?: return 0
         if (pages.isEmpty()) return 0
         val target = codePointOffset.coerceAtLeast(0)
         for (i in pages.indices) {
@@ -9962,7 +10413,7 @@ private class RealBookSession(
     ) {
         if (chapterCount <= 0) return
         val safeChapter = chapterIdx.coerceIn(0, chapterCount - 1)
-        val pages = chapterTableCache[safeChapter]?.pages.orEmpty()
+        val pages = chapterLayoutCache.pageTable(safeChapter)?.pages.orEmpty()
         val safePage = if (pages.isNotEmpty()) pageIdx.coerceIn(0, pages.lastIndex) else 0
         val chHref = lazyArchive.spinePaths.getOrElse(safeChapter) { "" }
         val (before, after) = extractBeforeAfterCp(safeChapter, anchorOffsetCp)
@@ -9975,10 +10426,10 @@ private class RealBookSession(
         val tocTitle = _tocState.value
             .lastOrNull { it.index < safeChapter || (it.index == safeChapter && it.charOffset <= anchorOffsetCp) }
             ?.title
-            ?: chapterCache[safeChapter]?.title
+            ?: chapterLayoutCache.chapter(safeChapter)?.title
             ?: "第 ${safeChapter + 1} 章"
 
-        val totalCachedPages = chapterTableCache.values.sumOf { it.pages.size }.coerceAtLeast(pages.size.coerceAtLeast(1))
+        val totalCachedPages = chapterLayoutCache.totalPageCount().coerceAtLeast(pages.size.coerceAtLeast(1))
 
         _position.value = ReadingPosition(
             locator = Locator(
@@ -10008,17 +10459,17 @@ private class RealBookSession(
             // Each laid-out chapter expands into ~1-screen-high slices; pending chapters keep a stable placeholder key.
             val chunks = ArrayList<ScrollChunkData>(chapterCount * 2)
             for (idx in 0 until chapterCount) {
-                val slices = scrollSliceCache[idx]
+                val slices = chapterLayoutCache.scrollSlices(idx)
                 if (!slices.isNullOrEmpty()) {
                     chunks.addAll(slices)
                 } else {
                     chunks += ScrollChunkData(
                         key = "scroll-ch-$idx-s-0",
                         chapterIndex = idx,
-                        chapterTitle = chapterCache[idx]?.title
+                        chapterTitle = chapterLayoutCache.chapter(idx)?.title
                             ?: _tocState.value.firstOrNull { it.index == idx }?.title
                             ?: "第 ${idx + 1} 章",
-                        totalCodePoints = chapterCache[idx]?.textLength?.coerceAtLeast(1) ?: 1,
+                        totalCodePoints = chapterLayoutCache.chapter(idx)?.textLength?.coerceAtLeast(1) ?: 1,
                         fragment = PageFragmentResult(emptyList(), 0, 0, 0f, null),
                         sliceIndex = 0,
                         pageKey = PageKey(idx, 0, layoutRevision)
@@ -10041,7 +10492,7 @@ private class RealBookSession(
             )
         } else {
             val step = if (isDual) 2 else 1
-            val pages = chapterTableCache[current.chapterIndex]?.pages.orEmpty()
+            val pages = chapterLayoutCache.pageTable(current.chapterIndex)?.pages.orEmpty()
             val visible = if (pages.isNotEmpty()) {
                 if (isDual) listOfNotNull(pages.getOrNull(current.currentPage), pages.getOrNull(current.currentPage + 1))
                 else listOfNotNull(pages.getOrNull(current.currentPage))
@@ -10058,7 +10509,7 @@ private class RealBookSession(
                     else listOfNotNull(pages.getOrNull(p))
                 }
                 current.chapterIndex > 0 -> {
-                    val prevChPages = chapterTableCache[current.chapterIndex - 1]?.pages.orEmpty()
+                    val prevChPages = chapterLayoutCache.pageTable(current.chapterIndex - 1)?.pages.orEmpty()
                     if (prevChPages.isNotEmpty()) {
                         val p = if (isDual && prevChPages.size >= 2) prevChPages.lastIndex - (prevChPages.lastIndex % 2) else prevChPages.lastIndex
                         prevChIdx = current.chapterIndex - 1
@@ -10081,7 +10532,7 @@ private class RealBookSession(
                     else listOfNotNull(pages.getOrNull(n))
                 }
                 current.chapterIndex + 1 < chapterCount -> {
-                    val nextChPages = chapterTableCache[current.chapterIndex + 1]?.pages.orEmpty()
+                    val nextChPages = chapterLayoutCache.pageTable(current.chapterIndex + 1)?.pages.orEmpty()
                     if (nextChPages.isNotEmpty()) {
                         nextChIdx = current.chapterIndex + 1
                         nextPgIdx = 0
@@ -10122,6 +10573,33 @@ private class RealBookSession(
 
     override fun readImageBytes(entryPath: String): ByteArray? = lazyArchive.readImageBytes(entryPath)
 
+    override fun openLink(href: String, chapterIndex: Int) {
+        val raw = href.trim()
+        if (raw.isEmpty()) return
+        val basePath = lazyArchive.spinePaths.getOrNull(chapterIndex) ?: return
+        runCatching {
+            val targetUri = URI(basePath).resolve(URI(raw)).normalize()
+            val targetPath = targetUri.path.orEmpty().removePrefix("/")
+            val targetChapter = lazyArchive.spinePaths.indexOfFirst { candidate ->
+                candidate.removePrefix("/") == targetPath ||
+                    candidate.removePrefix("./") == targetPath ||
+                    candidate.endsWith("/$targetPath")
+            }
+            if (targetChapter >= 0) {
+                goTo(
+                    Locator(
+                        chapterId = "chapter-$targetChapter",
+                        charOffset = 0,
+                        progression = computeProgress(targetChapter, 0),
+                        href = lazyArchive.spinePaths[targetChapter],
+                        fragment = targetUri.fragment.orEmpty()
+                    ),
+                    userInitiated = true
+                )
+            }
+        }
+    }
+
     override fun goTo(locator: Locator, userInitiated: Boolean) {
         ensureOpen()
         if (locator.formatVersion > Locator.CURRENT_VERSION) {
@@ -10145,18 +10623,13 @@ private class RealBookSession(
         anchorBefore = locator.before
         anchorAfter = locator.after
         pendingLocatorAfter = locator.after
-        pendingLocatorProgression = locator.progression
 
         if (!hasViewport) {
             publishPosition(chapter, 0, isUserNavigation = userInitiated)
             return
         }
 
-        val isTargetCached = if (_preferences.value.isVerticalScroll) {
-            scrollSliceCache.containsKey(chapter)
-        } else {
-            chapterTableCache.containsKey(chapter)
-        }
+        val isTargetCached = chapterLayoutCache.hasLayout(chapter, _preferences.value.isVerticalScroll)
         if (isTargetCached) {
             resolvePendingAnchorIfNeeded(chapter)
             val cachedPage = findPageForOffsetFromCache(chapter, anchorOffsetCp)
@@ -10194,21 +10667,21 @@ private class RealBookSession(
         anchorBefore = target.before
         anchorAfter = target.after
         pendingLocatorAfter = target.after
-        pendingLocatorProgression = target.progression
 
         if (!hasViewport) {
             publishPosition(chapter, 0, isUserNavigation = true)
             return@withLock NavResult.Arrived(_position.value)
         }
 
-        return@withLock withContext(layoutDispatcher) {
+        val result = withContext(layoutDispatcher) {
+            markLayoutThread()
             if (closed) return@withContext NavResult.Failed("会话已关闭")
             val ch = loadChapter(chapter) ?: return@withContext NavResult.Failed("无法解析章节")
             resolvePendingAnchorIfNeeded(chapter)
             val key = currentLayoutKey()
             val space = buildSpace(key)
             if (key.isVerticalScroll) {
-                val slices = scrollSliceCache[chapter] ?: run {
+                val slices = chapterLayoutCache.scrollSlices(chapter) ?: run {
                     val table = layoutEngine.paginateChapter(chapter, ch.blocks, space, shouldCancel = { closed })
                     table.pages.mapIndexed { sIdx, page ->
                         ScrollChunkData(
@@ -10220,7 +10693,7 @@ private class RealBookSession(
                             sliceIndex = sIdx,
                             pageKey = PageKey(chapter, sIdx, layoutRevision)
                         )
-                    }.also { scrollSliceCache[chapter] = it }
+                    }.also { chapterLayoutCache.cacheScrollSlices(chapter, it) }
                 }
                 val sliceIdx = findSliceForOffset(chapter, anchorOffsetCp)
                 appliedLayoutKey = key
@@ -10230,12 +10703,12 @@ private class RealBookSession(
                 publishRenderState(isPaginating = false)
                 NavResult.Arrived(_position.value)
             } else {
-                val table = chapterTableCache[chapter] ?: layoutEngine.paginateChapter(
+                val table = chapterLayoutCache.pageTable(chapter) ?: layoutEngine.paginateChapter(
                     chapterIndex = chapter,
                     blocks = ch.blocks,
                     space = space,
                     shouldCancel = { closed }
-                ).also { chapterTableCache[chapter] = it }
+                ).also { chapterLayoutCache.cachePageTable(chapter, it) }
                 appliedLayoutKey = key
                 val pageIdx = findPageForOffsetFromCache(chapter, anchorOffsetCp)
                 publishPosition(chapter, pageIdx, isUserNavigation = true)
@@ -10244,6 +10717,10 @@ private class RealBookSession(
                 NavResult.Arrived(_position.value)
             }
         }
+        if (result is NavResult.Arrived) {
+            scheduleLayout(chapter, target.charOffset.coerceAtLeast(0), userInitiated = false)
+        }
+        return@withLock result
     }
 
     override suspend fun goToTocItemSuspending(tocItem: TocItem): NavResult {
@@ -10253,7 +10730,7 @@ private class RealBookSession(
         val offset = if (tocItem.charOffset > 0) {
             tocItem.charOffset
         } else if (tocItem.fragment.isNotBlank()) {
-            chapterCache[chIdx]?.blocks?.firstOrNull { tocItem.fragment in it.anchorIds }?.charOffset ?: 0
+            chapterLayoutCache.chapter(chIdx)?.blocks?.firstOrNull { tocItem.fragment in it.anchorIds }?.charOffset ?: 0
         } else 0
         return goTo(
             Locator(
@@ -10273,7 +10750,7 @@ private class RealBookSession(
         val offset = if (tocItem.charOffset > 0) {
             tocItem.charOffset
         } else if (tocItem.fragment.isNotBlank()) {
-            chapterCache[chIdx]?.blocks?.firstOrNull { tocItem.fragment in it.anchorIds }?.charOffset ?: 0
+            chapterLayoutCache.chapter(chIdx)?.blocks?.firstOrNull { tocItem.fragment in it.anchorIds }?.charOffset ?: 0
         } else 0
         goTo(
             Locator(
@@ -10292,7 +10769,7 @@ private class RealBookSession(
         if (!hasViewport) return
         val current = _position.value
         val step = if (viewport.isDual && !_preferences.value.isVerticalScroll) 2 else 1
-        val pages = chapterTableCache[current.chapterIndex]?.pages
+        val pages = chapterLayoutCache.pageTable(current.chapterIndex)?.pages
         if (pages == null) {
             scheduleLayout(current.chapterIndex, anchorOffsetCp, userInitiated = false)
             return
@@ -10310,7 +10787,7 @@ private class RealBookSession(
             anchorOffsetCp = 0
             anchorFragment = ""
             publishPosition(nextCh, 0, isUserNavigation = true)
-            publishRenderState(isPaginating = !chapterTableCache.containsKey(nextCh))
+            publishRenderState(isPaginating = !chapterLayoutCache.hasLayout(nextCh, isVerticalScroll = false))
             scheduleLayout(nextCh, 0, userInitiated = true)
         }
     }
@@ -10320,7 +10797,7 @@ private class RealBookSession(
         if (!hasViewport) return
         val current = _position.value
         val step = if (viewport.isDual && !_preferences.value.isVerticalScroll) 2 else 1
-        val pages = chapterTableCache[current.chapterIndex]?.pages
+        val pages = chapterLayoutCache.pageTable(current.chapterIndex)?.pages
         if (pages == null) {
             scheduleLayout(current.chapterIndex, anchorOffsetCp, userInitiated = false)
             return
@@ -10340,7 +10817,7 @@ private class RealBookSession(
             publishRenderState(isPaginating = false)
         } else if (current.chapterIndex > 0) {
             val prevCh = current.chapterIndex - 1
-            val prevPages = chapterTableCache[prevCh]?.pages
+            val prevPages = chapterLayoutCache.pageTable(prevCh)?.pages
             if (prevPages != null && prevPages.isNotEmpty()) {
                 val target = if (step == 2 && prevPages.size >= 2) {
                     prevPages.lastIndex - (prevPages.lastIndex % 2)
@@ -10401,7 +10878,7 @@ private class RealBookSession(
 
     override fun onScrollChanged(chapterIndex: Int, scrollFraction: Float) {
         if (closed) return
-        val ch = chapterCache[chapterIndex] ?: return
+        val ch = chapterLayoutCache.chapter(chapterIndex) ?: return
         val clamped = scrollFraction.coerceIn(0f, 1f)
         val offsetCp = (ch.textLength * clamped).toInt().coerceIn(0, ch.textLength)
         if (anchorChapter == chapterIndex && anchorOffsetCp == offsetCp) return
@@ -10415,7 +10892,11 @@ private class RealBookSession(
     /** Line-level vertical scroll tracking: converts exact Y offset to code-point offset without cancelling prefetch. */
     override fun onScrollOffsetChanged(chapterIndex: Int, scrollOffsetPx: Int) {
         if (closed) return
-        val slices = scrollSliceCache[chapterIndex] ?: return
+        val slices = chapterLayoutCache.scrollSlices(chapterIndex) ?: run {
+            requestVerticalChapterLayout(chapterIndex)
+            return
+        }
+        pendingVerticalChapter = null
         val firstSlice = slices.firstOrNull() ?: return
         val offsetCp = firstSlice.fragment.findCharOffsetAtY(scrollOffsetPx.toFloat())
         val chapterChanged = anchorChapter != chapterIndex
@@ -10432,7 +10913,11 @@ private class RealBookSession(
     /** Slice-level vertical scroll tracking: called on scroll stop or throttled (>=250ms). */
     override fun onVisibleSlice(chapterIndex: Int, sliceIndex: Int, offsetPx: Int) {
         if (closed) return
-        val slice = scrollSliceCache[chapterIndex]?.getOrNull(sliceIndex) ?: return
+        val slice = chapterLayoutCache.scrollSlices(chapterIndex)?.getOrNull(sliceIndex) ?: run {
+            requestVerticalChapterLayout(chapterIndex)
+            return
+        }
+        pendingVerticalChapter = null
         val offsetCp = slice.fragment.findCharOffsetAtY(offsetPx.toFloat())
         val chapterChanged = anchorChapter != chapterIndex
         if (anchorChapter == chapterIndex && anchorOffsetCp == offsetCp) return
@@ -10443,6 +10928,22 @@ private class RealBookSession(
         if (chapterChanged) {
             scheduleLayout(chapterIndex, offsetCp, userInitiated = false)
         }
+    }
+
+    private fun requestVerticalChapterLayout(chapterIndex: Int) {
+        if (chapterIndex !in 0 until chapterCount || chapterLayoutCache.hasScrollSlices(chapterIndex)) return
+        if (chapterLayoutJobs.values.any { it.isActive }) {
+            pendingVerticalChapter = chapterIndex
+            return
+        }
+        anchorChapter = chapterIndex
+        anchorOffsetCp = 0
+        anchorFragment = ""
+        scheduleLayout(
+            targetChapter = chapterIndex,
+            targetOffsetCp = 0,
+            userInitiated = true
+        )
     }
 
     override fun onLongPress(fragment: PageFragmentResult, tapX: Float, tapY: Float) {
@@ -10465,7 +10966,7 @@ private class RealBookSession(
             }
         }
 
-        val block = chapterBlocksById[textItem.blockId]
+        val block = chapterLayoutCache.block(textItem.blockId)
         val chIdx = textItem.chapterIndex
         val chHref = lazyArchive.spinePaths.getOrElse(chIdx) { "" }
 
@@ -10504,7 +11005,7 @@ private class RealBookSession(
 
     override fun updateSelection(chapterIndex: Int, startOffsetCp: Int, endOffsetCp: Int) {
         if (closed || !_preferences.value.longPressSelect) return
-        val joined = chapterJoinedText[chapterIndex] ?: return
+        val joined = chapterLayoutCache.joinedText(chapterIndex) ?: return
         val totalCp = joined.codePointCount(0, joined.length)
         if (totalCp <= 0) return
         val rawStart = startOffsetCp.coerceIn(0, totalCp - 1)
@@ -10512,7 +11013,7 @@ private class RealBookSession(
         val safeStart = minOf(rawStart, rawEnd)
         val safeEnd = maxOf(rawStart, rawEnd).coerceAtLeast((safeStart + 1).coerceAtMost(totalCp))
         if (safeEnd <= safeStart) return
-        val cpIdx = chapterCodePointIndex[chapterIndex]
+        val cpIdx = chapterLayoutCache.codePointIndex(chapterIndex)
         val uStart = cpIdx?.codePointToUtf16(safeStart) ?: ChineseTextLayout.codePointToUtf16Index(joined, safeStart)
         val uEnd = cpIdx?.codePointToUtf16(safeEnd) ?: ChineseTextLayout.codePointToUtf16Index(joined, safeEnd)
         if (uEnd <= uStart) return
@@ -10534,6 +11035,7 @@ private class RealBookSession(
     }
 
     override fun sentences(from: Locator): Flow<Sentence> = flow {
+        markLayoutThread()
         ensureOpen()
         val startChapter = from.chapterId.removePrefix("chapter-").toIntOrNull()
             ?.coerceIn(0, (chapterCount - 1).coerceAtLeast(0)) ?: 0
@@ -10563,7 +11065,7 @@ private class RealBookSession(
                 }
             }
         }
-    }
+    }.flowOn(layoutDispatcher)
 
     override fun close() {
         closed = true
@@ -10571,13 +11073,9 @@ private class RealBookSession(
         chapterLayoutJobs.values.forEach { it.cancel() }
         chapterLayoutJobs.clear()
         sessionScope.cancel()
+        layoutDispatcher.close()
         _selection.value = null
-        chapterCache.clear()
-        chapterTableCache.clear()
-        scrollSliceCache.clear()
-        chapterJoinedText.clear()
-        chapterCodePointIndex.clear()
-        chapterBlocksById.clear()
+        chapterLayoutCache.clear()
         lazyArchive.close()
         onClosed(bookId)
     }
@@ -10589,50 +11087,33 @@ private class RealBookSession(
     }
 
     /** Resolves a footnote href (same-file `#id` or cross-file `notes.xhtml#n3`). */
-    fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? {
-        val frag = href.substringAfter('#', "").trim()
-        val filePart = href.substringBefore('#', "").trim()
-        val targetChapter = if (filePart.isEmpty()) {
-            loadChapter(currentChapterIndex)
-        } else {
-            val normalized = filePart.trimStart('/')
-            val resolvedIdx = lazyArchive.spinePaths.indexOfFirst {
-                it.equals(normalized, ignoreCase = true) ||
-                    it.endsWith("/$normalized", ignoreCase = true) ||
-                    it.substringAfterLast('/').equals(normalized.substringAfterLast('/'), ignoreCase = true)
-            }.takeIf { it >= 0 } ?: currentChapterIndex
-            loadChapter(resolvedIdx)
-        } ?: return null
-        if (frag.isNotEmpty()) {
-            targetChapter.footnotes[frag]?.let { return it }
-            targetChapter.blocks.firstOrNull { frag in it.anchorIds }?.let { return listOf(it) }
-        }
-        return null
-    }
-
-    /** Finds the occurrence of [probe] in [haystack] closest to [targetOffset] (Section 6). */
-    private fun findClosestIndex(haystack: String, probe: String, targetOffset: Int): Int {
-        if (probe.isEmpty() || haystack.isEmpty()) return -1
-        var bestIdx = -1
-        var bestDist = Int.MAX_VALUE
-        var idx = haystack.indexOf(probe)
-        while (idx >= 0) {
-            val dist = kotlin.math.abs(idx - targetOffset)
-            if (dist < bestDist) {
-                bestDist = dist
-                bestIdx = idx
+    override suspend fun resolveFootnote(href: String, currentChapterIndex: Int): List<EpubBlock>? =
+        withContext(layoutDispatcher) {
+            if (closed) return@withContext null
+            markLayoutThread()
+            val frag = href.substringAfter('#', "").trim()
+            val filePart = href.substringBefore('#', "").trim()
+            val targetChapter = if (filePart.isEmpty()) {
+                loadChapter(currentChapterIndex)
+            } else {
+                val normalized = filePart.trimStart('/')
+                val resolvedIdx = lazyArchive.spinePaths.indexOfFirst {
+                    it.equals(normalized, ignoreCase = true) ||
+                        it.endsWith("/$normalized", ignoreCase = true) ||
+                        it.substringAfterLast('/').equals(normalized.substringAfterLast('/'), ignoreCase = true)
+                }.takeIf { it >= 0 } ?: currentChapterIndex
+                loadChapter(resolvedIdx)
+            } ?: return@withContext null
+            if (frag.isNotEmpty()) {
+                targetChapter.footnotes[frag]?.let { return@withContext it }
+                targetChapter.blocks.firstOrNull { frag in it.anchorIds }?.let { return@withContext listOf(it) }
             }
-            idx = haystack.indexOf(probe, idx + 1)
+            null
         }
-        return bestIdx
-    }
 
     /** Retains only chapters within [windowRadius] of [centerChapter] to bound memory growth. */
     fun pruneCachesAround(centerChapter: Int, windowRadius: Int = 2) {
-        val keepRange = (centerChapter - windowRadius)..(centerChapter + windowRadius)
-        chapterCache.keys.filter { it !in keepRange }.forEach { chapterCache.remove(it) }
-        chapterJoinedText.keys.filter { it !in keepRange }.forEach { chapterJoinedText.remove(it) }
-        chapterCodePointIndex.keys.filter { it !in keepRange }.forEach { chapterCodePointIndex.remove(it) }
+        chapterLayoutCache.pruneAround(centerChapter, windowRadius, lazyArchive)
     }
 }
 ```
@@ -10668,8 +11149,16 @@ object StylePolicy {
     const val HEADING_SHRINK_STEP = 0.9f
     const val MAX_HEADING_LINES_BEFORE_SHRINK = 3
 
-    const val HEADING_LINE_HEIGHT = 1.35f
+    // Ratios are relative to the reader-controlled body size (1.0 = body text).
+    const val HEADING_1_SCALE = 1.60f
+    const val HEADING_2_SCALE = 1.38f
+    const val HEADING_3_SCALE = 1.22f
+    const val HEADING_4_SCALE = 1.10f
+    const val HEADING_5_6_SCALE = 1.02f
+    const val CAPTION_SCALE = 0.82f
+    const val FOOTNOTE_SCALE = 0.82f
     const val PRE_LINE_HEIGHT = 1.45f
+    const val HEADING_LINE_HEIGHT = 1.35f
 
     const val MAX_HORIZONTAL_MARGIN_RATIO = 0.25f
     const val MAX_VERTICAL_MARGIN_EM = 2.0f
@@ -10766,8 +11255,15 @@ object StylePolicy {
 
         val isBodyOrList = (block is EpubBlock.Paragraph && !isCaption) || block is EpubBlock.ListItem
         val normalizedScale = when {
+            isHeading -> when ((block as EpubBlock.Heading).level) {
+                1 -> HEADING_1_SCALE
+                2 -> HEADING_2_SCALE
+                3 -> HEADING_3_SCALE
+                4 -> HEADING_4_SCALE
+                else -> HEADING_5_6_SCALE
+            }
             isBodyOrList -> 1.0f
-            isCaption -> min(displayScale(raw.fontSizeScale, ctx.baselineFontScale), 0.88f)
+            isCaption -> CAPTION_SCALE
             isPre -> min(displayScale(raw.fontSizeScale, ctx.baselineFontScale), 0.92f)
             else -> displayScale(raw.fontSizeScale, ctx.baselineFontScale)
         }
@@ -10997,8 +11493,79 @@ object SyncMergeEngine {
 }
 ```
 
+<a id="appsrcmainjavacomyuedureaderenginetypefacefactorykt"></a>
+## 30. `app/src/main/java/com/yuedu/reader/engine/TypefaceFactory.kt`
+
+```kotlin
+package com.yuedu.reader.engine
+
+import android.content.Context
+import android.graphics.Typeface
+import android.graphics.fonts.Font
+import android.graphics.fonts.FontFamily
+import android.os.Build
+import androidx.annotation.FontRes
+import androidx.core.content.res.ResourcesCompat
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Shared thread-safe [Typeface] factory for both text measurement ([AndroidTextShaper])
+ * and Canvas rendering ([DisplayListPainter]) so glyph metrics and fallback fonts always match.
+ */
+object TypefaceFactory {
+    private val cache = ConcurrentHashMap<String, Typeface>()
+    private val builtInFonts = ConcurrentHashMap<String, Pair<Context, Int>>()
+
+    fun registerBuiltInFont(context: Context, fontKey: String, @FontRes fontRes: Int) {
+        builtInFonts[fontKey] = context.applicationContext to fontRes
+        cache.remove("builtin:$fontKey")
+    }
+
+    fun resolve(monospace: Boolean, fontKey: String, fontFilePath: String?): Typeface {
+        if (monospace) return Typeface.MONOSPACE
+        return when (fontKey) {
+            ReaderPreferences.FONT_SYSTEM -> Typeface.DEFAULT
+            ReaderPreferences.FONT_SOURCE_HAN_SERIF -> {
+                val cacheKey = "builtin:$fontKey"
+                cache.getOrPut(cacheKey) {
+                    val (fontContext, fontRes) = builtInFonts[fontKey]
+                        ?: error("Built-in typeface is not registered: $fontKey")
+                    ResourcesCompat.getFont(fontContext, fontRes)
+                        ?: error("Unable to load built-in typeface: $fontKey")
+                }
+            }
+            else -> {
+                val path = fontFilePath?.takeIf(String::isNotBlank) ?: return Typeface.DEFAULT
+                cache.getOrPut(path) { loadCustomTypeface(path) }
+            }
+        }
+    }
+
+    private fun loadCustomTypeface(fontFilePath: String): Typeface {
+        return runCatching {
+            val file = File(fontFilePath)
+            if (!file.exists()) return@runCatching Typeface.DEFAULT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val userFont = Font.Builder(file).build()
+                val userFamily = FontFamily.Builder(userFont).build()
+                Typeface.CustomFallbackBuilder(userFamily)
+                    .setSystemFallback("serif")
+                    .build()
+            } else {
+                Typeface.createFromFile(file)
+            }
+        }.getOrDefault(Typeface.DEFAULT)
+    }
+
+    fun clearCache() {
+        cache.clear()
+    }
+}
+```
+
 <a id="appsrcmainjavacomyuedureaderuireaderactionskt"></a>
-## 30. `app/src/main/java/com/yuedu/reader/ui/ReaderActions.kt`
+## 31. `app/src/main/java/com/yuedu/reader/ui/ReaderActions.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
@@ -11095,6 +11662,9 @@ sealed interface ReaderAction {
     data class RemoveImportedFont(val fontName: String) : ReaderAction
     data object RequestImportFont : ReaderAction
     data class ImportFontFromUri(val uri: Uri) : ReaderAction
+    data class OpenFootnote(val href: String, val chapterIndex: Int, val label: String) : ReaderAction
+    data class ConfirmRemoteProgressJump(val bookId: String) : ReaderAction
+    data class DismissRemoteProgressJump(val bookId: String) : ReaderAction
 }
 
 enum class SwitchSettingKey {
@@ -11108,7 +11678,7 @@ enum class SwitchSettingKey {
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireaderuistatekt"></a>
-## 31. `app/src/main/java/com/yuedu/reader/ui/ReaderUiState.kt`
+## 32. `app/src/main/java/com/yuedu/reader/ui/ReaderUiState.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
@@ -11185,9 +11755,9 @@ data class ReaderUiState(
     val selectedSentence: String? = null,
     val readerThemeIndex: Int = 0,
     val fontIndex: Int = 0,
-    val fontSizeSp: Int = 18,
-    val lineHeightRatio: Float = 1.9f,
-    val isVerticalScroll: Boolean = false,
+    val fontSizeSp: Int = ReaderOptions.FONT_SIZE_DEFAULT_SP,
+    val lineHeightRatio: Float = ReaderOptions.LINE_HEIGHT_DEFAULT,
+    val isVerticalScroll: Boolean = true,
     val hasAccount: Boolean = false,
     val provider: SyncProvider = SyncProvider.WEBDAV,
     val syncStatus: SyncStatus = SyncStatus.UNSET,
@@ -11220,10 +11790,11 @@ data class ReaderUiState(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireaderviewmodelkt"></a>
-## 32. `app/src/main/java/com/yuedu/reader/ui/ReaderViewModel.kt`
+## 33. `app/src/main/java/com/yuedu/reader/ui/ReaderViewModel.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
+import kotlin.math.roundToInt
 
 import android.app.Application
 import android.net.Uri
@@ -11261,6 +11832,7 @@ import com.yuedu.reader.engine.RealImportService
 import com.yuedu.reader.engine.RealReaderEngine
 import com.yuedu.reader.engine.SyncBookItem
 import com.yuedu.reader.engine.SyncSnapshot
+import com.yuedu.reader.engine.TypefaceFactory
 import com.yuedu.reader.engine.WebDavConfig
 import com.yuedu.reader.engine.WebDavSyncEngine
 import com.yuedu.reader.engine.WebDavSyncResult
@@ -11270,6 +11842,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -11300,10 +11873,14 @@ class ReaderViewModel @JvmOverloads constructor(
     private val bookHashes = mutableMapOf<String, String>()
     private val bookLocators = mutableMapOf<String, Locator>()
     private val bookUpdatedAt = mutableMapOf<String, Long>()
+    private val bookProgressUpdatedAt = mutableMapOf<String, Long>()
     private val deletedNoteIds = mutableSetOf<String>()
     private val deletedBookHashes = mutableMapOf<String, Long>()
+    private val uploadedBookHashes = mutableSetOf<String>()
+    private val deletedRemoteBookHashes = mutableSetOf<String>()
+    private val pendingRemoteProgress = mutableMapOf<String, SyncBookItem>()
 
-    private var libLoadState: LibraryLoadState = LibraryLoadState.Ready
+    private var libLoadState: LibraryLoadState = LibraryLoadState.Loading
     private var filter = BookFilter.ALL
     private var searchQuery = ""
     private var selectedBookId = ""
@@ -11336,9 +11913,9 @@ class ReaderViewModel @JvmOverloads constructor(
     private var readerThemeIndex = 0
     private var effectiveThemeIndex = 0
     private var fontIndex = 0
-    private var fontSizeSp = 18
-    private var lineHeightRatio = 1.9f
-    private var isVerticalScroll = false
+    private var fontSizeSp = ReaderOptions.FONT_SIZE_DEFAULT_SP
+    private var lineHeightRatio = ReaderOptions.LINE_HEIGHT_DEFAULT
+    private var isVerticalScroll = true
     private var isDualPage = false
 
     private var hasAccount = false
@@ -11361,6 +11938,7 @@ class ReaderViewModel @JvmOverloads constructor(
     private var autoSyncJob: Job? = null
     private var syncJob: Job? = null
     private var pendingSyncAgain = false
+    private var syncRetryCount = 0
     private val currentBook: Book? get() = books.find { it.id == selectedBookId }
     internal var readerSession: BookSession? = null
         private set
@@ -11371,17 +11949,33 @@ class ReaderViewModel @JvmOverloads constructor(
     val uiState: StateFlow<ReaderUiState> = _uiState.asStateFlow()
 
     init {
-        restorePersistedState()
+        TypefaceFactory.registerBuiltInFont(
+            getApplication(),
+            ReaderPreferences.FONT_SOURCE_HAN_SERIF,
+            R.font.source_han_serif_cn_regular
+        )
         publishUiState()
-        if (hasAccount && switches.autoSync && !isReadOnlyMode) {
-            scheduleAutoSync()
+        viewModelScope.launch {
+            val (loadResult, savedPassword) = withContext(Dispatchers.IO) {
+                val res = repository.loadState()
+                val pw = if (res is StoreLoadResult.Success && res.state.hasAccount) {
+                    repository.loadWebDavPassword()
+                } else ""
+                res to pw
+            }
+            applyRestoredState(loadResult, savedPassword)
+            publishUiState()
+            if (hasAccount && switches.autoSync && !isReadOnlyMode) {
+                scheduleAutoSync()
+            }
         }
     }
 
-    private fun restorePersistedState() {
-        when (val loadResult = repository.loadState()) {
+    private fun applyRestoredState(loadResult: StoreLoadResult, savedPassword: String) {
+        when (loadResult) {
             StoreLoadResult.NoFile -> {
                 isReadOnlyMode = false
+                libLoadState = LibraryLoadState.Ready
             }
             is StoreLoadResult.Corrupt -> {
                 isReadOnlyMode = true
@@ -11390,6 +11984,7 @@ class ReaderViewModel @JvmOverloads constructor(
             }
             is StoreLoadResult.VersionTooNew -> {
                 isReadOnlyMode = true
+                libLoadState = LibraryLoadState.Ready
                 showSnackRes(R.string.snackbar_state_version_newer)
             }
             is StoreLoadResult.Success -> {
@@ -11412,10 +12007,13 @@ class ReaderViewModel @JvmOverloads constructor(
                     else bookHashes[hydratedBook.id] = hydratedBook.id
                     rec.locator?.let { bookLocators[hydratedBook.id] = it }
                     bookUpdatedAt[hydratedBook.id] = rec.updatedAt
+                    bookProgressUpdatedAt[hydratedBook.id] = rec.progressUpdatedAt
                 }
                 notes.addAll(persisted.notes)
                 deletedNoteIds.addAll(persisted.deletedNoteIds)
                 deletedBookHashes.putAll(persisted.deletedBookHashes)
+                uploadedBookHashes.addAll(persisted.uploadedBookHashes)
+                deletedRemoteBookHashes.addAll(persisted.deletedRemoteBookHashes)
                 persisted.fonts.forEach { font ->
                     if (File(font.filePath).exists()) {
                         importedFonts += font.name
@@ -11425,15 +12023,14 @@ class ReaderViewModel @JvmOverloads constructor(
                 readerThemeIndex = persisted.readerThemeIndex
                 effectiveThemeIndex = persisted.readerThemeIndex
                 fontIndex = persisted.fontIndex.coerceIn(0, importedFonts.size + 1)
-                fontSizeSp = persisted.fontSizeSp.coerceIn(14, 26)
-                lineHeightRatio = persisted.lineHeightRatio.coerceIn(1.4f, 2.4f)
+                fontSizeSp = persisted.fontSizeSp.coerceIn(ReaderOptions.FONT_SIZE_MIN_SP, ReaderOptions.FONT_SIZE_MAX_SP)
+                lineHeightRatio = persisted.lineHeightRatio.coerceIn(ReaderOptions.LINE_HEIGHT_MIN, ReaderOptions.LINE_HEIGHT_MAX)
                 isVerticalScroll = persisted.isVerticalScroll
                 translateToolIndex = persisted.translateToolIndex
                 darkModeIndex = persisted.darkModeIndex
                 switches = persisted.switches
                 hasAccount = persisted.hasAccount
                 webDavEtag = persisted.webDavEtag
-                val savedPassword = repository.loadWebDavPassword()
                 if (persisted.webDavUrl.isNotBlank() || persisted.webDavUser.isNotBlank()) {
                     webDavForm = webDavForm.copy(
                         url = persisted.webDavUrl,
@@ -11444,6 +12041,11 @@ class ReaderViewModel @JvmOverloads constructor(
                 if (hasAccount) {
                     syncStatus = SyncStatus.OK
                     syncAtTextRes = R.string.just_now
+                }
+                isReadOnlyMode = false
+                libLoadState = LibraryLoadState.Ready
+                if (loadResult.recoveredFromBackup) {
+                    showSnackRes(R.string.snackbar_recovered_from_backup)
                 }
             }
         }
@@ -11523,21 +12125,31 @@ class ReaderViewModel @JvmOverloads constructor(
         persistJob = viewModelScope.launch {
             delay(400)
             val snapshot = buildPersistedSnapshot()
+            val seq = repository.nextWriteSeq()
             withContext(Dispatchers.IO) {
-                repository.saveState(snapshot)
+                repository.saveState(snapshot, seq)
             }
         }
     }
 
-    private fun scheduleAutoSync() {
+    private fun scheduleAutoSync(delayMs: Long = AUTO_SYNC_THROTTLE_MS) {
         if (!hasAccount || !switches.autoSync || isReadOnlyMode) return
-        autoSyncJob?.cancel()
+        if (autoSyncJob?.isActive == true) return // Throttle: keep existing scheduled sync instead of resetting
         autoSyncJob = viewModelScope.launch {
-            delay(180_000L) // P1 energy: throttle background auto-sync during reading to 3 minutes
+            delay(delayMs)
+            autoSyncJob = null
             if (canRunNetworkTransfer()) {
                 syncNow()
             }
         }
+    }
+
+    private fun scheduleSyncRetryBackoff() {
+        if (!hasAccount || !switches.autoSync || isReadOnlyMode) return
+        val exp = syncRetryCount.coerceAtMost(4)
+        val backoffMs = (30_000L shl exp).coerceAtMost(300_000L)
+        syncRetryCount++
+        scheduleAutoSync(backoffMs)
     }
 
     private fun canRunNetworkTransfer(): Boolean {
@@ -11552,13 +12164,15 @@ class ReaderViewModel @JvmOverloads constructor(
      */
     private fun buildPersistedSnapshot(): PersistedAppState {
         val persistedBooks = books.map { book ->
+            val progTs = bookProgressUpdatedAt[book.id] ?: book.progressUpdatedAt
             PersistedBookRecord(
-                book = book,
+                book = book.copy(progressUpdatedAt = progTs),
                 filePath = bookFiles[book.id],
                 sha256 = bookHashes[book.id].orEmpty().ifBlank { book.sha256 },
                 locator = bookLocators[book.id],
                 addedAt = book.addedAt.takeIf { it > 0L } ?: (bookUpdatedAt[book.id] ?: book.updatedAt),
-                updatedAt = bookUpdatedAt[book.id] ?: book.updatedAt
+                updatedAt = bookUpdatedAt[book.id] ?: book.updatedAt,
+                progressUpdatedAt = progTs
             )
         }
         val persistedFonts = importedFonts.mapNotNull { name ->
@@ -11570,6 +12184,8 @@ class ReaderViewModel @JvmOverloads constructor(
             notes = notes.toList(),
             deletedNoteIds = deletedNoteIds.toSet(),
             deletedBookHashes = deletedBookHashes.toMap(),
+            uploadedBookHashes = uploadedBookHashes.toSet(),
+            deletedRemoteBookHashes = deletedRemoteBookHashes.toSet(),
             fonts = persistedFonts,
             readerThemeIndex = readerThemeIndex,
             fontIndex = fontIndex,
@@ -11590,7 +12206,7 @@ class ReaderViewModel @JvmOverloads constructor(
     fun persistNow() {
         if (repository.isWriteBlocked) return
         val snapshot = buildPersistedSnapshot()
-        repository.saveState(snapshot)
+        repository.saveState(snapshot, repository.nextWriteSeq())
     }
 
     fun dispatch(action: ReaderAction) {
@@ -11686,12 +12302,12 @@ class ReaderViewModel @JvmOverloads constructor(
                 schedulePersist()
             }
             is ReaderAction.SetFontSize -> {
-                fontSizeSp = action.size.coerceIn(14, 26)
+                fontSizeSp = action.size.coerceIn(ReaderOptions.FONT_SIZE_MIN_SP, ReaderOptions.FONT_SIZE_MAX_SP)
                 applyReaderPreferences()
                 schedulePersist()
             }
             is ReaderAction.SetLineHeight -> {
-                lineHeightRatio = action.ratio.coerceIn(1.4f, 2.4f)
+                lineHeightRatio = action.ratio.coerceIn(ReaderOptions.LINE_HEIGHT_MIN, ReaderOptions.LINE_HEIGHT_MAX)
                 applyReaderPreferences()
                 schedulePersist()
             }
@@ -11745,6 +12361,9 @@ class ReaderViewModel @JvmOverloads constructor(
             is ReaderAction.RemoveImportedFont -> removeImportedFont(action.fontName)
             ReaderAction.RequestImportFont -> Unit // Handled by YueduApp SAF font picker
             is ReaderAction.ImportFontFromUri -> importFontFromUri(action.uri)
+            is ReaderAction.OpenFootnote -> openFootnote(action.href, action.chapterIndex, action.label)
+            is ReaderAction.ConfirmRemoteProgressJump -> confirmRemoteProgressJump(action.bookId)
+            is ReaderAction.DismissRemoteProgressJump -> dismissRemoteProgressJump(action.bookId)
         }
         publishUiState()
     }
@@ -11875,7 +12494,8 @@ class ReaderViewModel @JvmOverloads constructor(
                     bookLocators[bookId] = position.locator
                     val now = System.currentTimeMillis()
                     bookUpdatedAt[bookId] = now
-                    val pct = (position.progress * 100f).toInt().coerceIn(0, 100)
+                    bookProgressUpdatedAt[bookId] = now
+                    val pct = (position.progress * 100f).roundToInt().coerceIn(0, 100)
                     val idx = books.indexOfFirst { it.id == bookId }
                     if (idx >= 0) {
                         val existing = books[idx]
@@ -11885,7 +12505,14 @@ class ReaderViewModel @JvmOverloads constructor(
                             else -> existing.status
                         }
                         if (existing.progressPct != pct || existing.status != newStatus) {
-                            books[idx] = existing.copy(progressPct = pct, status = newStatus, updatedAt = now)
+                            books[idx] = existing.copy(
+                                progressPct = pct,
+                                status = newStatus,
+                                updatedAt = now,
+                                progressUpdatedAt = now
+                            )
+                        } else {
+                            books[idx] = existing.copy(progressUpdatedAt = now)
                         }
                     }
                     schedulePersist()
@@ -11916,17 +12543,17 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     private fun resolveFontChoice(): Pair<String, String?> = when (fontIndex) {
-        1 -> ReaderPreferences.FONT_SANS to null
+        1 -> ReaderPreferences.FONT_SOURCE_HAN_SERIF to null
         in 2..Int.MAX_VALUE -> {
             val fontName = importedFonts.getOrNull(fontIndex - 2)
             val filePath = fontName?.let { importedFontFiles[it] }
             if (fontName != null && !filePath.isNullOrBlank() && File(filePath).exists()) {
                 filePath to filePath
             } else {
-                ReaderPreferences.FONT_SERIF to null
+                ReaderPreferences.FONT_SYSTEM to null
             }
         }
-        else -> ReaderPreferences.FONT_SERIF to null
+        else -> ReaderPreferences.FONT_SYSTEM to null
     }
 
     private fun readerPreferences(isDualPage: Boolean? = null): ReaderPreferences {
@@ -12249,6 +12876,8 @@ class ReaderViewModel @JvmOverloads constructor(
                     }
                     publishUiState()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 downloadTask = null
                 showSnackRes(R.string.snackbar_download_failed, listOf(e.message ?: ""))
@@ -12266,9 +12895,15 @@ class ReaderViewModel @JvmOverloads constructor(
         bookFiles.remove(b.id)?.let { path -> runCatching { File(path).delete() } }
         val hash = bookHashes.remove(b.id) ?: b.sha256
         deleteCoverIfPresent(b.id, hash)
-        if (hash.isNotBlank()) deletedBookHashes[hash] = System.currentTimeMillis()
+        if (hash.isNotBlank()) {
+            deletedBookHashes[hash] = System.currentTimeMillis()
+            uploadedBookHashes.remove(hash)
+            deletedRemoteBookHashes.remove(hash)
+        }
         bookLocators.remove(b.id)
         bookUpdatedAt.remove(b.id)
+        bookProgressUpdatedAt.remove(b.id)
+        pendingRemoteProgress.remove(b.id)
         books.removeAll { it.id == b.id }
         notes.filter { it.bookId == b.id }.forEach { deletedNoteIds += it.id }
         notes.removeAll { it.bookId == b.id }
@@ -12349,9 +12984,11 @@ class ReaderViewModel @JvmOverloads constructor(
         val conflictTag = getApplication<Application>().getString(R.string.sync_conflict_note_tag)
 
         syncJob = viewModelScope.launch {
+            val sentNoteHashes = notes.associate { it.id to it.contentHash() }
             val snapshot = SyncSnapshot(
                 books = books.map { b ->
                     val hash = bookHashes[b.id].orEmpty().ifBlank { b.sha256 }
+                    val progTs = bookProgressUpdatedAt[b.id] ?: b.progressUpdatedAt
                     SyncBookItem(
                         id = b.id,
                         sha256 = hash,
@@ -12364,7 +13001,8 @@ class ReaderViewModel @JvmOverloads constructor(
                         status = b.status,
                         locator = bookLocators[b.id],
                         updatedAt = bookUpdatedAt[b.id] ?: b.updatedAt,
-                        addedAt = b.addedAt.takeIf { it > 0L } ?: (bookUpdatedAt[b.id] ?: b.updatedAt)
+                        addedAt = b.addedAt.takeIf { it > 0L } ?: (bookUpdatedAt[b.id] ?: b.updatedAt),
+                        progressUpdatedAt = progTs
                     )
                 },
                 notes = notes.toList(),
@@ -12373,31 +13011,51 @@ class ReaderViewModel @JvmOverloads constructor(
             )
             when (val result = webDavEngine.syncSnapshot(config, snapshot, webDavEtag, conflictTag)) {
                 is WebDavSyncResult.Success -> {
+                    syncRetryCount = 0
                     webDavEtag = result.etag
-                    applyMergedSnapshot(result.merged)
-                    // Upload any local books that are alive (never deleted after their addedAt)
+                    applyMergedSnapshot(result.merged, sentNoteHashes)
+                    var failedBookOps = 0
+                    // Upload only alive local books that have not already been uploaded
                     books.forEach { b ->
                         val localPath = bookFiles[b.id]
                         val hash = bookHashes[b.id].orEmpty().ifBlank { b.sha256 }
                         val delAt = deletedBookHashes[hash]
                         val alive = delAt == null || (b.addedAt.takeIf { it > 0L } ?: b.updatedAt) >= delAt
-                        if (!localPath.isNullOrBlank() && File(localPath).exists() && alive) {
-                            webDavEngine.uploadBook(config, File(localPath), hash)
+                        if (!localPath.isNullOrBlank() && File(localPath).exists() && alive && hash !in uploadedBookHashes) {
+                            val uploadRes = webDavEngine.uploadBook(config, File(localPath), hash)
+                            if (uploadRes.isSuccess) {
+                                uploadedBookHashes.add(hash)
+                                deletedRemoteBookHashes.remove(hash)
+                            } else {
+                                failedBookOps++
+                            }
                         }
                     }
-                    // Clean up remote files only for hashes that are not alive locally
+                    // Clean up remote files only for tombstones not yet deleted remotely
                     val aliveHashes = books.map { bookHashes[it.id].orEmpty().ifBlank { it.sha256 } }.toSet()
                     deletedBookHashes.forEach { (hash, _) ->
-                        if (hash !in aliveHashes) {
-                            webDavEngine.deleteRemoteBook(config, hash)
+                        if (hash !in aliveHashes && hash !in deletedRemoteBookHashes) {
+                            val delRes = webDavEngine.deleteRemoteBook(config, hash)
+                            if (delRes.isSuccess) {
+                                deletedRemoteBookHashes.add(hash)
+                                uploadedBookHashes.remove(hash)
+                            } else {
+                                failedBookOps++
+                            }
                         }
                     }
                     syncStatus = SyncStatus.OK
                     syncAtTextRes = result.syncedAtRes
+                    if (failedBookOps > 0) {
+                        showSnackRes(R.string.snackbar_sync_partial_failure, listOf(failedBookOps))
+                    }
                     schedulePersist()
                 }
                 WebDavSyncResult.AuthExpired -> syncStatus = SyncStatus.AUTH_EXPIRED
-                WebDavSyncResult.Offline -> syncStatus = SyncStatus.OFFLINE
+                WebDavSyncResult.Offline -> {
+                    syncStatus = SyncStatus.OFFLINE
+                    scheduleSyncRetryBackoff()
+                }
                 WebDavSyncResult.VersionTooOld -> {
                     syncStatus = SyncStatus.VERSION_OLD
                     isReadOnlyMode = true
@@ -12405,6 +13063,7 @@ class ReaderViewModel @JvmOverloads constructor(
                 is WebDavSyncResult.Failure -> {
                     syncStatus = SyncStatus.OFFLINE
                     showSnack(result.message)
+                    scheduleSyncRetryBackoff()
                 }
             }
             publishUiState()
@@ -12418,7 +13077,10 @@ class ReaderViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun applyMergedSnapshot(merged: SyncSnapshot) {
+    private fun applyMergedSnapshot(
+        merged: SyncSnapshot,
+        sentNoteHashes: Map<String, String> = emptyMap()
+    ) {
         deletedNoteIds.addAll(merged.deletedNoteIds)
         merged.deletedBookHashes.forEach { (hash, ts) ->
             deletedBookHashes[hash] = maxOf(deletedBookHashes[hash] ?: Long.MIN_VALUE, ts)
@@ -12438,10 +13100,12 @@ class ReaderViewModel @JvmOverloads constructor(
             deleteCoverIfPresent(b.id, removedHash)
             bookLocators.remove(b.id)
             bookUpdatedAt.remove(b.id)
+            bookProgressUpdatedAt.remove(b.id)
+            pendingRemoteProgress.remove(b.id)
             books.remove(b)
         }
 
-        // Merge remote book progress and cloud-only entries
+        // Merge remote book metadata & reading progress independently using progressUpdatedAt
         merged.books.forEach { remoteBook ->
             val keyHash = remoteBook.sha256.ifBlank { remoteBook.id }
             val delAt = deletedBookHashes[keyHash]
@@ -12451,15 +13115,36 @@ class ReaderViewModel @JvmOverloads constructor(
                 (bookHashes[it.id] == keyHash) || it.id == remoteBook.id
             }
             if (existingIdx >= 0) {
-                val localId = books[existingIdx].id
-                val localTime = bookUpdatedAt[localId] ?: books[existingIdx].updatedAt
-                if (remoteBook.updatedAt > localTime) {
-                    books[existingIdx] = books[existingIdx].copy(
-                        progressPct = remoteBook.progressPct,
-                        status = remoteBook.status,
-                        updatedAt = remoteBook.updatedAt
-                    )
-                    remoteBook.locator?.let { bookLocators[localId] = it }
+                val existing = books[existingIdx]
+                val localId = existing.id
+                val localMetaTime = bookUpdatedAt[localId] ?: existing.updatedAt
+                val localProgTime = bookProgressUpdatedAt[localId] ?: existing.progressUpdatedAt
+                val isActivelyReadingThisBook = screen == Screen.READING && selectedBookId == localId
+                val progDiff = kotlin.math.abs(remoteBook.progressPct - existing.progressPct)
+
+                if (remoteBook.progressUpdatedAt > localProgTime) {
+                    if (isActivelyReadingThisBook && progDiff >= REMOTE_PROGRESS_PROMPT_THRESHOLD_PCT && remoteBook.locator != null) {
+                        pendingRemoteProgress[localId] = remoteBook
+                        if (overlay == null) {
+                            overlay = OverlayState.RemoteProgressConfirm(
+                                bookId = localId,
+                                bookTitle = existing.title,
+                                localProgressPct = existing.progressPct,
+                                remoteProgressPct = remoteBook.progressPct
+                            )
+                        }
+                    } else {
+                        books[existingIdx] = books[existingIdx].copy(
+                            progressPct = remoteBook.progressPct,
+                            status = remoteBook.status,
+                            progressUpdatedAt = remoteBook.progressUpdatedAt
+                        )
+                        remoteBook.locator?.let { bookLocators[localId] = it }
+                        bookProgressUpdatedAt[localId] = remoteBook.progressUpdatedAt
+                    }
+                }
+                if (remoteBook.updatedAt > localMetaTime) {
+                    books[existingIdx] = books[existingIdx].copy(updatedAt = remoteBook.updatedAt)
                     bookUpdatedAt[localId] = remoteBook.updatedAt
                 }
             } else {
@@ -12473,11 +13158,14 @@ class ReaderViewModel @JvmOverloads constructor(
                     description = remoteBook.description,
                     isDownloaded = false,
                     sha256 = keyHash,
-                    updatedAt = remoteBook.updatedAt
+                    addedAt = remoteAddedAt,
+                    updatedAt = remoteBook.updatedAt,
+                    progressUpdatedAt = remoteBook.progressUpdatedAt
                 )
                 bookHashes[keyHash] = keyHash
                 remoteBook.locator?.let { bookLocators[keyHash] = it }
                 bookUpdatedAt[keyHash] = remoteBook.updatedAt
+                bookProgressUpdatedAt[keyHash] = remoteBook.progressUpdatedAt
             }
         }
 
@@ -12491,8 +13179,69 @@ class ReaderViewModel @JvmOverloads constructor(
             local = liveLocalSnapshot,
             remote = merged
         )
+        val uploadedIds = merged.notes.map { it.id }.toSet()
         notes.clear()
-        notes.addAll(finalNotesMerged.notes.filter { it.id !in deletedNoteIds })
+        notes.addAll(
+            finalNotesMerged.notes
+                .filter { it.id !in deletedNoteIds }
+                .map { note ->
+                    val currentHash = note.contentHash()
+                    val sentHash = sentNoteHashes[note.id]
+                    val editedWhileInFlight = sentHash != null && sentHash != currentHash
+                    if (!editedWhileInFlight && note.id in uploadedIds) {
+                        note.copy(baseContentHash = currentHash)
+                    } else {
+                        note
+                    }
+                }
+        )
+    }
+
+    private fun openFootnote(href: String, chapterIdx: Int, label: String) {
+        val session = readerSession ?: return
+        viewModelScope.launch {
+            val blocks = session.resolveFootnote(href, chapterIdx)
+            if (readerSession !== session) return@launch
+            val content = blocks
+                ?.joinToString("\n\n") { it.plainText.trim() }
+                ?.takeIf(String::isNotBlank)
+                ?: return@launch
+            overlay = OverlayState.Footnote(title = label, content = content)
+            publishUiState()
+        }
+    }
+
+    private fun confirmRemoteProgressJump(bookId: String) {
+        overlay = null
+        val remoteBook = pendingRemoteProgress.remove(bookId) ?: return
+        val idx = books.indexOfFirst { it.id == bookId }
+        if (idx >= 0) {
+            books[idx] = books[idx].copy(
+                progressPct = remoteBook.progressPct,
+                status = remoteBook.status,
+                progressUpdatedAt = remoteBook.progressUpdatedAt
+            )
+            bookProgressUpdatedAt[bookId] = remoteBook.progressUpdatedAt
+        }
+        remoteBook.locator?.let { loc ->
+            bookLocators[bookId] = loc
+            if (selectedBookId == bookId) {
+                readerSession?.goTo(loc, userInitiated = false)
+            }
+        }
+        schedulePersist()
+    }
+
+    private fun dismissRemoteProgressJump(bookId: String) {
+        overlay = null
+        pendingRemoteProgress.remove(bookId)
+        val now = System.currentTimeMillis()
+        bookProgressUpdatedAt[bookId] = now
+        val idx = books.indexOfFirst { it.id == bookId }
+        if (idx >= 0) {
+            books[idx] = books[idx].copy(progressUpdatedAt = now)
+        }
+        schedulePersist()
     }
 
     fun saveWebDav() {
@@ -12697,11 +13446,16 @@ class ReaderViewModel @JvmOverloads constructor(
         closeCurrentSession()
         super.onCleared()
     }
+
+    companion object {
+        private const val AUTO_SYNC_THROTTLE_MS = 180_000L
+        private const val REMOTE_PROGRESS_PROMPT_THRESHOLD_PCT = 5
+    }
 }
 ```
 
 <a id="appsrcmainjavacomyuedureaderuiyueduappkt"></a>
-## 33. `app/src/main/java/com/yuedu/reader/ui/YueduApp.kt`
+## 34. `app/src/main/java/com/yuedu/reader/ui/YueduApp.kt`
 
 ```kotlin
 package com.yuedu.reader.ui
@@ -12710,14 +13464,18 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.CompositionLocalProvider
 import com.yuedu.reader.ui.theme.LocalSharedTransitionScope
@@ -12876,6 +13634,41 @@ fun YueduApp(vm: ReaderViewModel = viewModel()) {
     YueduAppScreen(state, actions, readerSession = vm.readerSession)
 }
 
+private enum class NavigationDirection { FORWARD, BACK }
+
+private val topLevelScreens = setOf(Screen.LIBRARY, Screen.NOTES, Screen.SETTINGS)
+
+private fun navigationTransition(from: Screen?, to: Screen?, direction: NavigationDirection): ContentTransform {
+    if (direction == NavigationDirection.FORWARD && from in topLevelScreens && to in topLevelScreens) {
+        return fadeIn(YueduMotion.emphasizedEnter(YueduMotion.CrossfadeMs)) togetherWith
+            fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs))
+    }
+
+    val sharedAxis = from == Screen.DETAIL || to == Screen.DETAIL ||
+        from == Screen.READING || to == Screen.READING
+    val enterDuration = if (sharedAxis) YueduMotion.SharedAxisEnterMs else YueduMotion.ScreenEnterMs
+    val exitDuration = if (sharedAxis) YueduMotion.SharedAxisExitMs else YueduMotion.ScreenExitMs
+    val enterOffset = when {
+        sharedAxis && direction == NavigationDirection.FORWARD -> 1f / 12f
+        sharedAxis -> -1f / 12f
+        direction == NavigationDirection.FORWARD -> 1f / 6f
+        else -> -1f / 12f
+    }
+    val exitOffset = when {
+        sharedAxis && direction == NavigationDirection.FORWARD -> -1f / 16f
+        sharedAxis -> 1f / 16f
+        direction == NavigationDirection.FORWARD -> -1f / 12f
+        else -> 1f / 6f
+    }
+    return (
+        fadeIn(YueduMotion.emphasizedEnter(enterDuration)) +
+            slideInHorizontally(YueduMotion.slideOffsetEnter(enterDuration)) { (it * enterOffset).toInt() }
+        ) togetherWith (
+        fadeOut(YueduMotion.emphasizedExit(exitDuration)) +
+            slideOutHorizontally(YueduMotion.slideOffsetExit(exitDuration)) { (it * exitOffset).toInt() }
+        )
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun YueduAppScreen(
@@ -12903,7 +13696,6 @@ fun YueduAppScreen(
             Row(Modifier.fillMaxSize()) {
                 if (showRail) YueduNavigationRail(state, actions)
 
-                val topTabs = setOf(Screen.LIBRARY, Screen.NOTES, Screen.SETTINGS)
                 val navBackStack = remember(state.backStack, state.screen, state.selectedBookId) {
                     (state.backStack + state.screen).map { scr ->
                         if (scr == Screen.DETAIL) NavRoute.Detail(state.selectedBookId)
@@ -12923,59 +13715,25 @@ fun YueduAppScreen(
                                     onBack = { actions.dispatch(ReaderAction.Back) },
                                     modifier = Modifier.fillMaxSize(),
                                     transitionSpec = {
-                                        val from = (initialState.key as? NavRoute)?.screen
-                                        val to = (targetState.key as? NavRoute)?.screen
-                                        val isTabSwitch = from in topTabs && to in topTabs
-                                        val involvesSharedCover = from == Screen.DETAIL || to == Screen.DETAIL
-                                        val involvesReading = from == Screen.READING || to == Screen.READING
-                                        when {
-                                            isTabSwitch || involvesSharedCover || involvesReading -> {
-                                                fadeIn(YueduMotion.emphasizedEnter(YueduMotion.CrossfadeMs)) togetherWith
-                                                    fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs))
-                                            }
-                                            else -> {
-                                                (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +
-                                                    slideInHorizontally(YueduMotion.slideOffsetEnter(YueduMotion.ScreenEnterMs)) { it / 6 }) togetherWith
-                                                    (fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs)) +
-                                                        slideOutHorizontally(YueduMotion.slideOffsetExit(YueduMotion.ScreenExitMs)) { -it / 12 })
-                                            }
-                                        }
+                                        navigationTransition(
+                                            (initialState.key as? NavRoute)?.screen,
+                                            (targetState.key as? NavRoute)?.screen,
+                                            NavigationDirection.FORWARD
+                                        )
                                     },
                                     popTransitionSpec = {
-                                        val from = (initialState.key as? NavRoute)?.screen
-                                        val to = (targetState.key as? NavRoute)?.screen
-                                        val involvesSharedCover = from == Screen.DETAIL || to == Screen.DETAIL
-                                        val involvesReading = from == Screen.READING || to == Screen.READING
-                                        when {
-                                            involvesSharedCover || involvesReading -> {
-                                                fadeIn(YueduMotion.emphasizedEnter(YueduMotion.CrossfadeMs)) togetherWith
-                                                    fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs))
-                                            }
-                                            else -> {
-                                                (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +
-                                                    slideInHorizontally(YueduMotion.slideOffsetEnter(YueduMotion.ScreenEnterMs)) { -it / 12 }) togetherWith
-                                                    (fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs)) +
-                                                        slideOutHorizontally(YueduMotion.slideOffsetExit(YueduMotion.ScreenExitMs)) { it / 6 })
-                                            }
-                                        }
+                                        navigationTransition(
+                                            (initialState.key as? NavRoute)?.screen,
+                                            (targetState.key as? NavRoute)?.screen,
+                                            NavigationDirection.BACK
+                                        )
                                     },
                                     predictivePopTransitionSpec = { _ ->
-                                        val from = (initialState.key as? NavRoute)?.screen
-                                        val to = (targetState.key as? NavRoute)?.screen
-                                        val involvesSharedCover = from == Screen.DETAIL || to == Screen.DETAIL
-                                        val involvesReading = from == Screen.READING || to == Screen.READING
-                                        when {
-                                            involvesSharedCover || involvesReading -> {
-                                                fadeIn(YueduMotion.emphasizedEnter(YueduMotion.CrossfadeMs)) togetherWith
-                                                    fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs))
-                                            }
-                                            else -> {
-                                                (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +
-                                                    slideInHorizontally(YueduMotion.slideOffsetEnter(YueduMotion.ScreenEnterMs)) { -it / 12 }) togetherWith
-                                                    (fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs)) +
-                                                        slideOutHorizontally(YueduMotion.slideOffsetExit(YueduMotion.ScreenExitMs)) { it / 6 })
-                                            }
-                                        }
+                                        navigationTransition(
+                                            (initialState.key as? NavRoute)?.screen,
+                                            (targetState.key as? NavRoute)?.screen,
+                                            NavigationDirection.BACK
+                                        )
                                     },
                                     entryProvider = entryProvider {
                                         entry<NavRoute.Page> { route ->
@@ -12988,7 +13746,17 @@ fun YueduAppScreen(
                                 )
                             }
                         }
-                        if (showBottomBar) YueduBottomNavigationBar(state, actions)
+                    }
+
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showBottomBar,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        enter = fadeIn(YueduMotion.emphasizedEnter(360)) +
+                            slideInVertically(YueduMotion.slideOffsetEnter(360)) { it / 2 },
+                        exit = fadeOut(YueduMotion.emphasizedExit(300)) +
+                            slideOutVertically(YueduMotion.slideOffsetExit(300)) { it / 2 }
+                    ) {
+                        YueduBottomNavigationBar(state, actions)
                     }
 
                     OverlayHost(state, actions)
@@ -13051,8 +13819,8 @@ private fun ReaderDestination(
             BookDetailScreen(state, actions, showBack = true, isWideCard = false, bookId = detailBookId)
         }
 
-        Screen.READING -> ReaderScreen(state, actions, readerSession, isWide)
-        Screen.NOTES -> NotesScreen(state, actions, isWide)
+        Screen.READING -> ReaderScreen(state, actions, readerSession)
+        Screen.NOTES -> NotesScreen(state, actions)
         Screen.NOTE_EDIT -> NoteEditScreen(state, actions)
         Screen.SETTINGS -> SettingsScreen(state, actions)
         Screen.SYNC_SETUP, Screen.WEBDAV_FORM -> WebDavFormScreen(state, actions)
@@ -13267,7 +14035,7 @@ private fun launchTranslation(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuicomponentscommoncomponentskt"></a>
-## 34. `app/src/main/java/com/yuedu/reader/ui/components/CommonComponents.kt`
+## 35. `app/src/main/java/com/yuedu/reader/ui/components/CommonComponents.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.components
@@ -13547,7 +14315,7 @@ fun EmptyOrErrorState(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuicomponentsoverlayskt"></a>
-## 35. `app/src/main/java/com/yuedu/reader/ui/components/Overlays.kt`
+## 36. `app/src/main/java/com/yuedu/reader/ui/components/Overlays.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.components
@@ -13625,6 +14393,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yuedu.reader.R
 import com.yuedu.reader.data.OverlayState
+import com.yuedu.reader.data.ReaderOptions
 import com.yuedu.reader.data.SyncStatus
 import com.yuedu.reader.ui.ReaderAction
 import com.yuedu.reader.ui.ReaderActions
@@ -13727,8 +14496,8 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                     }
                     Spacer(Modifier.height(16.dp))
                     val fontOptions = listOf(
-                        stringResource(R.string.font_source_han_serif),
-                        stringResource(R.string.font_source_han_sans)
+                        stringResource(R.string.font_system),
+                        stringResource(R.string.font_source_han_serif)
                     ) + uiState.importedFonts
                     val fitWidth = fontOptions.size <= 3
                     ConnectedChoiceButtonGroup(
@@ -13747,7 +14516,7 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                         value = draftFontSize.toFloat(),
                         onValueChange = { draftFontSize = it.toInt() },
                         onValueChangeFinished = { actions.dispatch(ReaderAction.SetFontSize(draftFontSize)) },
-                        valueRange = 12f..36f,
+                        valueRange = ReaderOptions.FONT_SIZE_MIN_SP.toFloat()..ReaderOptions.FONT_SIZE_MAX_SP.toFloat(),
                         colors = SliderDefaults.colors(thumbColor = c.pri, activeTrackColor = c.pri)
                     )
                     Text(stringResource(R.string.reader_line_height, draftLineHeight), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.on)
@@ -13755,7 +14524,7 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                         value = draftLineHeight,
                         onValueChange = { draftLineHeight = Math.round(it * 10f) / 10f },
                         onValueChangeFinished = { actions.dispatch(ReaderAction.SetLineHeight(draftLineHeight)) },
-                        valueRange = 1.2f..2.6f,
+                        valueRange = ReaderOptions.LINE_HEIGHT_MIN..ReaderOptions.LINE_HEIGHT_MAX,
                         colors = SliderDefaults.colors(thumbColor = c.pri, activeTrackColor = c.pri)
                     )
                     Spacer(Modifier.height(8.dp))
@@ -13836,6 +14605,34 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
         is OverlayState.DiscardThoughtConfirm -> CenteredDialog(stringResource(R.string.discard_thought_title), stringResource(R.string.discard), stringResource(R.string.continue_editing), { actions.dispatch(ReaderAction.DiscardThought) }, { actions.dispatch(ReaderAction.SetOverlay(null)) }) { Text(stringResource(R.string.discard_thought_message), fontSize = 14.sp, color = c.variant) }
         is OverlayState.DiscardEditConfirm -> CenteredDialog(stringResource(R.string.discard_edit_title), stringResource(R.string.discard), stringResource(R.string.continue_editing), { actions.dispatch(ReaderAction.DiscardEdit) }, { actions.dispatch(ReaderAction.SetOverlay(null)) }) { Text(stringResource(R.string.discard_edit_message), fontSize = 14.sp, color = c.variant) }
         is OverlayState.LogoutConfirm -> CenteredDialog(stringResource(R.string.logout_sync_title), stringResource(R.string.exit), stringResource(R.string.cancel), { actions.dispatch(ReaderAction.ConfirmLogout) }, { actions.dispatch(ReaderAction.SetOverlay(null)) }) { Text(stringResource(R.string.logout_sync_message), fontSize = 14.sp, color = c.variant) }
+        is OverlayState.Footnote -> {
+            AppModalBottomSheet(onDismiss = { actions.dispatch(ReaderAction.SetOverlay(null)) }) {
+                Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp).verticalScroll(rememberScrollState())) {
+                    Text(ov.title.ifBlank { stringResource(R.string.footnote_title) }, fontSize = (uiState.fontSizeSp * 0.98f).coerceIn(12f, 32f).sp, fontWeight = FontWeight.Medium, color = c.on, modifier = Modifier.padding(bottom = 12.dp))
+                    val noteSize = (uiState.fontSizeSp * 0.82f).coerceIn(10f, 30f)
+                    Text(
+                        ov.content,
+                        fontFamily = ReaderFontSerif,
+                        fontSize = noteSize.sp,
+                        lineHeight = (uiState.fontSizeSp * 1.28f).coerceIn(16f, 48f).sp,
+                        color = c.on
+                    )
+                }
+            }
+        }
+        is OverlayState.RemoteProgressConfirm -> CenteredDialog(
+            title = stringResource(R.string.remote_progress_title),
+            okLabel = stringResource(R.string.jump_to_remote),
+            cancelLabel = stringResource(R.string.keep_local),
+            onOk = { actions.dispatch(ReaderAction.ConfirmRemoteProgressJump(ov.bookId)) },
+            onCancel = { actions.dispatch(ReaderAction.DismissRemoteProgressJump(ov.bookId)) }
+        ) {
+            Text(
+                stringResource(R.string.remote_progress_message, ov.bookTitle, ov.remoteProgressPct, ov.localProgressPct),
+                fontSize = 14.sp,
+                color = c.variant
+            )
+        }
         is OverlayState.RadioPicker -> CenteredDialog(stringResource(ov.titleRes), cancelLabel = stringResource(R.string.cancel), onCancel = { actions.dispatch(ReaderAction.SetOverlay(null)) }) {
             ov.options.forEachIndexed { idx, labelRes ->
                 val on = idx == ov.selectedIndex
@@ -13907,7 +14704,7 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireadingdisplaylistpainterkt"></a>
-## 36. `app/src/main/java/com/yuedu/reader/ui/reading/DisplayListPainter.kt`
+## 37. `app/src/main/java/com/yuedu/reader/ui/reading/DisplayListPainter.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.reading
@@ -13945,12 +14742,24 @@ internal class DisplayListPainter {
     private val paintCache = object : LinkedHashMap<Int, TextPaint>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, TextPaint>?): Boolean = size > 64
     }
-    private val typefaceCache = object : LinkedHashMap<String, Typeface>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Typeface>?): Boolean = size > 8
-    }
+
     private val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val handlePath = Path()
     private val tempRect = RectF()
+    private val tableScrollOffsets = HashMap<String, Float>()
+
+    fun scrollTableAt(fragment: PageFragmentResult, x: Float, y: Float, deltaX: Float): Boolean {
+        val table = fragment.items.filterIsInstance<DrawItem.ScrollTable>()
+            .lastOrNull { it.rect.contains(x, y) && it.contentWidth > it.rect.width + 1f }
+            ?: return false
+        val maxOffset = (table.contentWidth - table.rect.width).coerceAtLeast(0f)
+        val old = tableScrollOffsets[table.tableBlockId] ?: 0f
+        val next = (old - deltaX).coerceIn(0f, maxOffset)
+        if (kotlin.math.abs(next - old) < 0.5f) return false
+        tableScrollOffsets[table.tableBlockId] = next
+        return true
+    }
+
 
     fun drawSelectionHighlights(
         canvas: android.graphics.Canvas,
@@ -13983,9 +14792,9 @@ internal class DisplayListPainter {
             shapePaint.strokeWidth = strokeW
             canvas.drawLine(p.x, p.y - 22f * density, p.x, p.y, shapePaint)
             handlePath.reset()
-            handlePath.addCircle(p.x - radius * 0.85f, p.y + radius, radius, Path.Direction.CW)
+            handlePath.addCircle(p.x, p.y + radius, radius, Path.Direction.CW)
             handlePath.moveTo(p.x, p.y)
-            handlePath.lineTo(p.x - radius * 0.85f, p.y + radius * 0.1f)
+            handlePath.lineTo(p.x, p.y + radius * 0.1f)
             handlePath.lineTo(p.x, p.y + radius)
             handlePath.close()
             canvas.drawPath(handlePath, shapePaint)
@@ -13994,40 +14803,17 @@ internal class DisplayListPainter {
             shapePaint.strokeWidth = strokeW
             canvas.drawLine(p.x, p.y - 22f * density, p.x, p.y, shapePaint)
             handlePath.reset()
-            handlePath.addCircle(p.x + radius * 0.85f, p.y + radius, radius, Path.Direction.CW)
+            handlePath.addCircle(p.x, p.y + radius, radius, Path.Direction.CW)
             handlePath.moveTo(p.x, p.y)
-            handlePath.lineTo(p.x + radius * 0.85f, p.y + radius * 0.1f)
+            handlePath.lineTo(p.x, p.y + radius * 0.1f)
             handlePath.lineTo(p.x, p.y + radius)
             handlePath.close()
             canvas.drawPath(handlePath, shapePaint)
         }
     }
 
-    private fun resolveBaseTypeface(monospace: Boolean, fontKey: String, fontFilePath: String?): Typeface {
-        if (monospace) return Typeface.MONOSPACE
-        return when (fontKey) {
-            ReaderPreferences.FONT_SANS -> Typeface.SANS_SERIF
-            ReaderPreferences.FONT_SERIF -> Typeface.SERIF
-            else -> {
-                if (!fontFilePath.isNullOrBlank()) {
-                    typefaceCache.getOrPut(fontFilePath) {
-                        runCatching {
-                            val file = File(fontFilePath)
-                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                                val userFont = android.graphics.fonts.Font.Builder(file).build()
-                                val userFamily = android.graphics.fonts.FontFamily.Builder(userFont).build()
-                                Typeface.CustomFallbackBuilder(userFamily)
-                                    .setSystemFallback("serif")
-                                    .build()
-                            } else {
-                                Typeface.createFromFile(file)
-                            }
-                        }.getOrDefault(Typeface.SERIF)
-                    }
-                } else Typeface.SERIF
-            }
-        }
-    }
+    private fun resolveBaseTypeface(monospace: Boolean, fontKey: String, fontFilePath: String?): Typeface =
+        com.yuedu.reader.engine.TypefaceFactory.resolve(monospace, fontKey, fontFilePath)
 
     private fun paintFor(
         fontKey: String,
@@ -14204,6 +14990,9 @@ internal class DisplayListPainter {
                     canvas.save()
                     canvas.clipRect(item.rect.left, item.rect.top, item.rect.right, item.rect.bottom)
                     canvas.translate(item.rect.left, item.rect.top)
+                    val horizontalOffset = (tableScrollOffsets[item.tableBlockId] ?: 0f)
+                        .coerceIn(0f, (item.contentWidth - item.rect.width).coerceAtLeast(0f))
+                    canvas.translate(-horizontalOffset, 0f)
                     drawFragment(
                         canvas = canvas,
                         fragment = PageFragmentResult(item.items, 0, 0, item.rect.height, null),
@@ -14214,7 +15003,12 @@ internal class DisplayListPainter {
                     )
                     canvas.restore()
                 }
-                is DrawItem.TextItem -> drawTextItem(canvas, item, images, fontKey, fontFilePath, palette)
+                is DrawItem.TextItem -> {
+                    val saveCount = canvas.save()
+                    canvas.clipRect(item.rect.left, 0f, item.rect.right, canvas.height.toFloat())
+                    drawTextItem(canvas, item, images, fontKey, fontFilePath, palette)
+                    canvas.restoreToCount(saveCount)
+                }
             }
         }
     }
@@ -14232,7 +15026,8 @@ internal class DisplayListPainter {
         val backgroundArgb: Long? = null,
         val letterSpacingEm: Float = 0f,
         val smallCaps: Boolean = false,
-        val textTransform: String? = null
+        val textTransform: String? = null,
+        val isLink: Boolean = false
     )
 
     private fun resolveStyleAt(
@@ -14281,14 +15076,13 @@ internal class DisplayListPainter {
         }
         val colorInt = when {
             overrideColor != null -> palette.resolve(InkColor.Book(overrideColor, on = bgArgb), isForeground = true)
-            isLink -> palette.colorFor(ColorRole.LINK)
             else -> baseTextColor
         }
         return ResolvedCharStyle(
             bold = bold,
             italic = italic,
             mono = mono,
-            underline = underline || isLink,
+            underline = underline && !isLink,
             strikethrough = strikethrough,
             isSup = isSup,
             isSub = isSub,
@@ -14297,7 +15091,8 @@ internal class DisplayListPainter {
             backgroundArgb = bgArgb,
             letterSpacingEm = letterSpacingEm,
             smallCaps = smallCaps,
-            textTransform = textTransform
+            textTransform = textTransform,
+            isLink = isLink
         )
     }
 
@@ -14396,7 +15191,10 @@ internal class DisplayListPainter {
         }
 
         // P1 perf: fast single drawText path for justified lines with no inline spans & uniform spacing.
-        if (!hasSpans && hasPositions && text.length >= 2 && !text.contains('\uFFFC')) {
+        // Android's letter spacing can advance CJK glyphs differently than layout's measured origins.
+        if (!hasSpans && hasPositions && text.length >= 2 && !text.contains('\uFFFC') &&
+            text.all { it.code < 0x2E80 }
+        ) {
             val step0 = item.charPositions[1] - item.charPositions[0]
             var uniform = step0 > 0f
             for (k in 2 until text.length) {
@@ -14551,7 +15349,7 @@ internal class DisplayListPainter {
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireadinghorizontalpagerbookviewkt"></a>
-## 37. `app/src/main/java/com/yuedu/reader/ui/reading/HorizontalPagerBookView.kt`
+## 38. `app/src/main/java/com/yuedu/reader/ui/reading/HorizontalPagerBookView.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.reading
@@ -14604,7 +15402,7 @@ fun HorizontalPagerBookView(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireadingpagerendererkt"></a>
-## 38. `app/src/main/java/com/yuedu/reader/ui/reading/PageRenderer.kt`
+## 39. `app/src/main/java/com/yuedu/reader/ui/reading/PageRenderer.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.reading
@@ -14618,6 +15416,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14666,6 +15465,7 @@ import com.yuedu.reader.engine.TextSelection
 import kotlin.math.hypot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withContext
 
 private data class PagerSlot(
@@ -14692,11 +15492,11 @@ private data class PagerSlot(
 @Composable
 fun ReaderPageView(
     session: BookSession,
-    isWide: Boolean,
     palette: ReaderPalette = ReaderPalette.LIGHT,
     controlsVisible: Boolean = false,
     modifier: Modifier = Modifier,
     onSelectionAnchorChanged: (SelectionAnchor?) -> Unit = {},
+    onFootnoteTap: (href: String, chapterIndex: Int, label: String) -> Unit = { _, _, _ -> },
     onCenterTap: () -> Unit
 ) {
     val renderState by session.renderState.collectAsState()
@@ -14704,6 +15504,7 @@ fun ReaderPageView(
     val selection by session.selection.collectAsState()
     val density = LocalDensity.current
     val painter = remember { DisplayListPainter() }
+    var tableScrollRevision by remember { mutableIntStateOf(0) }
     val bitmapCache = remember(session.bookId) {
         val maxBytes = (24 * 1024 * 1024)
         object : LruCache<String, Bitmap>(maxBytes) {
@@ -14713,6 +15514,7 @@ fun ReaderPageView(
     val pictureCache = remember(session.bookId) { LinkedHashMap<String, Picture>(12, 0.75f, true) }
     val latestControlsVisible by rememberUpdatedState(controlsVisible)
     val latestOnCenterTap by rememberUpdatedState(onCenterTap)
+    val latestOnFootnoteTap by rememberUpdatedState(onFootnoteTap)
     val latestSelection by rememberUpdatedState(selection)
     val latestAnchorCallback by rememberUpdatedState(onSelectionAnchorChanged)
     val latestPalette by rememberUpdatedState(palette)
@@ -14775,7 +15577,7 @@ fun ReaderPageView(
     BoxWithConstraints(modifier = modifier.clipToBounds()) {
         val fullWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
         val fullHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
-        val isDual = isWide && !prefs.isVerticalScroll && maxWidth >= 720.dp
+        val isDual = !prefs.isVerticalScroll && maxWidth >= 720.dp
         val hMarginDp = if (isDual) 36f else prefs.horizontalMarginDp
         val hMarginPx = hMarginDp * density.density
         val topMarginPx = prefs.topMarginDp * density.density
@@ -14805,10 +15607,16 @@ fun ReaderPageView(
                 if (targetIndex < 0) return@LaunchedEffect
                 val chunk = renderState.scrollChunks[targetIndex]
                 if (chunk.fragment.items.isNotEmpty() || cmd.targetCharOffsetCp == 0) {
-                    val offsetPx = if (cmd.targetCharOffsetCp > 0) {
+                    val contentOffsetPx = if (cmd.targetCharOffsetCp > 0) {
                         chunk.fragment.findYForCharOffset(cmd.targetCharOffsetCp)
                     } else 0
-                    listState.scrollToItem(targetIndex, offsetPx)
+                    val chapterGapPx = if (chunk.sliceIndex == 0 && chunk.chapterIndex > 0) {
+                        with(density) { 24.dp.roundToPx() }
+                    } else 0
+                    listState.scrollToItem(
+                        targetIndex,
+                        if (cmd.targetCharOffsetCp > 0) contentOffsetPx + chapterGapPx else 0
+                    )
                     session.consumeScrollCommand(cmd.seq)
                 }
             }
@@ -14830,7 +15638,14 @@ fun ReaderPageView(
                         if (!isScrolling || (now - lastEmitMs >= 250L)) {
                             val chunk = renderState.scrollChunks.getOrNull(idx) ?: return@collect
                             lastEmitMs = now
-                            session.onVisibleSlice(chunk.chapterIndex, chunk.sliceIndex, offsetPx)
+                            val chapterGapPx = if (chunk.sliceIndex == 0 && chunk.chapterIndex > 0) {
+                                with(density) { 24.dp.roundToPx() }
+                            } else 0
+                            session.onVisibleSlice(
+                                chunk.chapterIndex,
+                                chunk.sliceIndex,
+                                (offsetPx - chapterGapPx).coerceAtLeast(0)
+                            )
                         }
                     }
             }
@@ -14874,6 +15689,10 @@ fun ReaderPageView(
             ) {
                 LazyColumn(
                     state = listState,
+                    userScrollEnabled = isReaderUserScrollEnabled(
+                        hasSelection = selection != null,
+                        controlsVisible = controlsVisible
+                    ),
                     modifier = Modifier
                         .fillMaxHeight()
                         .widthIn(max = outerColumnWidthDp.dp)
@@ -14898,11 +15717,13 @@ fun ReaderPageView(
                             }
                         }
                         val hDp = with(density) { chunk.fragment.usedHeightPx.toDp() }.coerceAtLeast(16.dp)
+                        val chapterGap = if (chunk.sliceIndex == 0 && chunk.chapterIndex > 0) 24.dp else 0.dp
                         val handleHitPx = with(density) { 28.dp.toPx() }
                         Canvas(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .graphicsLayer()
+                                .padding(top = chapterGap)
                                 .height(hDp)
                                 .onGloballyPositioned { coords ->
                                     val pos = coords.positionInParent()
@@ -14910,10 +15731,25 @@ fun ReaderPageView(
                                     chunkLeftInViewport[chunk.key] = (fullWidthPx - coords.size.width) / 2f
                                 }
                                 .pointerInput(chunk.key, renderState.layoutRevision) {
+                                    detectHorizontalDragGestures(
+                                        onHorizontalDrag = { change, dragAmount ->
+                                            if (painter.scrollTableAt(latestChunk.fragment, change.position.x, change.position.y, dragAmount)) {
+                                                tableScrollRevision++
+                                                change.consume()
+                                            }
+                                        }
+                                    )
+                                }
+                                .pointerInput(chunk.key, renderState.layoutRevision) {
                                     detectTapGestures(
-                                        onTap = {
-                                            if (latestSelection != null) session.clearSelection()
-                                            else latestOnCenterTap()
+                                        onTap = { offset ->
+                                            if (latestSelection != null) {
+                                                session.clearSelection()
+                                            } else {
+                                                val link = findLinkAt(latestChunk.fragment, offset.x, offset.y)
+                                                if (link != null) session.openLink(link.first, link.second)
+                                                else latestOnCenterTap()
+                                            }
                                         },
                                         onLongPress = { offset ->
                                             if (!latestControlsVisible) {
@@ -14952,7 +15788,9 @@ fun ReaderPageView(
                                     }
                                 }
                         ) {
+                            val observedTableScrollRevision = tableScrollRevision
                             drawIntoCanvas { canvas ->
+                                if (observedTableScrollRevision < 0) return@drawIntoCanvas
                                 painter.drawSelectionHighlights(
                                     canvas = canvas.nativeCanvas,
                                     rects = selGeom.rects,
@@ -15043,11 +15881,15 @@ fun ReaderPageView(
             }
 
             // Trigger session page turn once pager settles on a neighbor slot.
-            LaunchedEffect(pagerState, slots) {
+            // Keyed only on pagerState with rememberUpdatedState(slots) + drop(1) so slot
+            // updates never re-emit the previous settledPage and trigger a double page turn.
+            val latestSlots by rememberUpdatedState(slots)
+            LaunchedEffect(pagerState) {
                 snapshotFlow { pagerState.settledPage }
                     .distinctUntilChanged()
+                    .drop(1)
                     .collect { settled ->
-                        val slot = slots.getOrNull(settled) ?: return@collect
+                        val slot = latestSlots.getOrNull(settled) ?: return@collect
                         when {
                             slot.isPrev -> session.previousPage()
                             slot.isNext -> session.nextPage()
@@ -15173,6 +16015,20 @@ fun ReaderPageView(
                                     latestOnCenterTap()
                                     return@detectTapGestures
                                 }
+                                val tappedFootnote = mapOffsetToPage(offset)?.let { (_, frag, localPos) ->
+                                    findFootnoteAt(frag, localPos.x, localPos.y)
+                                }
+                                if (tappedFootnote != null) {
+                                    latestOnFootnoteTap(tappedFootnote.first, tappedFootnote.second, tappedFootnote.third)
+                                    return@detectTapGestures
+                                }
+                                val tappedLink = mapOffsetToPage(offset)?.let { (_, frag, localPos) ->
+                                    findLinkAt(frag, localPos.x, localPos.y)
+                                }
+                                if (tappedLink != null) {
+                                    session.openLink(tappedLink.first, tappedLink.second)
+                                    return@detectTapGestures
+                                }
                                 if (offset.x < edgeReservePx) return@detectTapGestures
                                 val ratio = if (size.width > 0) offset.x / size.width.toFloat() else 0.5f
                                 when {
@@ -15197,7 +16053,11 @@ fun ReaderPageView(
                         if (slot != null) "${slot.pageKey.chapterIndex}-${slot.pageKey.pageIndex}-${slot.pageKey.layoutRevision}"
                         else "empty-$idx"
                     },
-                    userScrollEnabled = !isDraggingHandle && !controlsVisible && selection == null,
+                    userScrollEnabled = isReaderUserScrollEnabled(
+                        hasSelection = selection != null,
+                        controlsVisible = controlsVisible,
+                        isDraggingSelectionHandle = isDraggingHandle
+                    ),
                     beyondViewportPageCount = 1,
                     modifier = Modifier.fillMaxSize()
                 ) { slotIdx ->
@@ -15339,10 +16199,87 @@ private fun PageSpreadRow(
         }
     }
 }
+
+private fun findLinkAt(
+    fragment: PageFragmentResult,
+    tapX: Float,
+    tapY: Float
+): Pair<String, Int>? {
+    for (item in fragment.items) {
+        if (item !is DrawItem.TextItem || !item.rect.contains(tapX, tapY)) continue
+        val text = item.text
+        if (text.isEmpty()) continue
+        val positions = item.charPositions
+        var charIndex = 0
+        if (positions.size >= text.length) {
+            var best = Float.MAX_VALUE
+            for (i in 0 until text.length) {
+                val left = positions[i]
+                val right = positions.getOrElse(i + 1) { left + item.fontSizePx * 0.5f }
+                val distance = when {
+                    tapX < left -> left - tapX
+                    tapX > right -> tapX - right
+                    else -> 0f
+                }
+                if (distance < best) {
+                    best = distance
+                    charIndex = i
+                }
+            }
+        }
+        val href = item.spans.firstOrNull { charIndex in it.start until it.end }
+            ?.href?.takeIf { it.isNotBlank() } ?: continue
+        return href to item.chapterIndex
+    }
+    return null
+}
+
+private fun findFootnoteAt(
+    fragment: PageFragmentResult,
+    tapX: Float,
+    tapY: Float
+): Triple<String, Int, String>? {
+    for (item in fragment.items) {
+        if (item !is DrawItem.TextItem || !item.rect.contains(tapX, tapY)) continue
+        val spans = item.spans
+        if (spans.isEmpty()) continue
+        var charIdx = 0
+        for (i in item.text.indices) {
+            if (i + 1 < item.charPositions.size && tapX >= item.charPositions[i] && tapX < item.charPositions[i + 1]) {
+                charIdx = i
+                break
+            }
+            if (i < item.charPositions.size && tapX >= item.charPositions[i]) charIdx = i
+        }
+        val span = spans.firstOrNull { charIdx in it.start until it.end } ?: continue
+        val targetHref = span.href?.takeIf { it.contains('#') }
+            ?: span.footnoteId?.let { "#$it" }
+            ?: continue
+        val label = item.text.substring(
+            span.start.coerceIn(0, item.text.length),
+            span.end.coerceIn(0, item.text.length)
+        ).ifBlank { "脚注" }
+        return Triple(targetHref, item.chapterIndex, label)
+    }
+    return null
+}
+```
+
+<a id="appsrcmainjavacomyuedureaderuireadingreaderinteractionpolicykt"></a>
+## 40. `app/src/main/java/com/yuedu/reader/ui/reading/ReaderInteractionPolicy.kt`
+
+```kotlin
+package com.yuedu.reader.ui.reading
+
+internal fun isReaderUserScrollEnabled(
+    hasSelection: Boolean,
+    controlsVisible: Boolean,
+    isDraggingSelectionHandle: Boolean = false
+): Boolean = !hasSelection && !controlsVisible && !isDraggingSelectionHandle
 ```
 
 <a id="appsrcmainjavacomyuedureaderuireadingselectiongeometrykt"></a>
-## 39. `app/src/main/java/com/yuedu/reader/ui/reading/SelectionGeometry.kt`
+## 41. `app/src/main/java/com/yuedu/reader/ui/reading/SelectionGeometry.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.reading
@@ -15407,9 +16344,9 @@ internal fun computePageSelectionGeometry(
         val left = if (startUtf16 in positions.indices) positions[startUtf16] else item.x
         val right = when {
             endUtf16 in positions.indices -> positions[endUtf16]
-            positions.isNotEmpty() -> positions.last()
+            positions.isNotEmpty() -> item.rect.right
             else -> item.rect.right
-        }.coerceAtLeast(left + 2f)
+        }.coerceIn(left + 2f, item.rect.right.coerceAtLeast(left + 2f))
 
         val rect = FloatRect(left, item.rect.top, right, item.rect.bottom)
         rects += rect
@@ -15466,7 +16403,7 @@ internal fun hitTestCodePoint(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuiscreenslibraryanddetailscreenskt"></a>
-## 40. `app/src/main/java/com/yuedu/reader/ui/screens/LibraryAndDetailScreens.kt`
+## 42. `app/src/main/java/com/yuedu/reader/ui/screens/LibraryAndDetailScreens.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.screens
@@ -15486,6 +16423,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
@@ -15616,7 +16554,12 @@ fun LibraryScreen(
         BookFilter.READ to R.string.filter_read,
         BookFilter.NOT_DOWNLOADED to R.string.filter_not_downloaded
     )
-    Box(modifier = modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)) {
+        val bookGridCells = if (maxWidth >= 480.dp) {
+            GridCells.Adaptive(minSize = 148.dp)
+        } else {
+            GridCells.Fixed(columns)
+        }
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
@@ -15680,7 +16623,7 @@ fun LibraryScreen(
 
             when (val library = uiState.library) {
                 UiContentState.Loading -> LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns),
+                    columns = bookGridCells,
                     contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 96.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -15701,7 +16644,7 @@ fun LibraryScreen(
                     shown.isEmpty() ->
                     EmptyOrErrorState(Icons.Default.Search, stringResource(R.string.library_no_results), stringResource(R.string.library_search_hint), stringResource(R.string.clear_filters), { actions.dispatch(ReaderAction.ClearBookSearch) })
                     else -> LazyVerticalGrid(
-                        columns = GridCells.Fixed(columns),
+                        columns = bookGridCells,
                         contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 96.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -15725,7 +16668,7 @@ fun LibraryScreen(
                 contentColor = c.onSc,
                 icon = { Icon(Icons.Default.Add, null) },
                 text = { Text(stringResource(R.string.import_books), fontSize = 16.sp, fontWeight = FontWeight.Medium) },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 96.dp)
             )
         }
     }
@@ -15906,7 +16849,12 @@ fun BookDetailScreen(
                     Text(book.author, fontSize = 14.sp, color = c.variant)
                     Text(stringResource(R.string.book_progress_meta, book.sizeText, book.progressPct), fontSize = 12.sp, color = c.variant)
                     if (isDownloading) {
-                        Text(stringResource(R.string.downloading_progress, pct), fontSize = 12.sp, color = c.variant)
+                        Text(
+                            if (pct < 0) stringResource(R.string.downloading_indeterminate)
+                            else stringResource(R.string.downloading_progress, pct),
+                            fontSize = 12.sp,
+                            color = c.variant
+                        )
                     }
                 }
             }
@@ -15963,7 +16911,7 @@ fun BookDetailScreen(
 ```
 
 <a id="appsrcmainjavacomyuedureaderuiscreensreadingandnotesscreenskt"></a>
-## 41. `app/src/main/java/com/yuedu/reader/ui/screens/ReadingAndNotesScreens.kt`
+## 43. `app/src/main/java/com/yuedu/reader/ui/screens/ReadingAndNotesScreens.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.screens
@@ -16074,7 +17022,9 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalView
@@ -16113,7 +17063,6 @@ fun ReaderScreen(
     uiState: ReaderUiState,
     actions: ReaderActions,
     session: BookSession?,
-    isWide: Boolean,
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
@@ -16172,18 +17121,15 @@ fun ReaderScreen(
         onDispose { view.keepScreenOn = prev }
     }
 
-    // Immersive system bars: hide when reading, show when controls/TOC visible,
-    // re-apply after modal sheet window dismisses, and restore when leaving reading screen.
-    val showSystemBars = uiState.controlsVisible || uiState.contentsVisible || uiState.isOpeningBook
-    LaunchedEffect(view, showSystemBars, uiState.overlay) {
+    // Keep the status bar visible for camera cutouts; only hide navigation while reading.
+    val showNavigationBars = uiState.controlsVisible || uiState.contentsVisible || uiState.isOpeningBook
+    LaunchedEffect(view, showNavigationBars, uiState.overlay) {
         val window = view.context.findActivity()?.window ?: return@LaunchedEffect
         val controller = WindowCompat.getInsetsController(window, view)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (showSystemBars) {
-            controller.show(WindowInsetsCompat.Type.systemBars())
-        } else {
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-        }
+        controller.show(WindowInsetsCompat.Type.statusBars())
+        if (showNavigationBars) controller.show(WindowInsetsCompat.Type.navigationBars())
+        else controller.hide(WindowInsetsCompat.Type.navigationBars())
     }
     DisposableEffect(view) {
         onDispose {
@@ -16224,11 +17170,15 @@ fun ReaderScreen(
                     // Menu floats OVER content — do NOT alter padding when controlsVisible toggles!
                     ReaderPageView(
                         session = session,
-                        isWide = isWide,
                         controlsVisible = uiState.controlsVisible,
                         palette = palette,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout)),
                         onSelectionAnchorChanged = { selectionAnchor = it },
+                        onFootnoteTap = { href, chIdx, label ->
+                            actions.dispatch(ReaderAction.OpenFootnote(href, chIdx, label))
+                        },
                         onCenterTap = { actions.dispatch(ReaderAction.ToggleReaderControls) }
                     )
                 }
@@ -16447,7 +17397,7 @@ fun ContentsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Mod
     val activeRowIdx = rows.indexOfFirst { it.originalIndex == activeOriginalIdx }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(activeRowIdx, rows.size) {
+    LaunchedEffect(Unit) {
         if (rows.isNotEmpty() && activeRowIdx in rows.indices) {
             listState.scrollToItem((activeRowIdx - 2).coerceAtLeast(0))
         }
@@ -16532,7 +17482,7 @@ fun ContentsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Mod
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NotesScreen(uiState: ReaderUiState, actions: ReaderActions, isWide: Boolean, modifier: Modifier = Modifier) {
+fun NotesScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val hasAny = uiState.hasAnyNotes
 
@@ -16561,7 +17511,7 @@ fun NotesScreen(uiState: ReaderUiState, actions: ReaderActions, isWide: Boolean,
                 EmptyOrErrorState(Icons.Default.Search, stringResource(R.string.notes_no_matches), stringResource(R.string.notes_search_hint), stringResource(R.string.clear_search), { actions.dispatch(ReaderAction.SearchNotes("")) })
             }
             is UiContentState.Content -> LazyVerticalGrid(
-                columns = GridCells.Fixed(if (isWide) 2 else 1),
+                columns = GridCells.Adaptive(minSize = 360.dp),
                 contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -16576,10 +17526,20 @@ fun NotesScreen(uiState: ReaderUiState, actions: ReaderActions, isWide: Boolean,
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(Modifier.padding(16.dp)) {
-                            Row(Modifier.fillMaxWidth()) {
-                                Box(Modifier.width(4.dp).height(48.dp).background(c.pri))
-                                Spacer(Modifier.width(12.dp))
-                                Text(note.quoteText, fontFamily = ReaderFontSerif, fontSize = 17.sp, lineHeight = 28.sp, color = c.on)
+                            Row(
+                                Modifier.fillMaxWidth().drawBehind {
+                                    drawRect(c.pri, size = Size(4.dp.toPx(), size.height))
+                                }
+                            ) {
+                                Spacer(Modifier.width(16.dp))
+                                Text(
+                                    note.quoteText,
+                                    fontFamily = ReaderFontSerif,
+                                    fontSize = 17.sp,
+                                    lineHeight = 28.sp,
+                                    color = c.on,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                             if (note.noteText.isNotBlank()) { Spacer(Modifier.height(12.dp)); Text(note.noteText, fontSize = 14.sp, lineHeight = 20.sp, color = c.variant) }
                             Spacer(Modifier.height(12.dp))
@@ -16611,7 +17571,7 @@ fun NoteEditScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Mod
 ```
 
 <a id="appsrcmainjavacomyuedureaderuiscreenssettingsandsyncscreenskt"></a>
-## 42. `app/src/main/java/com/yuedu/reader/ui/screens/SettingsAndSyncScreens.kt`
+## 44. `app/src/main/java/com/yuedu/reader/ui/screens/SettingsAndSyncScreens.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.screens
@@ -16917,8 +17877,8 @@ fun WebDavFormScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: M
 fun FontsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val builtIn = listOf(
-        Triple(stringResource(R.string.font_source_han_serif), ReaderFontSerif, false),
-        Triple(stringResource(R.string.font_source_han_sans), ReaderFontSans, false)
+        Triple(stringResource(R.string.font_system), ReaderFontSans, false),
+        Triple(stringResource(R.string.font_source_han_serif), ReaderFontSerif, false)
     )
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)) {
         Column(Modifier.fillMaxSize()) {
@@ -16975,7 +17935,7 @@ fun FontsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Modifi
 ```
 
 <a id="appsrcmainjavacomyuedureaderuithememotionkt"></a>
-## 43. `app/src/main/java/com/yuedu/reader/ui/theme/Motion.kt`
+## 45. `app/src/main/java/com/yuedu/reader/ui/theme/Motion.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.theme
@@ -17031,7 +17991,7 @@ val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { nu
 ```
 
 <a id="appsrcmainjavacomyuedureaderuithemethemekt"></a>
-## 44. `app/src/main/java/com/yuedu/reader/ui/theme/Theme.kt`
+## 46. `app/src/main/java/com/yuedu/reader/ui/theme/Theme.kt`
 
 ```kotlin
 package com.yuedu.reader.ui.theme
@@ -17051,6 +18011,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -17180,17 +18141,146 @@ fun YueduTheme(
     )
 }
 
-val ReaderFontSerif: FontFamily = FontFamily.Serif
+val ReaderFontSerif: FontFamily = FontFamily(Font(com.yuedu.reader.R.font.source_han_serif_cn_regular))
 val ReaderFontSans: FontFamily = FontFamily.SansSerif
 val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
+<a id="appsrcmainresdrawableicappiconxml"></a>
+## 47. `app/src/main/res/drawable/ic_app_icon.xml`
+
+```xml
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#F3EDF7"
+        android:pathData="M32,4H76C91.46,4 104,16.54 104,32V76C104,91.46 91.46,104 76,104H32C16.54,104 4,91.46 4,76V32C4,16.54 16.54,4 32,4Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#49454F"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.6"
+        android:pathData="M54,34C46.5,27.8 36.5,25.8 27.2,27.5C24.4,28 23,30.2 23,33.2V70.8C23,73.8 24.8,75.8 27.8,75.2C36.8,73.4 45.8,75 52.2,80.4C53.3,81.3 54.7,81.3 55.8,80.4C62.2,75 71.2,73.4 80.2,75.2C83.2,75.8 85,73.8 85,70.8V33.2C85,30.2 83.6,28 80.8,27.5C71.5,25.8 61.5,27.8 54,34Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#49454F"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4"
+        android:pathData="M54,34.5V80.2" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#49454F"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4"
+        android:pathData="M58.5,78C65.8,63.8 73,53.8 84.5,49.8" />
+</vector>
+```
+
+<a id="appsrcmainresdrawableiclauncherbackgroundxml"></a>
+## 48. `app/src/main/res/drawable/ic_launcher_background.xml`
+
+```xml
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#F3EDF7"
+        android:pathData="M0,0H108V108H0Z" />
+</vector>
+```
+
+<a id="appsrcmainresdrawableiclauncherforegroundxml"></a>
+## 49. `app/src/main/res/drawable/ic_launcher_foreground.xml`
+
+```xml
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Artwork is drawn directly in the adaptive-icon viewport, within its safe area. -->
+    <path
+        android:fillColor="#49454F"
+        android:pathData="M54,34C46.5,27.8 36.5,25.8 27.2,27.5C24.4,28 23,30.2 23,33.2V70.8C23,73.8 24.8,75.8 27.8,75.2C36.8,73.4 45.8,75 52.2,80.4C53.3,81.3 54.7,81.3 55.8,80.4C62.2,75 71.2,73.4 80.2,75.2C83.2,75.8 85,73.8 85,70.8V33.2C85,30.2 83.6,28 80.8,27.5C71.5,25.8 61.5,27.8 54,34Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F3EDF7"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.6"
+        android:pathData="M54,36V77.5" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F3EDF7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.6"
+        android:pathData="M59,76C65.8,63.8 73,53.8 82,50" />
+</vector>
+```
+
+<a id="appsrcmainresdrawableiclaunchermonochromexml"></a>
+## 50. `app/src/main/res/drawable/ic_launcher_monochrome.xml`
+
+```xml
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#000000"
+        android:pathData="M54,34C46.5,27.8 36.5,25.8 27.2,27.5C24.4,28 23,30.2 23,33.2V70.8C23,73.8 24.8,75.8 27.8,75.2C36.8,73.4 45.8,75 52.2,80.4C53.3,81.3 54.7,81.3 55.8,80.4C62.2,75 71.2,73.4 80.2,75.2C83.2,75.8 85,73.8 85,70.8V33.2C85,30.2 83.6,28 80.8,27.5C71.5,25.8 61.5,27.8 54,34Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#000000"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.6"
+        android:pathData="M54,36V77.5" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.6"
+        android:pathData="M59,76C65.8,63.8 73,53.8 82,50" />
+</vector>
+```
+
+<a id="appsrcmainresmipmapiclauncherxml"></a>
+## 51. `app/src/main/res/mipmap/ic_launcher.xml`
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/ic_app_icon" />
+```
+
+<a id="appsrcmainresmipmapanydpiv26iclauncherxml"></a>
+## 52. `app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`
+
+```xml
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+</adaptive-icon>
+```
+
 <a id="appsrcmainresvaluesstringsxml"></a>
-## 45. `app/src/main/res/values/strings.xml`
+## 53. `app/src/main/res/values/strings.xml`
 
 ```xml
 <resources>
-    <string name="app_name">阅度阅读</string>
+    <string name="app_name">阅读</string>
     <string name="nav_library">书库</string>
     <string name="nav_notes">摘录</string>
     <string name="nav_settings">设置</string>
@@ -17299,8 +18389,8 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
     <string name="app_password">应用密码</string>
     <string name="sync_testing">正在测试…</string>
     <string name="test_and_save">测试并保存</string>
-    <string name="font_source_han_serif">思源宋体 · 内置</string>
-    <string name="font_source_han_sans">思源黑体 · 内置</string>
+    <string name="font_system">系统字体</string>
+    <string name="font_source_han_serif">思源宋体</string>
     <string name="font_management">字体管理</string>
     <string name="font_preview_text">冬日之窗，半卷旧书</string>
     <string name="delete_font">删除字体</string>
@@ -17386,11 +18476,19 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
     <string name="error_webdav_timeout">连接超时，请检查网络或服务器</string>
     <string name="toc_expand">展开</string>
     <string name="toc_collapse">收起</string>
+    <string name="snackbar_recovered_from_backup">主存档损坏，已从备份恢复</string>
+    <string name="snackbar_sync_partial_failure">同步完成，但有 %1$d 项书籍文件上传/删除失败</string>
+    <string name="downloading_indeterminate">正在下载…</string>
+    <string name="footnote_title">脚注</string>
+    <string name="remote_progress_title">发现云端阅读进度</string>
+    <string name="remote_progress_message">《%1$s》云端进度为 %2$d%%，本地为 %3$d%%。是否跳转到云端进度？</string>
+    <string name="jump_to_remote">跳转</string>
+    <string name="keep_local">保留本地</string>
 </resources>
 ```
 
 <a id="appsrcmainresvaluesthemesxml"></a>
-## 46. `app/src/main/res/values/themes.xml`
+## 54. `app/src/main/res/values/themes.xml`
 
 ```xml
 <resources>
@@ -17399,7 +18497,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresvaluesnightthemesxml"></a>
-## 47. `app/src/main/res/values-night/themes.xml`
+## 55. `app/src/main/res/values-night/themes.xml`
 
 ```xml
 <resources>
@@ -17411,7 +18509,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresxmlbackuprulesxml"></a>
-## 48. `app/src/main/res/xml/backup_rules.xml`
+## 56. `app/src/main/res/xml/backup_rules.xml`
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -17423,7 +18521,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresxmldataextractionrulesxml"></a>
-## 49. `app/src/main/res/xml/data_extraction_rules.xml`
+## 57. `app/src/main/res/xml/data_extraction_rules.xml`
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -17442,7 +18540,7 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 ```
 
 <a id="appsrcmainresxmlnetworksecurityconfigxml"></a>
-## 50. `app/src/main/res/xml/network_security_config.xml`
+## 58. `app/src/main/res/xml/network_security_config.xml`
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -17456,8 +18554,127 @@ val ReaderFontCursive: FontFamily = FontFamily.Serif
 </network-security-config>
 ```
 
+<a id="appsrctestjavacomyuedureaderenginechapterlayoutcachetestkt"></a>
+## 59. `app/src/test/java/com/yuedu/reader/engine/ChapterLayoutCacheTest.kt`
+
+```kotlin
+package com.yuedu.reader.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Test
+
+class ChapterLayoutCacheTest {
+    @Test
+    fun cachingChapterKeepsTextIndexAndBlockLookupTogether() {
+        val block = EpubBlock.Paragraph(id = "paragraph-1", text = "甲😀乙")
+        val chapter = EpubChapter(
+            id = "chapter-1",
+            href = "chapter1.xhtml",
+            title = "第一章",
+            blocks = listOf(block)
+        )
+        val cache = ChapterLayoutCache()
+
+        cache.cacheChapter(0, chapter)
+
+        assertSame(chapter, cache.chapter(0))
+        assertEquals("甲😀乙", cache.joinedText(0))
+        assertEquals(3, cache.codePointIndex(0)?.totalCodePoints)
+        assertSame(block, cache.block("paragraph-1"))
+    }
+
+    @Test
+    fun clearingCacheRemovesChapterAndDerivedIndexes() {
+        val chapter = EpubChapter(
+            id = "chapter-1",
+            href = "chapter1.xhtml",
+            title = "第一章",
+            blocks = listOf(EpubBlock.Paragraph(id = "paragraph-1", text = "正文"))
+        )
+        val cache = ChapterLayoutCache()
+        cache.cacheChapter(0, chapter)
+
+        cache.clear()
+
+        assertNull(cache.chapter(0))
+        assertNull(cache.joinedText(0))
+        assertNull(cache.codePointIndex(0))
+        assertNull(cache.block("paragraph-1"))
+    }
+}
+```
+
+<a id="appsrctestjavacomyuedureaderenginereadinglocatorresolvertestkt"></a>
+## 60. `app/src/test/java/com/yuedu/reader/engine/ReadingLocatorResolverTest.kt`
+
+```kotlin
+package com.yuedu.reader.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ReadingLocatorResolverTest {
+    private val resolver = ReadingLocatorResolver()
+
+    @Test
+    fun keepsSavedOffsetWhenFollowingTextStillMatchesAfterSupplementaryCharacter() {
+        val text = "甲😀乙丙丁"
+        val offset = resolver.resolveOffset(
+            text = text,
+            codePointIndex = CodePointIndex(text),
+            currentOffset = 2,
+            textLength = 5,
+            savedAfter = "乙丙",
+            fragmentOffset = 0
+        )
+
+        assertEquals(2, offset)
+    }
+
+    @Test
+    fun findsMovedTextAnchorUsingCodePointOffsetAfterSupplementaryCharacter() {
+        val text = "a😀x b😀target"
+        val offset = resolver.resolveOffset(
+            text = text,
+            codePointIndex = CodePointIndex(text),
+            currentOffset = 0,
+            textLength = text.codePointCount(0, text.length),
+            savedAfter = "target",
+            fragmentOffset = null
+        )
+
+        assertEquals(6, offset)
+    }
+
+    @Test
+    fun fallsBackToFragmentWhenSavedTextWasRemoved() {
+        val text = "alpha beta"
+        val offset = resolver.resolveOffset(
+            text = text,
+            codePointIndex = CodePointIndex(text),
+            currentOffset = 0,
+            textLength = text.length,
+            savedAfter = "missing",
+            fragmentOffset = 6
+        )
+
+        assertEquals(6, offset)
+    }
+
+    @Test
+    fun extractsContextUsingCodePointBoundaries() {
+        val text = "a😀bc"
+        val context = resolver.extractBeforeAfter(text, CodePointIndex(text), 2)
+
+        assertEquals("a😀" to "bc", context)
+    }
+}
+```
+
 <a id="appsrctestjavacomyuedureaderenginerealreaderenginetestkt"></a>
-## 51. `app/src/test/java/com/yuedu/reader/engine/RealReaderEngineTest.kt`
+## 61. `app/src/test/java/com/yuedu/reader/engine/RealReaderEngineTest.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -17630,6 +18847,7 @@ class RealReaderEngineTest {
         for (item in textItems.dropLast(1)) {
             assertTrue("Line ends with forbidden punctuation: ${item.text}", item.text.last() !in forbiddenEnd)
         }
+        assertTrue(textItems.all { it.charPositions.last() <= space.widthPx + 0.01f })
     }
 
     @Test
@@ -18081,6 +19299,37 @@ class RealReaderEngineTest {
         }
     }
 
+    @Test
+    fun progressHasAStableEstimateBeforeChapterTextIsLoaded() = runBlocking {
+        val file = createEpub()
+        try {
+            val result = RealReaderEngine { JvmFallbackTextShaper() }.open(file)
+            assertTrue(result is OpenResult.Success)
+            val session = (result as OpenResult.Success).session
+            val nav = session.goTo(Locator("chapter-1", 0, 0f))
+            assertTrue(nav is NavResult.Arrived)
+            val progress = (nav as NavResult.Arrived).position.progress
+            assertTrue(progress > 0f)
+            assertTrue(progress < 1f)
+            session.close()
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun progressUsesBodyTextLengthsWhenChapterLengthsAreKnown() {
+        val index = ReadingProgressIndex(longArrayOf(1_000L, 1_000L))
+        index.recordTextLength(0, 100)
+
+        assertEquals(0.5f, index.progress(1, 0), 0.0001f)
+
+        index.recordTextLength(1, 900)
+
+        assertEquals(0.1f, index.progress(1, 0), 0.0001f)
+        assertEquals(0.55f, index.progress(1, 450), 0.0001f)
+    }
+
     private fun createEpub(
         extraEntries: Map<String, String> = emptyMap(),
         chapter1Override: String? = null,
@@ -18104,10 +19353,18 @@ class RealReaderEngineTest {
                 opfOverride ?: """<?xml version="1.0"?>
 <package><metadata><dc:title xmlns:dc="http://purl.org/dc/elements/1.1/">测试书</dc:title></metadata>
 <manifest>
-<item id="c1" href="chapter1.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+<item id="c1" href="chapter1.xhtml" media-type="application/xhtml+xml"/>
 <item id="c2" href="chapter2.xhtml" media-type="application/xhtml+xml"/>
 </manifest>
 <spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>"""
+            )
+            put(
+                "OEBPS/nav.xhtml",
+                """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<body><nav epub:type="toc"><ol><li><a href="chapter1.xhtml">第一章</a></li><li><a href="chapter2.xhtml">第二章</a></li></ol></nav></body>
+</html>"""
             )
             put(
                 "OEBPS/chapter1.xhtml",
@@ -18159,6 +19416,111 @@ class RealReaderEngineTest {
     }
 
     @Test
+    fun duplicatedLeadingLinkedTocIsRemovedButBodyIsKept() {
+        val heading = EpubBlock.Heading(id = "toc-title", level = 1, text = "Contents", charOffset = 0)
+        var offset = heading.codePointLength
+        val rows = (1..5).map { index ->
+            val text = "Chapter $index"
+            EpubBlock.Paragraph(
+                id = "toc-$index",
+                text = text,
+                spans = listOf(InlineSpan(start = 0, end = text.length, href = "chapter$index.xhtml")),
+                charOffset = offset
+            ).also { offset += it.codePointLength }
+        }
+        val blocks = listOf(heading) + rows + EpubBlock.Paragraph(id = "body", text = "Actual body", charOffset = offset)
+        val stripped = ChapterXhtmlParser.stripLeadingToc(blocks)
+        assertEquals(listOf("Actual body"), stripped.map { it.plainText })
+        assertEquals(0, stripped.first().charOffset)
+    }
+
+    @Test
+    fun semanticTocNavigationIsNotRenderedInsideChapterBody() {
+        val xhtml = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<body><nav epub:type="toc"><ol><li><a href="chapter1.xhtml">Contents entry</a></li></ol></nav>
+<p>Actual chapter text</p></body></html>"""
+        val parsed = ChapterXhtmlParser.parse(
+            xhtml = xhtml,
+            chapterBase = "OEBPS",
+            chapterIndex = 0,
+            stylesheet = CssStylesheet(),
+            readCss = { null },
+            resolveImagePath = { null }
+        )
+        assertTrue(parsed.blocks.any { it.plainText == "Actual chapter text" })
+        assertTrue(parsed.blocks.none { it.plainText.contains("Contents entry") })
+    }
+
+    @Test
+    fun inlineIconImageIsKeptInsideParagraphText() {
+        val xhtml = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><body>
+<p>Before <img class="icon" src="icon.png" width="20" height="20" alt="icon"/> after</p>
+</body></html>"""
+        val parsed = ChapterXhtmlParser.parse(
+            xhtml = xhtml,
+            chapterBase = "OEBPS",
+            chapterIndex = 0,
+            stylesheet = CssStylesheet(),
+            readCss = { null },
+            resolveImagePath = { "OEBPS/icon.png" }
+        )
+        val paragraph = parsed.blocks.filterIsInstance<EpubBlock.Paragraph>().first()
+        assertTrue(paragraph.text.contains('\uFFFC'))
+        val iconSpan = paragraph.spans.firstOrNull { it.inlineImagePath == "OEBPS/icon.png" }
+        assertNotNull(iconSpan)
+        assertEquals(1.25f, iconSpan!!.imageWidthEm ?: 0f, 0.01f)
+        assertEquals(1.25f, iconSpan.imageHeightEm ?: 0f, 0.01f)
+    }
+
+    @Test
+    fun footnoteTextUsesRelativeBodyTypographyScale() {
+        val xhtml = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<body><aside id="fn1" epub:type="footnote"><p>Footnote content</p></aside><p>Body content</p></body></html>"""
+        val parsed = ChapterXhtmlParser.parse(
+            xhtml = xhtml,
+            chapterBase = "OEBPS",
+            chapterIndex = 0,
+            stylesheet = CssStylesheet(),
+            readCss = { null },
+            resolveImagePath = { null }
+        )
+        val footnote = parsed.footnotes["fn1"]?.firstOrNull() as? EpubBlock.Paragraph
+        assertNotNull(footnote)
+        assertEquals(StylePolicy.FOOTNOTE_SCALE, footnote!!.style.fontSizeScale, 0.01f)
+    }
+
+    @Test
+    fun titleClassIsRecognizedAsSemanticHeading() {
+        val xhtml = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><body>
+<p class="chapter-title">A chapter title</p><p>Body text</p>
+</body></html>"""
+        val parsed = ChapterXhtmlParser.parse(
+            xhtml = xhtml,
+            chapterBase = "OEBPS",
+            chapterIndex = 0,
+            stylesheet = CssStylesheet(),
+            readCss = { null },
+            resolveImagePath = { null }
+        )
+        val heading = parsed.blocks.firstOrNull() as? EpubBlock.Heading
+        assertNotNull(heading)
+        assertEquals(2, heading!!.level)
+    }
+
+    @Test
+    fun semanticHeadingUsesStandardBodyRelativeScale() {
+        val heading = EpubBlock.Heading(id = "h1", level = 1, text = "Chapter")
+        val resolved = StylePolicy.apply(heading.style, heading, BookContext())
+        assertEquals(StylePolicy.HEADING_1_SCALE, resolved.fontSizeScale, 0.01f)
+        val body = EpubBlock.Paragraph(id = "p1", text = "Body")
+        assertEquals(1f, StylePolicy.apply(body.style, body, BookContext()).fontSizeScale, 0.01f)
+    }
+
+    @Test
     fun inlineFontSizeIsNotDoubleMultiplied() {
         val xhtml = """<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml"><body>
@@ -18171,11 +19533,91 @@ class RealReaderEngineTest {
         assertNotNull(boldSpan)
         assertEquals(1.0f, boldSpan!!.fontScale, 0.01f)
     }
+
+    @Test
+    fun longContainerBoxPaginatesPastThreePagesWithoutTruncation() {
+        val children = (1..200).map { i ->
+            EpubBlock.Paragraph(
+                id = "c-p-$i",
+                text = "第${i}段：这是一段用于测试长容器跨页分页不会被截断的正文内容。",
+                charOffset = i * 30,
+                style = BlockStyle()
+            )
+        }
+        val container = EpubBlock.ContainerBox(
+            id = "long-box",
+            children = children,
+            charOffset = 0,
+            style = BlockStyle(backgroundColorArgb = 0xFFF2F2F2L, paddingTopEm = 0.5f, paddingBottomEm = 0.5f)
+        )
+        val engine = EpubLayoutEngine(JvmFallbackTextShaper())
+        val space = ConstraintSpace(
+            widthPx = 360f,
+            heightPx = 560f,
+            density = 1f,
+            fontSizePx = 18f,
+            lineHeightMultiplier = 1.6f
+        )
+        val table = engine.paginateChapter(0, listOf(container), space)
+        assertTrue("Expected > 3 pages for 200-paragraph ContainerBox, got ${table.pages.size}", table.pages.size > 3)
+        val lastPageText = table.pages.last().items
+            .filterIsInstance<DrawItem.TextItem>()
+            .joinToString("") { it.text }
+        assertTrue("Last page should contain paragraph 200, got: $lastPageText", lastPageText.contains("第200段"))
+    }
+
+    @Test
+    fun locatorFallbackPrefersTextSnippetThenFragmentThenProgression() = runBlocking {
+        val ch1 = """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>第一章</title></head>
+<body>
+<h1>第一章</h1>
+<p id="sec-a">前面新增了若干文字用于模拟新版书籍偏移漂移。</p>
+<p id="sec-b">这里是目标定位句子的核心内容。</p>
+<p id="sec-c">结尾段落。</p>
+</body></html>"""
+        val file = createEpub(chapter1Override = ch1)
+        try {
+            val result = RealReaderEngine { JvmFallbackTextShaper() }.open(file) as OpenResult.Success
+            val session = result.session
+            session.updateViewport(widthPx = 360f, heightPx = 640f, density = 1f, isDual = false)
+
+            // 1) Text snippet matches even when charOffset shifted and fragment points elsewhere
+            val textTarget = Locator(
+                chapterId = "chapter-0",
+                charOffset = 0,
+                progression = 0.1f,
+                href = "OEBPS/chapter1.xhtml",
+                after = "这里是目标定位句子",
+                fragment = "sec-c"
+            )
+            val nav1 = session.goTo(textTarget)
+            assertTrue(nav1 is NavResult.Arrived)
+            assertTrue((nav1 as NavResult.Arrived).position.locator.after.contains("这里是目标定位句子"))
+
+            // 2) Missing snippet falls back to HTML ID fragment
+            val fragTarget = Locator(
+                chapterId = "chapter-0",
+                charOffset = 0,
+                progression = 0.9f,
+                href = "OEBPS/chapter1.xhtml",
+                after = "不存在的片段文本",
+                fragment = "sec-c"
+            )
+            val nav2 = session.goTo(fragTarget)
+            assertTrue(nav2 is NavResult.Arrived)
+            assertTrue((nav2 as NavResult.Arrived).position.locator.after.contains("结尾段落"))
+
+            session.close()
+        } finally {
+            file.delete()
+        }
+    }
 }
 ```
 
 <a id="appsrctestjavacomyuedureaderenginesyncmergeandstoretestkt"></a>
-## 52. `app/src/test/java/com/yuedu/reader/engine/SyncMergeAndStoreTest.kt`
+## 62. `app/src/test/java/com/yuedu/reader/engine/SyncMergeAndStoreTest.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -18365,11 +19807,60 @@ class SyncMergeAndStoreTest {
         assertEquals(1, merged.books.size)
         assertEquals(65, merged.books.first().progressPct)
     }
+
+    @Test
+    fun stateRoundTripPreservesBaseContentHashProgressTimestampAndSyncHashes() {
+        val book = Book(
+            id = "sha-sync-1",
+            title = "同步测试书",
+            author = "作者",
+            status = BookReadingStatus.IN_PROGRESS,
+            progressPct = 42,
+            sizeText = "1.5 MB",
+            description = "",
+            isDownloaded = true,
+            sha256 = "sha-sync-1",
+            addedAt = 1000L,
+            updatedAt = 2000L,
+            progressUpdatedAt = 1800L
+        )
+        val note = ThoughtNote(
+            id = "note-base-1",
+            bookId = "sha-sync-1",
+            time = "2027-01-01",
+            quoteText = "引文",
+            noteText = "批注",
+            updatedAt = 2500L,
+            baseContentHash = "0123456789abcdef"
+        )
+        val original = PersistedAppState(
+            books = listOf(
+                PersistedBookRecord(
+                    book = book,
+                    filePath = "/tmp/book.epub",
+                    sha256 = "sha-sync-1",
+                    addedAt = 1000L,
+                    updatedAt = 2000L,
+                    progressUpdatedAt = 1800L
+                )
+            ),
+            notes = listOf(note),
+            uploadedBookHashes = setOf("sha-sync-1"),
+            deletedRemoteBookHashes = setOf("sha-old-del")
+        )
+        val json = LocalStore.serializeStateJson(original)
+        val restored = LocalStore.parseStateJson(json) as StoreLoadResult.Success
+        assertEquals("0123456789abcdef", restored.state.notes.first().baseContentHash)
+        assertEquals(1800L, restored.state.books.first().progressUpdatedAt)
+        assertEquals(1800L, restored.state.books.first().book.progressUpdatedAt)
+        assertEquals(setOf("sha-sync-1"), restored.state.uploadedBookHashes)
+        assertEquals(setOf("sha-old-del"), restored.state.deletedRemoteBookHashes)
+    }
 }
 ```
 
 <a id="appsrctestjavacomyuedureaderenginewebdavsyncenginetestkt"></a>
-## 53. `app/src/test/java/com/yuedu/reader/engine/WebDavSyncEngineTest.kt`
+## 63. `app/src/test/java/com/yuedu/reader/engine/WebDavSyncEngineTest.kt`
 
 ```kotlin
 package com.yuedu.reader.engine
@@ -18493,6 +19984,7 @@ class WebDavSyncEngineTest {
         val putReq = server.takeRequest()
         assertEquals("PUT", putReq.method)
         assertEquals(null, putReq.getHeader("If-Match"))
+        assertEquals("*", putReq.getHeader("If-None-Match"))
     }
 
     @Test
@@ -18505,22 +19997,88 @@ class WebDavSyncEngineTest {
                 .setBody("{\"schemaVersion\":3,\"updatedAt\":100,\"books\":[],\"notes\":[]}")
         )
         server.enqueue(MockResponse().setResponseCode(412))
-        // Attempt 2: GET still returns exact same "v1" -> PUT omits If-Match -> 200
+        // Attempt 2: GET still returns exact same "v1" -> backup PUT + fallback PUT without If-Match -> 200
         server.enqueue(
             MockResponse().setResponseCode(200).setHeader("ETag", "\"v1\"")
                 .setBody("{\"schemaVersion\":3,\"updatedAt\":100,\"books\":[],\"notes\":[]}")
         )
+        server.enqueue(MockResponse().setResponseCode(201)) // remote backup snapshot before fallback
         server.enqueue(MockResponse().setResponseCode(200).setHeader("ETag", "\"v2\""))
 
         val cfg = WebDavConfig(server.url("/dav").toString(), "alice", "secret")
         val res = engine.syncSnapshot(cfg, SyncSnapshot(), knownEtag = "\"v1\"", conflictTag = "【冲突保留】")
         assertTrue(res is WebDavSyncResult.Success)
     }
+
+    @Test
+    fun snapshotJsonRoundTripsProgressUpdatedAt() {
+        val snap = SyncSnapshot(
+            books = listOf(
+                SyncBookItem(
+                    id = "sha-p1",
+                    sha256 = "sha-p1",
+                    title = "进度测试书",
+                    author = "作者",
+                    description = "",
+                    sizeText = "1MB",
+                    remoteFileName = "sha-p1.epub",
+                    progressPct = 37,
+                    status = com.yuedu.reader.data.BookReadingStatus.IN_PROGRESS,
+                    locator = null,
+                    updatedAt = 5000L,
+                    addedAt = 1000L,
+                    progressUpdatedAt = 3200L
+                )
+            )
+        )
+        val json = WebDavSyncEngine.serializeSnapshot(snap)
+        val parsed = WebDavSyncEngine.deserializeSnapshot(json)
+        assertEquals(3200L, parsed.books.first().progressUpdatedAt)
+    }
+}
+```
+
+<a id="appsrctestjavacomyuedureaderuireadingreaderinteractionpolicytestkt"></a>
+## 64. `app/src/test/java/com/yuedu/reader/ui/reading/ReaderInteractionPolicyTest.kt`
+
+```kotlin
+package com.yuedu.reader.ui.reading
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ReaderInteractionPolicyTest {
+    @Test
+    fun userCanScrollWhenReaderIsIdle() {
+        assertTrue(isReaderUserScrollEnabled(hasSelection = false, controlsVisible = false))
+    }
+
+    @Test
+    fun selectionPreventsUserScrolling() {
+        assertFalse(isReaderUserScrollEnabled(hasSelection = true, controlsVisible = false))
+    }
+
+    @Test
+    fun visibleControlsPreventUserScrolling() {
+        assertFalse(isReaderUserScrollEnabled(hasSelection = false, controlsVisible = true))
+    }
+
+    @Test
+    fun draggingSelectionHandlePreventsPagerScrolling() {
+        assertFalse(
+            isReaderUserScrollEnabled(
+                hasSelection = false,
+                controlsVisible = false,
+                isDraggingSelectionHandle = true
+            )
+        )
+    }
 }
 ```
 
 <a id="buildgradlekts"></a>
-## 54. `build.gradle.kts`
+## 65. `build.gradle.kts`
 
 ```kotlin
 plugins {
@@ -18530,14 +20088,13 @@ plugins {
 ```
 
 <a id="gradlelibsversionstoml"></a>
-## 55. `gradle/libs.versions.toml`
+## 66. `gradle/libs.versions.toml`
 
 ```toml
 [versions]
 agp = "9.5.3"
 kotlin = "2.4.21"
 gradle = "9.9.4"
-ksp = "2.3.16"
 compileSdk = "37"
 minSdk = "26"
 targetSdk = "36"
@@ -18548,16 +20105,8 @@ navigation3 = "1.2.2"
 activity = "1.13.1"
 lifecycle = "2.10.0"
 core-ktx = "1.18.0"
-hilt = "2.61"
-androidx-hilt = "1.4.0"
-room3 = "3.0.3"
-sqlite = "2.7.1"
-datastore = "1.3.0"
-work = "2.12.0"
 coroutines = "1.11.0"
-serialization = "1.13.0"
 okhttp = "5.5.1"
-coil = "3.6.3"
 junit = "4.13.2"
 org-json = "20261213"
 
@@ -18580,39 +20129,31 @@ androidx-compose-material3-adaptive = { module = "androidx.compose.material3.ada
 androidx-compose-material3-adaptive-layout = { module = "androidx.compose.material3.adaptive:adaptive-layout", version.ref = "material3-adaptive" }
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
-hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
-hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", version.ref = "androidx-hilt" }
-androidx-room3-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room3" }
-androidx-room3-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room3" }
-androidx-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
-androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
-androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
-kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp" }
-coil = { module = "io.coil-kt.coil3:coil", version.ref = "coil" }
 junit = { module = "junit:junit", version.ref = "junit" }
 org-json = { module = "org.json:json", version.ref = "org-json" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
-hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ```
 
 <a id="gradleproperties"></a>
-## 56. `gradle.properties`
+## 67. `gradle.properties`
 
 ```properties
-org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-android.useAndroidX=true
+org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+org.gradle.caching=true
+org.gradle.parallel=true
 kotlin.code.style=official
+kotlin.incremental=true
+android.useAndroidX=true
 android.nonTransitiveRClass=true
 ```
 
 <a id="settingsgradlekts"></a>
-## 57. `settings.gradle.kts`
+## 68. `settings.gradle.kts`
 
 ```kotlin
 pluginManagement {
