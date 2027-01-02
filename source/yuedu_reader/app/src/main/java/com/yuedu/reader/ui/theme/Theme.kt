@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -144,6 +145,6 @@ fun YueduTheme(
     )
 }
 
-val ReaderFontSerif: FontFamily = FontFamily.Serif
+val ReaderFontSerif: FontFamily = FontFamily(Font(com.yuedu.reader.R.font.source_han_serif_cn_regular))
 val ReaderFontSans: FontFamily = FontFamily.SansSerif
 val ReaderFontCursive: FontFamily = FontFamily.Serif

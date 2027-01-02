@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">阅度阅读</string>
+    <string name="app_name">阅读</string>
     <string name="nav_library">书库</string>
     <string name="nav_notes">摘录</string>
     <string name="nav_settings">设置</string>
@@ -108,8 +108,8 @@
     <string name="app_password">应用密码</string>
     <string name="sync_testing">正在测试…</string>
     <string name="test_and_save">测试并保存</string>
-    <string name="font_source_han_serif">系统宋体</string>
-    <string name="font_source_han_sans">系统黑体</string>
+    <string name="font_system">系统字体</string>
+    <string name="font_source_han_serif">思源宋体</string>
     <string name="font_management">字体管理</string>
     <string name="font_preview_text">冬日之窗，半卷旧书</string>
     <string name="delete_font">删除字体</string>

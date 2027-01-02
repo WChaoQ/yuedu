@@ -37,6 +37,7 @@ import com.yuedu.reader.engine.RealImportService
 import com.yuedu.reader.engine.RealReaderEngine
 import com.yuedu.reader.engine.SyncBookItem
 import com.yuedu.reader.engine.SyncSnapshot
+import com.yuedu.reader.engine.TypefaceFactory
 import com.yuedu.reader.engine.WebDavConfig
 import com.yuedu.reader.engine.WebDavSyncEngine
 import com.yuedu.reader.engine.WebDavSyncResult
@@ -153,6 +154,11 @@ class ReaderViewModel @JvmOverloads constructor(
     val uiState: StateFlow<ReaderUiState> = _uiState.asStateFlow()
 
     init {
+        TypefaceFactory.registerBuiltInFont(
+            getApplication(),
+            ReaderPreferences.FONT_SOURCE_HAN_SERIF,
+            R.font.source_han_serif_cn_regular
+        )
         publishUiState()
         viewModelScope.launch {
             val (loadResult, savedPassword) = withContext(Dispatchers.IO) {
@@ -742,17 +748,17 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     private fun resolveFontChoice(): Pair<String, String?> = when (fontIndex) {
-        1 -> ReaderPreferences.FONT_SANS to null
+        1 -> ReaderPreferences.FONT_SOURCE_HAN_SERIF to null
         in 2..Int.MAX_VALUE -> {
             val fontName = importedFonts.getOrNull(fontIndex - 2)
             val filePath = fontName?.let { importedFontFiles[it] }
             if (fontName != null && !filePath.isNullOrBlank() && File(filePath).exists()) {
                 filePath to filePath
             } else {
-                ReaderPreferences.FONT_SERIF to null
+                ReaderPreferences.FONT_SYSTEM to null
             }
         }
-        else -> ReaderPreferences.FONT_SERIF to null
+        else -> ReaderPreferences.FONT_SYSTEM to null
     }
 
     private fun readerPreferences(isDualPage: Boolean? = null): ReaderPreferences {

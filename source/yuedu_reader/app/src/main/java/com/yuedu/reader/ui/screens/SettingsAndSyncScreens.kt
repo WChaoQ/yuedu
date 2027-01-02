@@ -301,8 +301,8 @@ fun WebDavFormScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: M
 fun FontsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val builtIn = listOf(
-        Triple(stringResource(R.string.font_source_han_serif), ReaderFontSerif, false),
-        Triple(stringResource(R.string.font_source_han_sans), ReaderFontSans, false)
+        Triple(stringResource(R.string.font_system), ReaderFontSans, false),
+        Triple(stringResource(R.string.font_source_han_serif), ReaderFontSerif, false)
     )
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)) {
         Column(Modifier.fillMaxSize()) {

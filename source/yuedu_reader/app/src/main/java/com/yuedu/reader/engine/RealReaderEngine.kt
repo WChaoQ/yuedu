@@ -42,7 +42,7 @@ internal class AndroidTextShaper : TextShaper {
     private val lock = Any()
     private val cache = LinkedHashMap<PaintKey, TextPaint>(24, 0.75f, true)
     @Volatile
-    private var activeFontKey: String = ReaderPreferences.FONT_SERIF
+    private var activeFontKey: String = ReaderPreferences.FONT_SYSTEM
 
     @Volatile
     private var activeFontPath: String? = null

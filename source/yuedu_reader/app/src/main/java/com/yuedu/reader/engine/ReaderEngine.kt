@@ -124,15 +124,15 @@ data class ReaderPreferences(
     val isVerticalScroll: Boolean = true,
     val isDualPage: Boolean = false,
     val longPressSelect: Boolean = true,
-    val fontKey: String = FONT_SERIF,
+    val fontKey: String = FONT_SYSTEM,
     val fontFilePath: String? = null,
     val themeIndex: Int = 0
 ) {
     companion object {
         const val DEFAULT_FONT_SIZE_SP = 18
         const val DEFAULT_LINE_HEIGHT_RATIO = 1.9f
-        const val FONT_SERIF = "serif"
-        const val FONT_SANS = "sans"
+        const val FONT_SYSTEM = "system"
+        const val FONT_SOURCE_HAN_SERIF = "source-han-serif"
     }
 }
 

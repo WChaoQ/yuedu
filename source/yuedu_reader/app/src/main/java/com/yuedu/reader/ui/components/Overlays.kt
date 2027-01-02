@@ -176,8 +176,8 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                     }
                     Spacer(Modifier.height(16.dp))
                     val fontOptions = listOf(
-                        stringResource(R.string.font_source_han_serif),
-                        stringResource(R.string.font_source_han_sans)
+                        stringResource(R.string.font_system),
+                        stringResource(R.string.font_source_han_serif)
                     ) + uiState.importedFonts
                     val fitWidth = fontOptions.size <= 3
                     ConnectedChoiceButtonGroup(
