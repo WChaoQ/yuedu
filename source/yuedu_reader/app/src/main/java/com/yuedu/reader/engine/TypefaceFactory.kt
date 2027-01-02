@@ -16,10 +16,10 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object TypefaceFactory {
     private val cache = ConcurrentHashMap<String, Typeface>()
-    private val builtInFonts = ConcurrentHashMap<String, Pair<android.content.res.Resources, Int>>()
+    private val builtInFonts = ConcurrentHashMap<String, Pair<Context, Int>>()
 
     fun registerBuiltInFont(context: Context, fontKey: String, @FontRes fontRes: Int) {
-        builtInFonts[fontKey] = context.applicationContext.resources to fontRes
+        builtInFonts[fontKey] = context.applicationContext to fontRes
         cache.remove("builtin:$fontKey")
     }
 
@@ -30,9 +30,9 @@ object TypefaceFactory {
             ReaderPreferences.FONT_SOURCE_HAN_SERIF -> {
                 val cacheKey = "builtin:$fontKey"
                 cache.getOrPut(cacheKey) {
-                    val (resources, fontRes) = builtInFonts[fontKey]
+                    val (fontContext, fontRes) = builtInFonts[fontKey]
                         ?: error("Built-in typeface is not registered: $fontKey")
-                    ResourcesCompat.getFont(resources, fontRes)
+                    ResourcesCompat.getFont(fontContext, fontRes)
                         ?: error("Unable to load built-in typeface: $fontKey")
                 }
             }
