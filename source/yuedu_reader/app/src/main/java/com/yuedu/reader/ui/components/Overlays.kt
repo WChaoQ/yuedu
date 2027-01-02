@@ -193,11 +193,11 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                     Spacer(Modifier.height(16.dp))
                     var draftFontSize by remember(uiState.fontSizeSp) { mutableIntStateOf(uiState.fontSizeSp) }
                     var draftLineHeight by remember(uiState.lineHeightRatio) { mutableFloatStateOf(uiState.lineHeightRatio) }
-                    Text(stringResource(R.string.reader_font_size, draftFontSize), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.on)
                     val fontSizeSlider = rememberSliderState(
                         initialValue = draftFontSize.toFloat(),
                         valueRange = ReaderOptions.FONT_SIZE_MIN_SP.toFloat()..ReaderOptions.FONT_SIZE_MAX_SP.toFloat()
                     )
+                    Text(stringResource(R.string.reader_font_size, fontSizeSlider.value.toInt()), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.on)
                     Slider(
                         state = fontSizeSlider,
                         onValueChangeFinished = {
@@ -206,11 +206,11 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                         },
                         colors = SliderDefaults.colors(thumbColor = c.pri, activeTrackColor = c.pri)
                     )
-                    Text(stringResource(R.string.reader_line_height, draftLineHeight), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.on)
                     val lineHeightSlider = rememberSliderState(
                         initialValue = draftLineHeight,
                         valueRange = ReaderOptions.LINE_HEIGHT_MIN..ReaderOptions.LINE_HEIGHT_MAX
                     )
+                    Text(stringResource(R.string.reader_line_height, Math.round(lineHeightSlider.value * 10f) / 10f), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.on)
                     Slider(
                         state = lineHeightSlider,
                         onValueChangeFinished = {
