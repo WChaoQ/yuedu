@@ -7,10 +7,13 @@ plugins {
 
 val keystorePropsFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties().apply {
-    if (keystorePropsFile.exists()) {
+    if (keystorePropsFile.isFile) {
         keystorePropsFile.inputStream().use(::load)
     }
 }
+
+val storePath = keystoreProps.getProperty("storeFile")
+    ?: System.getenv("YUEDU_KEYSTORE_FILE")
 
 android {
     namespace = "com.yuedu.reader"
@@ -25,13 +28,15 @@ android {
     }
 
     signingConfigs {
-        val storePath = keystoreProps.getProperty("storeFile") ?: System.getenv("YUEDU_KEYSTORE_FILE")
-        if (!storePath.isNullOrBlank() && file(storePath).exists()) {
+        if (!storePath.isNullOrBlank() && file(storePath).isFile) {
             create("release") {
                 storeFile = file(storePath)
-                storePassword = keystoreProps.getProperty("storePassword") ?: System.getenv("YUEDU_KEYSTORE_PASSWORD")
-                keyAlias = keystoreProps.getProperty("keyAlias") ?: System.getenv("YUEDU_KEY_ALIAS")
-                keyPassword = keystoreProps.getProperty("keyPassword") ?: System.getenv("YUEDU_KEY_PASSWORD")
+                storePassword = keystoreProps.getProperty("storePassword")
+                    ?: System.getenv("YUEDU_KEYSTORE_PASSWORD")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                    ?: System.getenv("YUEDU_KEY_ALIAS")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+                    ?: System.getenv("YUEDU_KEY_PASSWORD")
             }
         }
     }
