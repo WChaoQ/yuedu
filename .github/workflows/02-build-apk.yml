@@ -79,17 +79,16 @@ jobs:
           test -f source/yuedu_reader/app/build.gradle.kts
           gradle --version
 
-      - name: Run unit tests
-        run: gradle --no-daemon --build-cache -p source/yuedu_reader testDebugUnitTest
-
-      - name: Build APK
+      - name: Test and build APK
         shell: bash
+        env:
+          BUILD_TYPE: ${{ inputs.build_type }}
         run: |
           set -euo pipefail
-          if [ "${{ inputs.build_type }}" = "release" ]; then
-            gradle --no-daemon --build-cache -p source/yuedu_reader :app:assembleRelease
+          if [ "$BUILD_TYPE" = "release" ]; then
+            gradle --no-daemon --build-cache -p source/yuedu_reader testDebugUnitTest :app:assembleRelease
           else
-            gradle --no-daemon --build-cache -p source/yuedu_reader :app:assembleDebug
+            gradle --no-daemon --build-cache -p source/yuedu_reader testDebugUnitTest :app:assembleDebug
           fi
 
       - name: Verify release APK is signed
