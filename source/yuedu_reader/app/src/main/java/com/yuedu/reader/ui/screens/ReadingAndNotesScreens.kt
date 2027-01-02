@@ -1,6 +1,7 @@
 package com.yuedu.reader.ui.screens
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.BackEventCompat
@@ -114,10 +115,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -154,7 +155,7 @@ fun ReaderScreen(
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
     val density = LocalDensity.current
     var selectionAnchor by remember { mutableStateOf<SelectionAnchor?>(null) }
     var lastAnchor by remember { mutableStateOf<SelectionAnchor?>(null) }
@@ -430,7 +431,11 @@ fun ReaderScreen(
                             icon = Icons.Default.ContentCopy,
                             label = stringResource(R.string.copy),
                             onClick = {
-                                uiState.selectedSentence?.let { clipboard.setText(AnnotatedString(it)) }
+                                uiState.selectedSentence?.let { sentence ->
+                                    contentsBackResetScope.launch {
+                                        clipboard.setClipEntry(ClipData.newPlainText(null, sentence).toClipEntry())
+                                    }
+                                }
                                 actions.dispatch(ReaderAction.CopySelection)
                             }
                         )
