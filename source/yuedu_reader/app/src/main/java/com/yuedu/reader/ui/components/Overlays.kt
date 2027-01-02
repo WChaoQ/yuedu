@@ -194,12 +194,13 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                     var draftFontSize by remember(uiState.fontSizeSp) { mutableIntStateOf(uiState.fontSizeSp) }
                     var draftLineHeight by remember(uiState.lineHeightRatio) { mutableFloatStateOf(uiState.lineHeightRatio) }
                     val fontSizeSlider = rememberSliderState(
-                        initialValue = draftFontSize.toFloat(),
-                        valueRange = ReaderOptions.FONT_SIZE_MIN_SP.toFloat()..ReaderOptions.FONT_SIZE_MAX_SP.toFloat()
+                        value = draftFontSize.toFloat(),
+                        trackRange = ReaderOptions.FONT_SIZE_MIN_SP.toFloat()..ReaderOptions.FONT_SIZE_MAX_SP.toFloat()
                     )
                     Text(stringResource(R.string.reader_font_size, fontSizeSlider.value.toInt()), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.on)
                     Slider(
                         state = fontSizeSlider,
+                        onValueChange = { fontSizeSlider.value = it },
                         onValueChangeFinished = {
                             draftFontSize = fontSizeSlider.value.toInt()
                             actions.dispatch(ReaderAction.SetFontSize(draftFontSize))
@@ -207,12 +208,13 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                         colors = SliderDefaults.colors(thumbColor = c.pri, activeTrackColor = c.pri)
                     )
                     val lineHeightSlider = rememberSliderState(
-                        initialValue = draftLineHeight,
-                        valueRange = ReaderOptions.LINE_HEIGHT_MIN..ReaderOptions.LINE_HEIGHT_MAX
+                        value = draftLineHeight,
+                        trackRange = ReaderOptions.LINE_HEIGHT_MIN..ReaderOptions.LINE_HEIGHT_MAX
                     )
                     Text(stringResource(R.string.reader_line_height, Math.round(lineHeightSlider.value * 10f) / 10f), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.on)
                     Slider(
                         state = lineHeightSlider,
+                        onValueChange = { lineHeightSlider.value = it },
                         onValueChangeFinished = {
                             draftLineHeight = Math.round(lineHeightSlider.value * 10f) / 10f
                             actions.dispatch(ReaderAction.SetLineHeight(draftLineHeight))
