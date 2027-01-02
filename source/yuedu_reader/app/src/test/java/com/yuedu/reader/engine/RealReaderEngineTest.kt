@@ -674,10 +674,18 @@ class RealReaderEngineTest {
                 opfOverride ?: """<?xml version="1.0"?>
 <package><metadata><dc:title xmlns:dc="http://purl.org/dc/elements/1.1/">测试书</dc:title></metadata>
 <manifest>
-<item id="c1" href="chapter1.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+<item id="c1" href="chapter1.xhtml" media-type="application/xhtml+xml"/>
 <item id="c2" href="chapter2.xhtml" media-type="application/xhtml+xml"/>
 </manifest>
 <spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>"""
+            )
+            put(
+                "OEBPS/nav.xhtml",
+                """<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<body><nav epub:type="toc"><ol><li><a href="chapter1.xhtml">第一章</a></li><li><a href="chapter2.xhtml">第二章</a></li></ol></nav></body>
+</html>"""
             )
             put(
                 "OEBPS/chapter1.xhtml",
