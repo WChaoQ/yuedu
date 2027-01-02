@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
@@ -79,6 +80,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -137,6 +140,10 @@ fun LibraryScreen(
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
+    val windowSize = LocalWindowInfo.current.containerSize
+    val isLargeScreen = with(LocalDensity.current) {
+        windowSize.width.toDp() >= 600.dp && windowSize.height.toDp() >= 480.dp
+    }
     val (syncIcon, syncColor, syncLabelRes) = syncIndicatorVisual(uiState.syncStatus)
     val shown = uiState.filteredBooks
     val chips = listOf(
@@ -147,10 +154,15 @@ fun LibraryScreen(
         BookFilter.NOT_DOWNLOADED to R.string.filter_not_downloaded
     )
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)) {
-        val bookGridCells = if (maxWidth >= 480.dp) {
-            GridCells.Adaptive(minSize = 148.dp)
+        val bookGridCells = when {
+            isLargeScreen -> GridCells.Adaptive(minSize = 104.dp)
+            maxWidth >= 480.dp -> GridCells.Adaptive(minSize = 148.dp)
+            else -> GridCells.Fixed(columns)
+        }
+        val coverModifier = if (isLargeScreen) {
+            Modifier.fillMaxWidth().aspectRatio(0.7f)
         } else {
-            GridCells.Fixed(columns)
+            Modifier.fillMaxWidth().height(160.dp)
         }
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -222,7 +234,7 @@ fun LibraryScreen(
                 ) {
                     items(6) {
                         Column(Modifier.padding(4.dp)) {
-                            Box(Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(8.dp)).background(c.high))
+                            Box(coverModifier.clip(RoundedCornerShape(8.dp)).background(c.high))
                         }
                     }
                 }
@@ -243,7 +255,7 @@ fun LibraryScreen(
                     ) {
                         items(shown, key = { it.id }) { book ->
                             val isBusy = uiState.downloadTask?.bookId == book.id
-                            BookGridCard(book, uiState.bookCovers[book.id], isWide && uiState.selectedBookId == book.id, if (isBusy) uiState.downloadTask?.progressPct else null) {
+                            BookGridCard(book, uiState.bookCovers[book.id], isWide && uiState.selectedBookId == book.id, if (isBusy) uiState.downloadTask?.progressPct else null, coverModifier) {
                                 actions.dispatch(ReaderAction.OpenBook(book, isWide))
                             }
                         }
@@ -268,7 +280,14 @@ fun LibraryScreen(
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun BookGridCard(book: Book, coverPath: String?, isSelected: Boolean, busyPct: Int?, onClick: () -> Unit) {
+private fun BookGridCard(
+    book: Book,
+    coverPath: String?,
+    isSelected: Boolean,
+    busyPct: Int?,
+    coverModifier: Modifier,
+    onClick: () -> Unit
+) {
     val c = MaterialTheme.colorScheme
     val sharedScope = LocalSharedTransitionScope.current
     val navScope = LocalNavAnimatedContentScope.current
@@ -292,7 +311,7 @@ private fun BookGridCard(book: Book, coverPath: String?, isSelected: Boolean, bu
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(Modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(modifier = Modifier.fillMaxWidth().height(160.dp).then(coverTransitionMod)) {
+            Box(modifier = coverModifier.then(coverTransitionMod)) {
                 // Library always displays self-drawn SVG cover
                 BookCoverBox(
                     bookId = book.id,
@@ -374,12 +393,19 @@ fun BookDetailScreen(
         modifier.fillMaxSize().background(c.bg)
     }
 
-    Column(modifier = containerModifier) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-        ) {
+    BoxWithConstraints(modifier = containerModifier) {
+        val compactHeight = maxHeight < 480.dp
+        Column(Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier.weight(1f).then(
+                    if (compactHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier
+                )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                ) {
             // Top background ALWAYS uses enlarged self-drawn SVG cover artwork
             BookCoverArtwork(
                 bookId = book.id,
@@ -390,7 +416,7 @@ fun BookDetailScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (!isWideCard) Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility) else Modifier)
+                    .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
@@ -450,23 +476,30 @@ fun BookDetailScreen(
                     }
                 }
             }
-        }
+                }
 
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp, 20.dp)) {
-            if (book.description.isNotBlank()) {
-                Text(stringResource(R.string.book_description), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = c.on)
-                Spacer(Modifier.height(8.dp))
-                Text(book.description, fontSize = 14.sp, lineHeight = 22.sp, color = c.variant)
+                Column(
+                    modifier = if (compactHeight) {
+                        Modifier.fillMaxWidth().padding(24.dp, 20.dp)
+                    } else {
+                        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp, 20.dp)
+                    }
+                ) {
+                    if (book.description.isNotBlank()) {
+                        Text(stringResource(R.string.book_description), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = c.on)
+                        Spacer(Modifier.height(8.dp))
+                        Text(book.description, fontSize = 14.sp, lineHeight = 22.sp, color = c.variant)
+                    }
+                }
             }
-        }
 
-        if (isDownloading) {
-            LinearProgressIndicator(progress = { pct / 100f }, color = c.pri, trackColor = c.sc, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(4.dp).clip(RoundedCornerShape(2.dp)))
-            Spacer(Modifier.height(8.dp))
-        }
+            if (isDownloading) {
+                LinearProgressIndicator(progress = { pct / 100f }, color = c.pri, trackColor = c.sc, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(4.dp).clip(RoundedCornerShape(2.dp)))
+                Spacer(Modifier.height(8.dp))
+            }
 
-        Row(modifier = Modifier.fillMaxWidth().padding(24.dp, 8.dp, 24.dp, 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            Row(modifier = Modifier.fillMaxWidth().padding(24.dp, 8.dp, 24.dp, 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
                 onClick = { actions.dispatch(ReaderAction.SetOverlay(OverlayState.DeleteBookConfirm)) },
                 shape = RoundedCornerShape(28.dp),
                 border = BorderStroke(1.dp, c.out),
@@ -474,7 +507,7 @@ fun BookDetailScreen(
                 modifier = Modifier.height(56.dp)
             ) { Text(stringResource(R.string.delete), fontSize = 16.sp, fontWeight = FontWeight.Medium) }
 
-            when {
+                when {
                 book.isDownloaded -> Button(
                     onClick = { actions.dispatch(ReaderAction.StartReading) },
                     shape = RoundedCornerShape(28.dp),
@@ -495,6 +528,7 @@ fun BookDetailScreen(
                 ) {
                     Icon(Icons.Default.Download, null); Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.download), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    }
                 }
             }
         }

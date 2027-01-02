@@ -7,8 +7,10 @@ import android.text.TextPaint
 import java.io.File
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -147,24 +149,37 @@ class RealReaderEngine(
         bookFile: File,
         canonicalBookId: String?,
         onStage: ((String) -> Unit)?
-    ): OpenResult = withContext(Dispatchers.IO) {
-        when (val result = EpubPackageParser.openLazy(bookFile, onStage)) {
-            is EpubPackageParser.LazyOpenResult.Corrupt -> OpenResult.Corrupt(result.reason)
-            is EpubPackageParser.LazyOpenResult.DrmProtected -> OpenResult.DrmProtected(result.reason)
-            is EpubPackageParser.LazyOpenResult.Success -> {
-                val bookId = canonicalBookId?.takeIf(String::isNotBlank)
-                    ?: ImportHashHelper.sha256(bookFile)
-                onStage?.invoke("正在准备阅读环境…")
-                val session = RealBookSession(
-                    bookId = bookId,
-                    bookFile = bookFile,
-                    lazyArchive = result.archive,
-                    shaper = textShaperFactory(),
-                    onClosed = { id -> sessions.remove(id) }
-                )
-                sessions[bookId] = session
-                OpenResult.Success(session, result.archive.metadata)
+    ): OpenResult {
+        val sessionBeingTransferred = AtomicReference<BookSession?>()
+        return try {
+            val result = withContext(Dispatchers.IO) {
+                when (val opened = EpubPackageParser.openLazy(bookFile, onStage)) {
+                    is EpubPackageParser.LazyOpenResult.Corrupt -> OpenResult.Corrupt(opened.reason)
+                    is EpubPackageParser.LazyOpenResult.DrmProtected -> OpenResult.DrmProtected(opened.reason)
+                    is EpubPackageParser.LazyOpenResult.Success -> {
+                        val bookId = canonicalBookId?.takeIf(String::isNotBlank)
+                            ?: ImportHashHelper.sha256(bookFile)
+                        onStage?.invoke("正在准备阅读环境…")
+                        val session = RealBookSession(
+                            bookId = bookId,
+                            bookFile = bookFile,
+                            lazyArchive = opened.archive,
+                            shaper = textShaperFactory(),
+                            onClosed = { id -> sessions.remove(id) }
+                        )
+                        sessions[bookId] = session
+                        sessionBeingTransferred.set(session)
+                        OpenResult.Success(session, opened.archive.metadata)
+                    }
+                }
             }
+            if (result is OpenResult.Success) {
+                sessionBeingTransferred.compareAndSet(result.session, null)
+            }
+            result
+        } catch (cancelled: CancellationException) {
+            sessionBeingTransferred.getAndSet(null)?.close()
+            throw cancelled
         }
     }
 
@@ -814,7 +829,6 @@ private class RealBookSession(
     override fun goTo(locator: Locator, userInitiated: Boolean) {
         ensureOpen()
         if (locator.formatVersion > Locator.CURRENT_VERSION) {
-            EpubDiagnostics.record(bookFile.name, locator.chapterId, "Locator 版本过旧")
             return
         }
         val byHref = if (locator.href.isNotBlank()) {

@@ -302,20 +302,10 @@ class CssStylesheet(
     /** Applies resolved CSS declarations onto a base [BlockStyle]. */
     fun applyToBlockStyle(
         base: BlockStyle,
-        declarations: Map<String, String>,
-        bookTitle: String = "",
-        chapterName: String = ""
+        declarations: Map<String, String>
     ): BlockStyle {
         if (declarations.isEmpty()) return base
         var style = base
-
-        for (prop in declarations.keys) {
-            if (prop !in SUPPORTED_PROPS && prop !in IGNORED_QUIET_PROPS && bookTitle.isNotEmpty()) {
-                if (reportedUnsupportedProps.add(prop)) {
-                    EpubDiagnostics.record(bookTitle, chapterName, "Unsupported CSS property: $prop")
-                }
-            }
-        }
 
         declarations["font-size"]?.let { value ->
             parseScale(value, base.fontSizeScale)?.let { scale ->
@@ -668,31 +658,6 @@ class CssStylesheet(
         private val LIST_STYLE_TYPES = setOf(
             "none", "disc", "circle", "square", "decimal", "decimal-leading-zero",
             "lower-alpha", "upper-alpha", "lower-latin", "upper-latin", "lower-roman", "upper-roman"
-        )
-        private val reportedUnsupportedProps = HashSet<String>()
-
-        private val SUPPORTED_PROPS: Set<String> = setOf(
-            "font-size", "font-weight", "font-style", "font-variant", "font-family",
-            "text-align", "text-indent", "text-decoration", "text-transform",
-            "line-height", "letter-spacing", "opacity", "width", "max-width",
-            "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
-            "margin-inline", "margin-inline-start", "margin-inline-end",
-            "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
-            "padding-inline", "padding-inline-start", "padding-inline-end",
-            "color", "background-color", "background",
-            "border", "border-top", "border-right", "border-bottom", "border-left",
-            "border-width", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
-            "border-color", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
-            "border-style", "border-radius", "list-style-type", "list-style",
-            "page-break-before", "break-before", "page-break-after", "break-after",
-            "display", "visibility", "vertical-align", "white-space", "font",
-            "text-emphasis", "text-emphasis-style", "-webkit-text-emphasis", "-webkit-text-emphasis-style",
-            "float"
-        )
-
-        private val IGNORED_QUIET_PROPS: Set<String> = setOf(
-            "orphans", "widows", "page-break-inside", "break-inside",
-            "box-sizing", "word-wrap", "overflow-wrap", "hyphens", "-webkit-hyphens"
         )
 
         val INHERITED_PROPS: Set<String> = setOf(

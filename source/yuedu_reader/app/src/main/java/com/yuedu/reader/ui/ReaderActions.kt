@@ -103,5 +103,6 @@ enum class SwitchSettingKey {
     WIFI_ONLY,
     LONG_PRESS_SELECT,
     VOLUME_KEY_PAGE,
-    KEEP_SCREEN_ON
+    KEEP_SCREEN_ON,
+    DYNAMIC_COLOR
 }

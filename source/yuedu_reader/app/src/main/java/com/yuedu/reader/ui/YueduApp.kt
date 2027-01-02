@@ -218,7 +218,7 @@ fun YueduAppScreen(
     readerSession: BookSession? = null
 ) {
     val state = uiState
-    YueduTheme(darkModeSetting = state.darkModeIndex) {
+    YueduTheme(darkModeSetting = state.darkModeIndex, useDynamicColor = state.switches.useDynamicColor) {
         val c = MaterialTheme.colorScheme
         val canPop = state.overlay != null || state.selectedSentence != null ||
             state.contentsVisible || state.isOpeningBook ||

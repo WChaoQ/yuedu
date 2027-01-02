@@ -6,6 +6,7 @@ import com.yuedu.reader.data.LocalStore
 import com.yuedu.reader.data.PersistedAppState
 import com.yuedu.reader.data.PersistedBookRecord
 import com.yuedu.reader.data.StoreLoadResult
+import com.yuedu.reader.data.SwitchSettings
 import com.yuedu.reader.data.ThoughtNote
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -53,7 +54,8 @@ class SyncMergeAndStoreTest {
             notes = listOf(note),
             deletedNoteIds = setOf("del-note-1"),
             deletedBookHashes = mapOf("del-book-1" to 5000L),
-            webDavEtag = "\"etag-123\""
+            webDavEtag = "\"etag-123\"",
+            switches = SwitchSettings(useDynamicColor = true)
         )
         val json = LocalStore.serializeStateJson(original)
         val restored = LocalStore.parseStateJson(json)
@@ -64,6 +66,7 @@ class SyncMergeAndStoreTest {
         assertEquals(setOf("del-note-1"), state.deletedNoteIds)
         assertEquals(mapOf("del-book-1" to 5000L), state.deletedBookHashes)
         assertEquals("\"etag-123\"", state.webDavEtag)
+        assertTrue(state.switches.useDynamicColor)
         assertEquals(note.id, state.notes.first().id)
         assertEquals(note.updatedAt, state.notes.first().updatedAt)
     }

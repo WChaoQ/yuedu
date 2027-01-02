@@ -18,6 +18,8 @@
     <string name="translate_device">系统翻译 / 共享</string>
     <string name="dark_mode_system">跟随系统</string>
     <string name="setting_dark_mode">深色模式</string>
+    <string name="setting_dynamic_color">动态配色</string>
+    <string name="setting_dynamic_color_description">使用系统壁纸生成的配色</string>
     <string name="setting_translate_tool">翻译工具</string>
     <string name="empty_value"></string>
     <string name="snackbar_copied">已复制</string>
@@ -108,6 +110,7 @@
     <string name="app_password">应用密码</string>
     <string name="sync_testing">正在测试…</string>
     <string name="test_and_save">测试并保存</string>
+    <string name="sync_credential_save_failed">同步连接成功，但密码保存失败，请重试。</string>
     <string name="font_system">系统字体</string>
     <string name="font_source_han_serif">思源宋体</string>
     <string name="font_management">字体管理</string>
@@ -116,6 +119,7 @@
     <string name="font_import_help">支持导入 TTF、OTF 字体文件，单个不超过 50 MB。</string>
     <string name="import_font">导入字体</string>
     <string name="reader_settings">阅读设置</string>
+    <string name="reader_opening">正在打开书籍…</string>
     <string name="reader_unavailable">阅读会话不可用</string>
     <string name="reader_theme_sample">文</string>
     <string name="reader_font_size">字号 %1$d</string>

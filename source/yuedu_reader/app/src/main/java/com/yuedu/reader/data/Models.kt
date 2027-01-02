@@ -131,7 +131,8 @@ data class SwitchSettings(
     val wifiOnly: Boolean = true,
     val longPressSelect: Boolean = true,
     val volumeKeyPage: Boolean = false,
-    val keepScreenOn: Boolean = true
+    val keepScreenOn: Boolean = true,
+    val useDynamicColor: Boolean = false
 )
 
 data class DownloadTask(val bookId: String, val progressPct: Int)

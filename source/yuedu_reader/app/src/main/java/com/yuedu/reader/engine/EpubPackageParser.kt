@@ -136,7 +136,6 @@ object EpubPackageParser {
                 entries.forEach { entry ->
                     val segs = entry.name.replace('\\', '/').split('/')
                     if (segs.any { it == ".." }) {
-                        EpubDiagnostics.record(bookFile.name, entry.name, "ZIP路径包含非法..")
                         return@use ParseResult.Corrupt("EPUB 路径不安全")
                     }
                     if (entry.size > 0) declaredSize += entry.size
@@ -172,7 +171,6 @@ object EpubPackageParser {
 
                 val container = readTextEntry(archive, entryMap, "META-INF/container.xml")
                 if (container == null) {
-                    EpubDiagnostics.record(bookFile.name, "container", "缺少 META-INF/container.xml")
                     return@use ParseResult.Corrupt("缺少 META-INF/container.xml")
                 }
                 val opfPath = ContainerParser.parseRootfile(container)
@@ -181,7 +179,6 @@ object EpubPackageParser {
                     ?: return@use ParseResult.Corrupt("缺少 OPF 文件")
                 val opf = OpfParser.parse(opfText)
                 if (opf == null) {
-                    EpubDiagnostics.record(bookFile.name, opfPath, "OPF 文件格式无效")
                     return@use ParseResult.Corrupt("OPF 文件格式无效")
                 }
                 if (opf.fixedLayout) {
@@ -1388,9 +1385,6 @@ internal object ChapterXhtmlParser {
         val handler = ChapterHandler(chapterIndex, mergedCss, resolveImagePath)
         val ok = parseXmlSafe(xhtml, handler, htmlCompat = true)
         if (ok == null || handler.blocks.isEmpty()) {
-            if (ok == null) {
-                EpubDiagnostics.record("chapter-$chapterIndex", "xhtml", "SAX 解析失败，降级为纯文本解析")
-            }
             return parseFallback(xhtml, headTitle, chapterIndex, resolveImagePath)
         }
         return ExtractedChapterContent(
@@ -2703,10 +2697,7 @@ internal fun preprocessXhtmlForSax(xml: String, htmlCompat: Boolean = false): St
             "amp", "lt", "gt", "quot", "apos" -> m.value
             else -> HTML_ENTITY_NUMERIC_MAP[name]
                 ?: HTML_ENTITY_NUMERIC_MAP[name.lowercase(Locale.ROOT)]
-                ?: run {
-                    EpubDiagnostics.record("xhtml", "entity", "未识别实体: &${name};")
-                    "&amp;$name;"
-                }
+                ?: "&amp;$name;"
         }
     }
 }
@@ -2726,12 +2717,7 @@ private fun parseXmlSafe(xml: String, handler: DefaultHandler, htmlCompat: Boole
         parser.xmlReader.contentHandler = handler
         parser.xmlReader.parse(InputSource(ByteArrayInputStream(sanitized.toByteArray(Charsets.UTF_8))))
         true
-    } catch (e: Throwable) {
-        EpubDiagnostics.record(
-            if (htmlCompat) "xhtml" else "xml",
-            "parseXmlSafe",
-            "${e.javaClass.simpleName}: ${e.message ?: "unknown error"}"
-        )
+    } catch (_: Throwable) {
         null
     }
 }

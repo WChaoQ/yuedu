@@ -48,14 +48,18 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 class ReaderViewModel @JvmOverloads constructor(
     application: Application,
@@ -124,6 +128,7 @@ class ReaderViewModel @JvmOverloads constructor(
     private var isDualPage = false
 
     private var hasAccount = false
+    private var stateLoaded = false
     private var syncStatus = SyncStatus.UNSET
     private var syncAtTextRes = R.string.empty_value
     private var webDavEtag: String? = null
@@ -255,6 +260,7 @@ class ReaderViewModel @JvmOverloads constructor(
             }
         }
         selectedBookId = books.firstOrNull()?.id.orEmpty()
+        stateLoaded = true
     }
 
 
@@ -325,7 +331,7 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     private fun schedulePersist() {
-        if (repository.isWriteBlocked) return
+        if (!stateLoaded || repository.isWriteBlocked) return
         persistJob?.cancel()
         persistJob = viewModelScope.launch {
             delay(400)
@@ -409,9 +415,12 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     fun persistNow() {
-        if (repository.isWriteBlocked) return
+        if (!stateLoaded || repository.isWriteBlocked) return
         val snapshot = buildPersistedSnapshot()
-        repository.saveState(snapshot, repository.nextWriteSeq())
+        val seq = repository.nextWriteSeq()
+        persistenceScope.launch {
+            repository.saveState(snapshot, seq)
+        }
     }
 
     fun dispatch(action: ReaderAction) {
@@ -546,6 +555,8 @@ class ReaderViewModel @JvmOverloads constructor(
                 overlay = null
                 hasAccount = false
                 webDavEtag = null
+                uploadedBookHashes.clear()
+                deletedRemoteBookHashes.clear()
                 syncStatus = SyncStatus.UNSET
                 repository.clearWebDavPassword()
                 webDavForm = webDavForm.copy(password = "")
@@ -615,7 +626,7 @@ class ReaderViewModel @JvmOverloads constructor(
         contentsVisible = false
         isOpeningBook = true
         showOpeningIndicator = false
-        openingStageText = "正在打开书籍…"
+        openingStageText = getApplication<Application>().getString(R.string.reader_opening)
         push(Screen.READING)
         publishUiState()
 
@@ -906,6 +917,7 @@ class ReaderViewModel @JvmOverloads constructor(
             SwitchSettingKey.LONG_PRESS_SELECT -> switches.copy(longPressSelect = enabled)
             SwitchSettingKey.VOLUME_KEY_PAGE -> switches.copy(volumeKeyPage = enabled)
             SwitchSettingKey.KEEP_SCREEN_ON -> switches.copy(keepScreenOn = enabled)
+            SwitchSettingKey.DYNAMIC_COLOR -> switches.copy(useDynamicColor = enabled)
         }
         if (key == SwitchSettingKey.AUTO_DOWNLOAD && enabled && canRunNetworkTransfer()) {
             books.firstOrNull { !it.isDownloaded }?.let { startDownload(it.id) }
@@ -1454,7 +1466,14 @@ class ReaderViewModel @JvmOverloads constructor(
         webDavForm = f.copy(busy = true, errorRes = null)
         viewModelScope.launch {
             webDavEngine.testWebDav(f.url, f.user, f.password).onSuccess {
-                repository.saveWebDavPassword(f.password)
+                val passwordSaved = withContext(Dispatchers.IO) {
+                    repository.saveWebDavPassword(f.password)
+                }
+                if (!passwordSaved) {
+                    webDavForm = f.copy(busy = false, errorRes = R.string.sync_credential_save_failed)
+                    publishUiState()
+                    return@launch
+                }
                 webDavForm = f.copy(busy = false, errorRes = null)
                 hasAccount = true
                 syncStatus = SyncStatus.OK

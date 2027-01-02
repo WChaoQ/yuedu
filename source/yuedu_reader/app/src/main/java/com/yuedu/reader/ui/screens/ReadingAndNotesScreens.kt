@@ -110,6 +110,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -204,6 +205,14 @@ fun ReaderScreen(
         view.keepScreenOn = uiState.switches.keepScreenOn
         onDispose { view.keepScreenOn = prev }
     }
+    val appDark = c.background.luminance() < 0.5f
+    val barDark = if (uiState.controlsVisible || uiState.contentsVisible) appDark else palette.isDark
+    DisposableEffect(view, barDark, appDark) {
+        val window = view.context.findActivity()?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        controller?.isAppearanceLightStatusBars = !barDark
+        onDispose { controller?.isAppearanceLightStatusBars = !appDark }
+    }
 
     // Keep the status bar visible for camera cutouts; only hide navigation while reading.
     val showNavigationBars = uiState.controlsVisible || uiState.contentsVisible || uiState.isOpeningBook
@@ -241,7 +250,7 @@ fun ReaderScreen(
                                 trackColor = c.sc
                             )
                             Text(
-                                text = uiState.openingStageText.ifBlank { "正在打开书籍…" },
+                                text = uiState.openingStageText.ifBlank { stringResource(R.string.reader_opening) },
                                 fontSize = 14.sp,
                                 color = rt.fg.copy(alpha = 0.78f),
                                 maxLines = 1,
@@ -646,7 +655,7 @@ fun NoteEditScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Mod
             Text(stringResource(R.string.edit_thought), fontSize = 22.sp, color = c.on, modifier = Modifier.weight(1f))
             TextButton(onClick = { actions.dispatch(ReaderAction.SaveEditedNote) }) { Text(stringResource(R.string.save), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.pri) }
         }
-        Column(modifier = Modifier.fillMaxSize().widthIn(max = 640.dp).align(Alignment.CenterHorizontally).padding(24.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(modifier = Modifier.weight(1f).fillMaxSize().widthIn(max = 640.dp).align(Alignment.CenterHorizontally).verticalScroll(rememberScrollState()).imePadding().padding(24.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             OutlinedTextField(uiState.editQuote, { actions.dispatch(ReaderAction.SetEditedQuote(it)) }, label = { Text(stringResource(R.string.original_quote)) }, minLines = 6, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(uiState.editNote, { actions.dispatch(ReaderAction.SetEditedNote(it)) }, label = { Text(stringResource(R.string.thought_optional)) }, minLines = 4, modifier = Modifier.fillMaxWidth())
         }

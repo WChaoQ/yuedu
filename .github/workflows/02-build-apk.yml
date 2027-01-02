@@ -86,9 +86,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$BUILD_TYPE" = "release" ]; then
-            gradle --no-daemon --build-cache -p source/yuedu_reader testDebugUnitTest :app:assembleRelease
+            gradle --no-daemon --build-cache -p source/yuedu_reader testDebugUnitTest :app:lintDebug :app:assembleRelease
           else
-            gradle --no-daemon --build-cache -p source/yuedu_reader testDebugUnitTest :app:assembleDebug
+            gradle --no-daemon --build-cache -p source/yuedu_reader testDebugUnitTest :app:lintDebug :app:assembleDebug
           fi
 
       - name: Verify release APK is signed

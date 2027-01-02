@@ -1,5 +1,6 @@
 package com.yuedu.reader.ui.screens
 
+import android.os.Build
 import android.graphics.Typeface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -199,6 +201,11 @@ fun SettingsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Mod
             PickRow(stringResource(R.string.setting_dark_mode), stringResource(uiState.darkModes[uiState.darkModeIndex])) {
                 actions.dispatch(ReaderAction.OpenRadioPicker("dark"))
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                SwitchRow(stringResource(R.string.setting_dynamic_color), stringResource(R.string.setting_dynamic_color_description), uiState.switches.useDynamicColor) {
+                    actions.dispatch(ReaderAction.SetSwitch(SwitchSettingKey.DYNAMIC_COLOR, !uiState.switches.useDynamicColor))
+                }
+            }
 
             GroupHeader(stringResource(R.string.settings_reading))
             SwitchRow(stringResource(R.string.setting_long_press_select), stringResource(R.string.setting_long_press_select_description), uiState.switches.longPressSelect) {
@@ -276,7 +283,7 @@ fun WebDavFormScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: M
             }
             Text(stringResource(R.string.webdav_sync), fontSize = 22.sp, color = c.on)
         }
-        Column(modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp).align(Alignment.CenterHorizontally).padding(24.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(modifier = Modifier.weight(1f).fillMaxWidth().widthIn(max = 640.dp).align(Alignment.CenterHorizontally).verticalScroll(rememberScrollState()).imePadding().padding(24.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.sync_webdav_description), fontSize = 14.sp, color = c.variant)
             OutlinedTextField(f.url, { actions.dispatch(ReaderAction.SetWebDavUrl(it)) }, label = { Text(stringResource(R.string.server_address)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(f.user, { actions.dispatch(ReaderAction.SetWebDavUser(it)) }, label = { Text(stringResource(R.string.account)) }, singleLine = true, modifier = Modifier.fillMaxWidth())

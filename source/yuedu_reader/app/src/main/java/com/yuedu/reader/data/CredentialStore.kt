@@ -17,12 +17,12 @@ import javax.crypto.spec.GCMParameterSpec
 class CredentialStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun savePassword(password: String) {
+    fun savePassword(password: String): Boolean {
         if (password.isBlank()) {
             clearPassword()
-            return
+            return true
         }
-        runCatching {
+        return runCatching {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
             val encrypted = cipher.doFinal(password.toByteArray(Charsets.UTF_8))
@@ -30,8 +30,8 @@ class CredentialStore(context: Context) {
             prefs.edit()
                 .putString(KEY_CIPHERTEXT, Base64.encodeToString(encrypted, Base64.NO_WRAP))
                 .putString(KEY_IV, Base64.encodeToString(iv, Base64.NO_WRAP))
-                .apply()
-        }
+                .commit()
+        }.getOrDefault(false)
     }
 
     fun loadPassword(): String {

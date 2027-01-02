@@ -339,7 +339,8 @@ class LocalStore(private val context: Context) {
                         wifiOnly = swObj.optBoolean("wifiOnly", true),
                         longPressSelect = swObj.optBoolean("longPressSelect", true),
                         volumeKeyPage = swObj.optBoolean("volumeKeyPage", false),
-                        keepScreenOn = swObj.optBoolean("keepScreenOn", true)
+                        keepScreenOn = swObj.optBoolean("keepScreenOn", true),
+                        useDynamicColor = swObj.optBoolean("useDynamicColor", false)
                     )
                 } else SwitchSettings()
 
@@ -474,6 +475,7 @@ class LocalStore(private val context: Context) {
                     put("longPressSelect", state.switches.longPressSelect)
                     put("volumeKeyPage", state.switches.volumeKeyPage)
                     put("keepScreenOn", state.switches.keepScreenOn)
+                    put("useDynamicColor", state.switches.useDynamicColor)
                 }
             )
             return root.toString()

@@ -1,6 +1,10 @@
 package com.yuedu.reader.ui.theme
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -12,7 +16,10 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -137,12 +144,26 @@ fun YueduTheme(
     } else {
         if (isDark) DarkColorScheme else LightColorScheme
     }
+    val view = LocalView.current
+    DisposableEffect(view, colorScheme) {
+        val controller = view.context.findActivity()?.window?.let { WindowCompat.getInsetsController(it, view) }
+        val previousAppearance = controller?.isAppearanceLightStatusBars
+        val appDark = colorScheme.background.luminance() < 0.5f
+        controller?.isAppearanceLightStatusBars = !appDark
+        onDispose { previousAppearance?.let { controller?.isAppearanceLightStatusBars = it } }
+    }
     MaterialTheme(
         colorScheme = colorScheme,
         typography = YueduTypography,
         shapes = YueduShapes,
         content = content
     )
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 val ReaderFontSerif: FontFamily = FontFamily(Font(com.yuedu.reader.R.font.source_han_serif_cn_regular))
