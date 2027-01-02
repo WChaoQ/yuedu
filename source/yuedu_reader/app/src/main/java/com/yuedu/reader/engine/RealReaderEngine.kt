@@ -306,13 +306,7 @@ private class RealBookSession(
     private var pendingScrollCommand: ScrollCommand? = null
 
     // All mutable caches are touched strictly on layoutDispatcher (or read via ConcurrentHashMap).
-    private val chapterCache = ConcurrentHashMap<Int, EpubChapter>()
-    private val chapterTableCache = ConcurrentHashMap<Int, ChapterLayoutTable>()
-    private val scrollSliceCache = ConcurrentHashMap<Int, List<ScrollChunkData>>()
-    private val chapterJoinedText = ConcurrentHashMap<Int, String>()
-    private val chapterCodePointIndex = ConcurrentHashMap<Int, CodePointIndex>()
-    private val chapterBlocksById = ConcurrentHashMap<String, EpubBlock>()
-    private val chapterBlockIds = ConcurrentHashMap<Int, List<String>>()
+    private val chapterLayoutCache = ChapterLayoutCache()
     private val progressIndex = ReadingProgressIndex(lazyArchive.spineEntrySizes)
     private val locatorResolver = ReadingLocatorResolver()
 
@@ -357,20 +351,10 @@ private class RealBookSession(
     private fun loadChapter(chapterIndex: Int): EpubChapter? {
         checkLayoutThread()
         if (chapterIndex !in 0 until chapterCount) return null
-        chapterCache[chapterIndex]?.let { return it }
+        chapterLayoutCache.chapter(chapterIndex)?.let { return it }
         val ch = lazyArchive.getOrParseChapter(chapterIndex) ?: return null
-        chapterCache[chapterIndex] = ch
+        chapterLayoutCache.cacheChapter(chapterIndex, ch)
         progressIndex.recordTextLength(chapterIndex, ch.textLength)
-        // Unified offset text: excludes image alt so charOffset matches joined text strictly!
-        val joined = ch.offsetJoinedText
-        chapterJoinedText[chapterIndex] = joined
-        chapterCodePointIndex[chapterIndex] = CodePointIndex(joined)
-        val ids = ArrayList<String>(ch.blocks.size)
-        ch.blocks.forEach { block ->
-            chapterBlocksById[block.id] = block
-            ids += block.id
-        }
-        chapterBlockIds[chapterIndex] = ids
         if (!baselineComputed && ch.textLength >= 500) {
             baselineComputed = true
             updateBookContextBaseline(listOf(ch))
@@ -444,9 +428,8 @@ private class RealBookSession(
 
         val safeTargetCh = targetChapter.coerceIn(0, chapterCount - 1)
         val needWindow = windowChapters(safeTargetCh)
-        val hasAllWindow = needWindow.all { ch ->
-            if (desiredKey.isVerticalScroll) scrollSliceCache.containsKey(ch)
-            else chapterTableCache.containsKey(ch)
+        val hasAllWindow = needWindow.all { chapterIdx ->
+            chapterLayoutCache.hasLayout(chapterIdx, desiredKey.isVerticalScroll)
         }
         val keyChanged = desiredKey != appliedLayoutKey
         if (!keyChanged && hasAllWindow) {
@@ -469,11 +452,7 @@ private class RealBookSession(
             chapterLayoutJobs.values.forEach { it.cancel() }
             chapterLayoutJobs.clear()
         }
-        val hasTargetCached = if (desiredKey.isVerticalScroll) {
-            scrollSliceCache.containsKey(safeTargetCh)
-        } else {
-            chapterTableCache.containsKey(safeTargetCh)
-        }
+        val hasTargetCached = chapterLayoutCache.hasLayout(safeTargetCh, desiredKey.isVerticalScroll)
         if (keyChanged || !hasTargetCached) {
             _engineState.value = EngineState.Paginating
             publishRenderState(isPaginating = true)
@@ -497,7 +476,7 @@ private class RealBookSession(
                 }
 
                 if (desiredKey.isVerticalScroll) {
-                    if (keyChanged || !scrollSliceCache.containsKey(chIdx)) {
+                    if (keyChanged || !chapterLayoutCache.hasScrollSlices(chIdx)) {
                         val table = layoutEngine.paginateChapter(
                             chapterIndex = chIdx,
                             blocks = ch.blocks,
@@ -519,15 +498,14 @@ private class RealBookSession(
                         }
                         if (keyChanged && !swappedRevision) {
                             // Retain old pagination until the new target chapter finishes, then swap atomically.
-                            chapterTableCache.clear()
-                            scrollSliceCache.clear()
+                            chapterLayoutCache.clearLayouts()
                             layoutRevision = nextRev
                             swappedRevision = true
                         }
-                        scrollSliceCache[chIdx] = slices
+                        chapterLayoutCache.cacheScrollSlices(chIdx, slices)
                     }
                 } else {
-                    if (keyChanged || !chapterTableCache.containsKey(chIdx)) {
+                    if (keyChanged || !chapterLayoutCache.hasLayout(chIdx, isVerticalScroll = false)) {
                         val table = layoutEngine.paginateChapter(
                             chapterIndex = chIdx,
                             blocks = ch.blocks,
@@ -536,12 +514,11 @@ private class RealBookSession(
                         )
                         if (closed || gen != layoutGeneration) return@launch
                         if (keyChanged && !swappedRevision) {
-                            chapterTableCache.clear()
-                            scrollSliceCache.clear()
+                            chapterLayoutCache.clearLayouts()
                             layoutRevision++
                             swappedRevision = true
                         }
-                        chapterTableCache[chIdx] = table
+                        chapterLayoutCache.cachePageTable(chIdx, table)
                     }
                 }
 
@@ -553,7 +530,7 @@ private class RealBookSession(
                     }
                     val pageIdx = if (pendingGoToLastPage && !desiredKey.isVerticalScroll) {
                         pendingGoToLastPage = false
-                        val pages = chapterTableCache[chIdx]?.pages.orEmpty()
+                        val pages = chapterLayoutCache.pageTable(chIdx)?.pages.orEmpty()
                         val lastIdx = if (viewport.isDual && pages.size >= 2) {
                             pages.lastIndex - (pages.lastIndex % 2)
                         } else pages.lastIndex.coerceAtLeast(0)
@@ -581,7 +558,7 @@ private class RealBookSession(
             if (chapterLayoutJobs.values.none { it.isActive }) {
                 val pendingChapter = pendingVerticalChapter
                 pendingVerticalChapter = null
-                if (pendingChapter != null && !closed && !scrollSliceCache.containsKey(pendingChapter)) {
+                if (pendingChapter != null && !closed && !chapterLayoutCache.hasScrollSlices(pendingChapter)) {
                     requestVerticalChapterLayout(pendingChapter)
                 }
             }
@@ -589,9 +566,9 @@ private class RealBookSession(
     }
 
     private fun resolvePendingAnchorIfNeeded(chapterIdx: Int) {
-        val ch = chapterCache[chapterIdx] ?: return
-        val joined = chapterJoinedText[chapterIdx].orEmpty()
-        val codePointIndex = chapterCodePointIndex[chapterIdx]
+        val ch = chapterLayoutCache.chapter(chapterIdx) ?: return
+        val joined = chapterLayoutCache.joinedText(chapterIdx).orEmpty()
+        val codePointIndex = chapterLayoutCache.codePointIndex(chapterIdx)
         val fragmentOffset = if (anchorFragment.isNotBlank()) {
             ch.blocks.firstOrNull { anchorFragment in it.anchorIds }?.charOffset
         } else null
@@ -612,12 +589,16 @@ private class RealBookSession(
 
     /** Extracts surrounding snippet strictly using O(log p) [CodePointIndex]. */
     private fun extractBeforeAfterCp(chapterIdx: Int, codePointOffset: Int): Pair<String, String> {
-        val joined = chapterJoinedText[chapterIdx].orEmpty()
-        return locatorResolver.extractBeforeAfter(joined, chapterCodePointIndex[chapterIdx], codePointOffset)
+        val joined = chapterLayoutCache.joinedText(chapterIdx).orEmpty()
+        return locatorResolver.extractBeforeAfter(
+            joined,
+            chapterLayoutCache.codePointIndex(chapterIdx),
+            codePointOffset
+        )
     }
 
     private fun findSliceForOffset(chapterIdx: Int, codePointOffset: Int): Int {
-        val slices = scrollSliceCache[chapterIdx] ?: return 0
+        val slices = chapterLayoutCache.scrollSlices(chapterIdx) ?: return 0
         if (slices.isEmpty()) return 0
         val target = codePointOffset.coerceAtLeast(0)
         for (i in slices.indices) {
@@ -627,7 +608,7 @@ private class RealBookSession(
     }
 
     private fun findPageForOffsetFromCache(chapterIdx: Int, codePointOffset: Int): Int {
-        val pages = chapterTableCache[chapterIdx]?.pages ?: return 0
+        val pages = chapterLayoutCache.pageTable(chapterIdx)?.pages ?: return 0
         if (pages.isEmpty()) return 0
         val target = codePointOffset.coerceAtLeast(0)
         for (i in pages.indices) {
@@ -643,7 +624,7 @@ private class RealBookSession(
     ) {
         if (chapterCount <= 0) return
         val safeChapter = chapterIdx.coerceIn(0, chapterCount - 1)
-        val pages = chapterTableCache[safeChapter]?.pages.orEmpty()
+        val pages = chapterLayoutCache.pageTable(safeChapter)?.pages.orEmpty()
         val safePage = if (pages.isNotEmpty()) pageIdx.coerceIn(0, pages.lastIndex) else 0
         val chHref = lazyArchive.spinePaths.getOrElse(safeChapter) { "" }
         val (before, after) = extractBeforeAfterCp(safeChapter, anchorOffsetCp)
@@ -656,10 +637,10 @@ private class RealBookSession(
         val tocTitle = _tocState.value
             .lastOrNull { it.index < safeChapter || (it.index == safeChapter && it.charOffset <= anchorOffsetCp) }
             ?.title
-            ?: chapterCache[safeChapter]?.title
+            ?: chapterLayoutCache.chapter(safeChapter)?.title
             ?: "第 ${safeChapter + 1} 章"
 
-        val totalCachedPages = chapterTableCache.values.sumOf { it.pages.size }.coerceAtLeast(pages.size.coerceAtLeast(1))
+        val totalCachedPages = chapterLayoutCache.totalPageCount().coerceAtLeast(pages.size.coerceAtLeast(1))
 
         _position.value = ReadingPosition(
             locator = Locator(
@@ -689,17 +670,17 @@ private class RealBookSession(
             // Each laid-out chapter expands into ~1-screen-high slices; pending chapters keep a stable placeholder key.
             val chunks = ArrayList<ScrollChunkData>(chapterCount * 2)
             for (idx in 0 until chapterCount) {
-                val slices = scrollSliceCache[idx]
+                val slices = chapterLayoutCache.scrollSlices(idx)
                 if (!slices.isNullOrEmpty()) {
                     chunks.addAll(slices)
                 } else {
                     chunks += ScrollChunkData(
                         key = "scroll-ch-$idx-s-0",
                         chapterIndex = idx,
-                        chapterTitle = chapterCache[idx]?.title
+                        chapterTitle = chapterLayoutCache.chapter(idx)?.title
                             ?: _tocState.value.firstOrNull { it.index == idx }?.title
                             ?: "第 ${idx + 1} 章",
-                        totalCodePoints = chapterCache[idx]?.textLength?.coerceAtLeast(1) ?: 1,
+                        totalCodePoints = chapterLayoutCache.chapter(idx)?.textLength?.coerceAtLeast(1) ?: 1,
                         fragment = PageFragmentResult(emptyList(), 0, 0, 0f, null),
                         sliceIndex = 0,
                         pageKey = PageKey(idx, 0, layoutRevision)
@@ -722,7 +703,7 @@ private class RealBookSession(
             )
         } else {
             val step = if (isDual) 2 else 1
-            val pages = chapterTableCache[current.chapterIndex]?.pages.orEmpty()
+            val pages = chapterLayoutCache.pageTable(current.chapterIndex)?.pages.orEmpty()
             val visible = if (pages.isNotEmpty()) {
                 if (isDual) listOfNotNull(pages.getOrNull(current.currentPage), pages.getOrNull(current.currentPage + 1))
                 else listOfNotNull(pages.getOrNull(current.currentPage))
@@ -739,7 +720,7 @@ private class RealBookSession(
                     else listOfNotNull(pages.getOrNull(p))
                 }
                 current.chapterIndex > 0 -> {
-                    val prevChPages = chapterTableCache[current.chapterIndex - 1]?.pages.orEmpty()
+                    val prevChPages = chapterLayoutCache.pageTable(current.chapterIndex - 1)?.pages.orEmpty()
                     if (prevChPages.isNotEmpty()) {
                         val p = if (isDual && prevChPages.size >= 2) prevChPages.lastIndex - (prevChPages.lastIndex % 2) else prevChPages.lastIndex
                         prevChIdx = current.chapterIndex - 1
@@ -762,7 +743,7 @@ private class RealBookSession(
                     else listOfNotNull(pages.getOrNull(n))
                 }
                 current.chapterIndex + 1 < chapterCount -> {
-                    val nextChPages = chapterTableCache[current.chapterIndex + 1]?.pages.orEmpty()
+                    val nextChPages = chapterLayoutCache.pageTable(current.chapterIndex + 1)?.pages.orEmpty()
                     if (nextChPages.isNotEmpty()) {
                         nextChIdx = current.chapterIndex + 1
                         nextPgIdx = 0
@@ -859,11 +840,7 @@ private class RealBookSession(
             return
         }
 
-        val isTargetCached = if (_preferences.value.isVerticalScroll) {
-            scrollSliceCache.containsKey(chapter)
-        } else {
-            chapterTableCache.containsKey(chapter)
-        }
+        val isTargetCached = chapterLayoutCache.hasLayout(chapter, _preferences.value.isVerticalScroll)
         if (isTargetCached) {
             resolvePendingAnchorIfNeeded(chapter)
             val cachedPage = findPageForOffsetFromCache(chapter, anchorOffsetCp)
@@ -915,7 +892,7 @@ private class RealBookSession(
             val key = currentLayoutKey()
             val space = buildSpace(key)
             if (key.isVerticalScroll) {
-                val slices = scrollSliceCache[chapter] ?: run {
+                val slices = chapterLayoutCache.scrollSlices(chapter) ?: run {
                     val table = layoutEngine.paginateChapter(chapter, ch.blocks, space, shouldCancel = { closed })
                     table.pages.mapIndexed { sIdx, page ->
                         ScrollChunkData(
@@ -927,7 +904,7 @@ private class RealBookSession(
                             sliceIndex = sIdx,
                             pageKey = PageKey(chapter, sIdx, layoutRevision)
                         )
-                    }.also { scrollSliceCache[chapter] = it }
+                    }.also { chapterLayoutCache.cacheScrollSlices(chapter, it) }
                 }
                 val sliceIdx = findSliceForOffset(chapter, anchorOffsetCp)
                 appliedLayoutKey = key
@@ -937,12 +914,12 @@ private class RealBookSession(
                 publishRenderState(isPaginating = false)
                 NavResult.Arrived(_position.value)
             } else {
-                val table = chapterTableCache[chapter] ?: layoutEngine.paginateChapter(
+                val table = chapterLayoutCache.pageTable(chapter) ?: layoutEngine.paginateChapter(
                     chapterIndex = chapter,
                     blocks = ch.blocks,
                     space = space,
                     shouldCancel = { closed }
-                ).also { chapterTableCache[chapter] = it }
+                ).also { chapterLayoutCache.cachePageTable(chapter, it) }
                 appliedLayoutKey = key
                 val pageIdx = findPageForOffsetFromCache(chapter, anchorOffsetCp)
                 publishPosition(chapter, pageIdx, isUserNavigation = true)
@@ -964,7 +941,7 @@ private class RealBookSession(
         val offset = if (tocItem.charOffset > 0) {
             tocItem.charOffset
         } else if (tocItem.fragment.isNotBlank()) {
-            chapterCache[chIdx]?.blocks?.firstOrNull { tocItem.fragment in it.anchorIds }?.charOffset ?: 0
+            chapterLayoutCache.chapter(chIdx)?.blocks?.firstOrNull { tocItem.fragment in it.anchorIds }?.charOffset ?: 0
         } else 0
         return goTo(
             Locator(
@@ -984,7 +961,7 @@ private class RealBookSession(
         val offset = if (tocItem.charOffset > 0) {
             tocItem.charOffset
         } else if (tocItem.fragment.isNotBlank()) {
-            chapterCache[chIdx]?.blocks?.firstOrNull { tocItem.fragment in it.anchorIds }?.charOffset ?: 0
+            chapterLayoutCache.chapter(chIdx)?.blocks?.firstOrNull { tocItem.fragment in it.anchorIds }?.charOffset ?: 0
         } else 0
         goTo(
             Locator(
@@ -1003,7 +980,7 @@ private class RealBookSession(
         if (!hasViewport) return
         val current = _position.value
         val step = if (viewport.isDual && !_preferences.value.isVerticalScroll) 2 else 1
-        val pages = chapterTableCache[current.chapterIndex]?.pages
+        val pages = chapterLayoutCache.pageTable(current.chapterIndex)?.pages
         if (pages == null) {
             scheduleLayout(current.chapterIndex, anchorOffsetCp, userInitiated = false)
             return
@@ -1021,7 +998,7 @@ private class RealBookSession(
             anchorOffsetCp = 0
             anchorFragment = ""
             publishPosition(nextCh, 0, isUserNavigation = true)
-            publishRenderState(isPaginating = !chapterTableCache.containsKey(nextCh))
+            publishRenderState(isPaginating = !chapterLayoutCache.hasLayout(nextCh, isVerticalScroll = false))
             scheduleLayout(nextCh, 0, userInitiated = true)
         }
     }
@@ -1031,7 +1008,7 @@ private class RealBookSession(
         if (!hasViewport) return
         val current = _position.value
         val step = if (viewport.isDual && !_preferences.value.isVerticalScroll) 2 else 1
-        val pages = chapterTableCache[current.chapterIndex]?.pages
+        val pages = chapterLayoutCache.pageTable(current.chapterIndex)?.pages
         if (pages == null) {
             scheduleLayout(current.chapterIndex, anchorOffsetCp, userInitiated = false)
             return
@@ -1051,7 +1028,7 @@ private class RealBookSession(
             publishRenderState(isPaginating = false)
         } else if (current.chapterIndex > 0) {
             val prevCh = current.chapterIndex - 1
-            val prevPages = chapterTableCache[prevCh]?.pages
+            val prevPages = chapterLayoutCache.pageTable(prevCh)?.pages
             if (prevPages != null && prevPages.isNotEmpty()) {
                 val target = if (step == 2 && prevPages.size >= 2) {
                     prevPages.lastIndex - (prevPages.lastIndex % 2)
@@ -1112,7 +1089,7 @@ private class RealBookSession(
 
     override fun onScrollChanged(chapterIndex: Int, scrollFraction: Float) {
         if (closed) return
-        val ch = chapterCache[chapterIndex] ?: return
+        val ch = chapterLayoutCache.chapter(chapterIndex) ?: return
         val clamped = scrollFraction.coerceIn(0f, 1f)
         val offsetCp = (ch.textLength * clamped).toInt().coerceIn(0, ch.textLength)
         if (anchorChapter == chapterIndex && anchorOffsetCp == offsetCp) return
@@ -1126,7 +1103,7 @@ private class RealBookSession(
     /** Line-level vertical scroll tracking: converts exact Y offset to code-point offset without cancelling prefetch. */
     override fun onScrollOffsetChanged(chapterIndex: Int, scrollOffsetPx: Int) {
         if (closed) return
-        val slices = scrollSliceCache[chapterIndex] ?: run {
+        val slices = chapterLayoutCache.scrollSlices(chapterIndex) ?: run {
             requestVerticalChapterLayout(chapterIndex)
             return
         }
@@ -1147,7 +1124,7 @@ private class RealBookSession(
     /** Slice-level vertical scroll tracking: called on scroll stop or throttled (>=250ms). */
     override fun onVisibleSlice(chapterIndex: Int, sliceIndex: Int, offsetPx: Int) {
         if (closed) return
-        val slice = scrollSliceCache[chapterIndex]?.getOrNull(sliceIndex) ?: run {
+        val slice = chapterLayoutCache.scrollSlices(chapterIndex)?.getOrNull(sliceIndex) ?: run {
             requestVerticalChapterLayout(chapterIndex)
             return
         }
@@ -1165,7 +1142,7 @@ private class RealBookSession(
     }
 
     private fun requestVerticalChapterLayout(chapterIndex: Int) {
-        if (chapterIndex !in 0 until chapterCount || scrollSliceCache.containsKey(chapterIndex)) return
+        if (chapterIndex !in 0 until chapterCount || chapterLayoutCache.hasScrollSlices(chapterIndex)) return
         if (chapterLayoutJobs.values.any { it.isActive }) {
             pendingVerticalChapter = chapterIndex
             return
@@ -1200,7 +1177,7 @@ private class RealBookSession(
             }
         }
 
-        val block = chapterBlocksById[textItem.blockId]
+        val block = chapterLayoutCache.block(textItem.blockId)
         val chIdx = textItem.chapterIndex
         val chHref = lazyArchive.spinePaths.getOrElse(chIdx) { "" }
 
@@ -1239,7 +1216,7 @@ private class RealBookSession(
 
     override fun updateSelection(chapterIndex: Int, startOffsetCp: Int, endOffsetCp: Int) {
         if (closed || !_preferences.value.longPressSelect) return
-        val joined = chapterJoinedText[chapterIndex] ?: return
+        val joined = chapterLayoutCache.joinedText(chapterIndex) ?: return
         val totalCp = joined.codePointCount(0, joined.length)
         if (totalCp <= 0) return
         val rawStart = startOffsetCp.coerceIn(0, totalCp - 1)
@@ -1247,7 +1224,7 @@ private class RealBookSession(
         val safeStart = minOf(rawStart, rawEnd)
         val safeEnd = maxOf(rawStart, rawEnd).coerceAtLeast((safeStart + 1).coerceAtMost(totalCp))
         if (safeEnd <= safeStart) return
-        val cpIdx = chapterCodePointIndex[chapterIndex]
+        val cpIdx = chapterLayoutCache.codePointIndex(chapterIndex)
         val uStart = cpIdx?.codePointToUtf16(safeStart) ?: ChineseTextLayout.codePointToUtf16Index(joined, safeStart)
         val uEnd = cpIdx?.codePointToUtf16(safeEnd) ?: ChineseTextLayout.codePointToUtf16Index(joined, safeEnd)
         if (uEnd <= uStart) return
@@ -1309,13 +1286,7 @@ private class RealBookSession(
         sessionScope.cancel()
         layoutDispatcher.close()
         _selection.value = null
-        chapterCache.clear()
-        chapterTableCache.clear()
-        scrollSliceCache.clear()
-        chapterJoinedText.clear()
-        chapterCodePointIndex.clear()
-        chapterBlocksById.clear()
-        chapterBlockIds.clear()
+        chapterLayoutCache.clear()
         lazyArchive.close()
         onClosed(bookId)
     }
@@ -1353,15 +1324,6 @@ private class RealBookSession(
 
     /** Retains only chapters within [windowRadius] of [centerChapter] to bound memory growth. */
     fun pruneCachesAround(centerChapter: Int, windowRadius: Int = 2) {
-        val keepRange = (centerChapter - windowRadius)..(centerChapter + windowRadius)
-        chapterCache.keys.filter { it !in keepRange }.forEach { chapterCache.remove(it) }
-        chapterTableCache.keys.filter { it !in keepRange }.forEach { chapterTableCache.remove(it) }
-        scrollSliceCache.keys.filter { it !in keepRange }.forEach { scrollSliceCache.remove(it) }
-        chapterJoinedText.keys.filter { it !in keepRange }.forEach { chapterJoinedText.remove(it) }
-        chapterCodePointIndex.keys.filter { it !in keepRange }.forEach { chapterCodePointIndex.remove(it) }
-        chapterBlockIds.keys.filter { it !in keepRange }.forEach { prunedCh ->
-            chapterBlockIds.remove(prunedCh)?.forEach { blockId -> chapterBlocksById.remove(blockId) }
-        }
-        lazyArchive.pruneChaptersAround(centerChapter, windowRadius)
+        chapterLayoutCache.pruneAround(centerChapter, windowRadius, lazyArchive)
     }
 }
