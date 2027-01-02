@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -173,6 +174,41 @@ fun YueduApp(vm: ReaderViewModel = viewModel()) {
     YueduAppScreen(state, actions, readerSession = vm.readerSession)
 }
 
+private enum class NavigationDirection { FORWARD, BACK }
+
+private val topLevelScreens = setOf(Screen.LIBRARY, Screen.NOTES, Screen.SETTINGS)
+
+private fun navigationTransition(from: Screen?, to: Screen?, direction: NavigationDirection): ContentTransform {
+    if (direction == NavigationDirection.FORWARD && from in topLevelScreens && to in topLevelScreens) {
+        return fadeIn(YueduMotion.emphasizedEnter(YueduMotion.CrossfadeMs)) togetherWith
+            fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs))
+    }
+
+    val sharedAxis = from == Screen.DETAIL || to == Screen.DETAIL ||
+        from == Screen.READING || to == Screen.READING
+    val enterDuration = if (sharedAxis) YueduMotion.SharedAxisEnterMs else YueduMotion.ScreenEnterMs
+    val exitDuration = if (sharedAxis) YueduMotion.SharedAxisExitMs else YueduMotion.ScreenExitMs
+    val enterOffset = when {
+        sharedAxis && direction == NavigationDirection.FORWARD -> 1f / 12f
+        sharedAxis -> -1f / 12f
+        direction == NavigationDirection.FORWARD -> 1f / 6f
+        else -> -1f / 12f
+    }
+    val exitOffset = when {
+        sharedAxis && direction == NavigationDirection.FORWARD -> -1f / 16f
+        sharedAxis -> 1f / 16f
+        direction == NavigationDirection.FORWARD -> -1f / 12f
+        else -> 1f / 6f
+    }
+    return (
+        fadeIn(YueduMotion.emphasizedEnter(enterDuration)) +
+            slideInHorizontally(YueduMotion.slideOffsetEnter(enterDuration)) { (it * enterOffset).toInt() }
+        ) togetherWith (
+        fadeOut(YueduMotion.emphasizedExit(exitDuration)) +
+            slideOutHorizontally(YueduMotion.slideOffsetExit(exitDuration)) { (it * exitOffset).toInt() }
+        )
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun YueduAppScreen(
@@ -200,7 +236,6 @@ fun YueduAppScreen(
             Row(Modifier.fillMaxSize()) {
                 if (showRail) YueduNavigationRail(state, actions)
 
-                val topTabs = setOf(Screen.LIBRARY, Screen.NOTES, Screen.SETTINGS)
                 val navBackStack = remember(state.backStack, state.screen, state.selectedBookId) {
                     (state.backStack + state.screen).map { scr ->
                         if (scr == Screen.DETAIL) NavRoute.Detail(state.selectedBookId)
@@ -220,69 +255,25 @@ fun YueduAppScreen(
                                     onBack = { actions.dispatch(ReaderAction.Back) },
                                     modifier = Modifier.fillMaxSize(),
                                     transitionSpec = {
-                                        val from = (initialState.key as? NavRoute)?.screen
-                                        val to = (targetState.key as? NavRoute)?.screen
-                                        val isTabSwitch = from in topTabs && to in topTabs
-                                        val involvesSharedCover = from == Screen.DETAIL || to == Screen.DETAIL
-                                        val involvesReading = from == Screen.READING || to == Screen.READING
-                                        when {
-                                            isTabSwitch -> {
-                                                fadeIn(YueduMotion.emphasizedEnter(YueduMotion.CrossfadeMs)) togetherWith
-                                                    fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs))
-                                            }
-                                            involvesSharedCover || involvesReading -> {
-                                                (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.SharedAxisEnterMs)) +
-                                                    slideInHorizontally(YueduMotion.slideOffsetEnter(YueduMotion.SharedAxisEnterMs)) { it / 12 }) togetherWith
-                                                    (fadeOut(YueduMotion.emphasizedExit(YueduMotion.SharedAxisExitMs)) +
-                                                        slideOutHorizontally(YueduMotion.slideOffsetExit(YueduMotion.SharedAxisExitMs)) { -it / 16 })
-                                            }
-                                            else -> {
-                                                (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +
-                                                    slideInHorizontally(YueduMotion.slideOffsetEnter(YueduMotion.ScreenEnterMs)) { it / 6 }) togetherWith
-                                                    (fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs)) +
-                                                        slideOutHorizontally(YueduMotion.slideOffsetExit(YueduMotion.ScreenExitMs)) { -it / 12 })
-                                            }
-                                        }
+                                        navigationTransition(
+                                            (initialState.key as? NavRoute)?.screen,
+                                            (targetState.key as? NavRoute)?.screen,
+                                            NavigationDirection.FORWARD
+                                        )
                                     },
                                     popTransitionSpec = {
-                                        val from = (initialState.key as? NavRoute)?.screen
-                                        val to = (targetState.key as? NavRoute)?.screen
-                                        val involvesSharedCover = from == Screen.DETAIL || to == Screen.DETAIL
-                                        val involvesReading = from == Screen.READING || to == Screen.READING
-                                        when {
-                                            involvesSharedCover || involvesReading -> {
-                                                (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.SharedAxisEnterMs)) +
-                                                    slideInHorizontally(YueduMotion.slideOffsetEnter(YueduMotion.SharedAxisEnterMs)) { -it / 12 }) togetherWith
-                                                    (fadeOut(YueduMotion.emphasizedExit(YueduMotion.SharedAxisExitMs)) +
-                                                        slideOutHorizontally(YueduMotion.slideOffsetExit(YueduMotion.SharedAxisExitMs)) { it / 16 })
-                                            }
-                                            else -> {
-                                                (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +
-                                                    slideInHorizontally(YueduMotion.slideOffsetEnter(YueduMotion.ScreenEnterMs)) { -it / 12 }) togetherWith
-                                                    (fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs)) +
-                                                        slideOutHorizontally(YueduMotion.slideOffsetExit(YueduMotion.ScreenExitMs)) { it / 6 })
-                                            }
-                                        }
+                                        navigationTransition(
+                                            (initialState.key as? NavRoute)?.screen,
+                                            (targetState.key as? NavRoute)?.screen,
+                                            NavigationDirection.BACK
+                                        )
                                     },
                                     predictivePopTransitionSpec = { _ ->
-                                        val from = (initialState.key as? NavRoute)?.screen
-                                        val to = (targetState.key as? NavRoute)?.screen
-                                        val involvesSharedCover = from == Screen.DETAIL || to == Screen.DETAIL
-                                        val involvesReading = from == Screen.READING || to == Screen.READING
-                                        when {
-                                            involvesSharedCover || involvesReading -> {
-                                                (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.SharedAxisEnterMs)) +
-                                                    slideInHorizontally(YueduMotion.slideOffsetEnter(YueduMotion.SharedAxisEnterMs)) { -it / 12 }) togetherWith
-                                                    (fadeOut(YueduMotion.emphasizedExit(YueduMotion.SharedAxisExitMs)) +
-                                                        slideOutHorizontally(YueduMotion.slideOffsetExit(YueduMotion.SharedAxisExitMs)) { it / 16 })
-                                            }
-                                            else -> {
-                                                (fadeIn(YueduMotion.emphasizedEnter(YueduMotion.ScreenEnterMs)) +
-                                                    slideInHorizontally(YueduMotion.slideOffsetEnter(YueduMotion.ScreenEnterMs)) { -it / 12 }) togetherWith
-                                                    (fadeOut(YueduMotion.emphasizedExit(YueduMotion.ScreenExitMs)) +
-                                                        slideOutHorizontally(YueduMotion.slideOffsetExit(YueduMotion.ScreenExitMs)) { it / 6 })
-                                            }
-                                        }
+                                        navigationTransition(
+                                            (initialState.key as? NavRoute)?.screen,
+                                            (targetState.key as? NavRoute)?.screen,
+                                            NavigationDirection.BACK
+                                        )
                                     },
                                     entryProvider = entryProvider {
                                         entry<NavRoute.Page> { route ->
@@ -368,8 +359,8 @@ private fun ReaderDestination(
             BookDetailScreen(state, actions, showBack = true, isWideCard = false, bookId = detailBookId)
         }
 
-        Screen.READING -> ReaderScreen(state, actions, readerSession, isWide)
-        Screen.NOTES -> NotesScreen(state, actions, isWide)
+        Screen.READING -> ReaderScreen(state, actions, readerSession)
+        Screen.NOTES -> NotesScreen(state, actions)
         Screen.NOTE_EDIT -> NoteEditScreen(state, actions)
         Screen.SETTINGS -> SettingsScreen(state, actions)
         Screen.SYNC_SETUP, Screen.WEBDAV_FORM -> WebDavFormScreen(state, actions)

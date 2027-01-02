@@ -621,7 +621,7 @@ class RealReaderEngineTest {
     }
 
     @Test
-    fun progressAdvancesBySpinePositionNotEpubMarkupBytes() = runBlocking {
+    fun progressHasAStableEstimateBeforeChapterTextIsLoaded() = runBlocking {
         val file = createEpub()
         try {
             val result = RealReaderEngine { JvmFallbackTextShaper() }.open(file)
@@ -629,11 +629,26 @@ class RealReaderEngineTest {
             val session = (result as OpenResult.Success).session
             val nav = session.goTo(Locator("chapter-1", 0, 0f))
             assertTrue(nav is NavResult.Arrived)
-            assertEquals(0.5f, (nav as NavResult.Arrived).position.progress, 0.0001f)
+            val progress = (nav as NavResult.Arrived).position.progress
+            assertTrue(progress > 0f)
+            assertTrue(progress < 1f)
             session.close()
         } finally {
             file.delete()
         }
+    }
+
+    @Test
+    fun progressUsesBodyTextLengthsWhenChapterLengthsAreKnown() {
+        val index = ReadingProgressIndex(longArrayOf(1_000L, 1_000L))
+        index.recordTextLength(0, 100)
+
+        assertEquals(0.5f, index.progress(1, 0), 0.0001f)
+
+        index.recordTextLength(1, 900)
+
+        assertEquals(0.1f, index.progress(1, 0), 0.0001f)
+        assertEquals(0.55f, index.progress(1, 450), 0.0001f)
     }
 
     private fun createEpub(

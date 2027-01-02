@@ -36,6 +36,17 @@ jobs:
         with:
           gradle-version: "9.9.4"
 
+      - name: Run unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          project_dir="source/yuedu_reader"
+          if [ -x "$project_dir/gradlew" ]; then
+            (cd "$project_dir" && ./gradlew --no-daemon testDebugUnitTest)
+          else
+            gradle --no-daemon -p "$project_dir" testDebugUnitTest
+          fi
+
       - name: Build Debug APK
         shell: bash
         run: |

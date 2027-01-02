@@ -147,7 +147,6 @@ fun ReaderScreen(
     uiState: ReaderUiState,
     actions: ReaderActions,
     session: BookSession?,
-    isWide: Boolean,
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
@@ -255,7 +254,6 @@ fun ReaderScreen(
                     // Menu floats OVER content — do NOT alter padding when controlsVisible toggles!
                     ReaderPageView(
                         session = session,
-                        isWide = isWide,
                         controlsVisible = uiState.controlsVisible,
                         palette = palette,
                         modifier = Modifier
@@ -568,7 +566,7 @@ fun ContentsScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Mod
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NotesScreen(uiState: ReaderUiState, actions: ReaderActions, isWide: Boolean, modifier: Modifier = Modifier) {
+fun NotesScreen(uiState: ReaderUiState, actions: ReaderActions, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val hasAny = uiState.hasAnyNotes
 
@@ -597,7 +595,7 @@ fun NotesScreen(uiState: ReaderUiState, actions: ReaderActions, isWide: Boolean,
                 EmptyOrErrorState(Icons.Default.Search, stringResource(R.string.notes_no_matches), stringResource(R.string.notes_search_hint), stringResource(R.string.clear_search), { actions.dispatch(ReaderAction.SearchNotes("")) })
             }
             is UiContentState.Content -> LazyVerticalGrid(
-                columns = GridCells.Fixed(if (isWide) 2 else 1),
+                columns = GridCells.Adaptive(minSize = 360.dp),
                 contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)

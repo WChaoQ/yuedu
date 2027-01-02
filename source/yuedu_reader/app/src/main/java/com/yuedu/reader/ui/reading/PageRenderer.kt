@@ -85,7 +85,6 @@ private data class PagerSlot(
 @Composable
 fun ReaderPageView(
     session: BookSession,
-    isWide: Boolean,
     palette: ReaderPalette = ReaderPalette.LIGHT,
     controlsVisible: Boolean = false,
     modifier: Modifier = Modifier,
@@ -171,7 +170,7 @@ fun ReaderPageView(
     BoxWithConstraints(modifier = modifier.clipToBounds()) {
         val fullWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
         val fullHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
-        val isDual = isWide && !prefs.isVerticalScroll && maxWidth >= 720.dp
+        val isDual = !prefs.isVerticalScroll && maxWidth >= 720.dp
         val hMarginDp = if (isDual) 36f else prefs.horizontalMarginDp
         val hMarginPx = hMarginDp * density.density
         val topMarginPx = prefs.topMarginDp * density.density

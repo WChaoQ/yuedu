@@ -315,6 +315,7 @@ private class RealBookSession(
     private val chapterCodePointIndex = ConcurrentHashMap<Int, CodePointIndex>()
     private val chapterBlocksById = ConcurrentHashMap<String, EpubBlock>()
     private val chapterBlockIds = ConcurrentHashMap<Int, List<String>>()
+    private val progressIndex = ReadingProgressIndex(lazyArchive.spineEntrySizes)
 
     private val chapterCount: Int get() = lazyArchive.spinePaths.size
 
@@ -360,6 +361,7 @@ private class RealBookSession(
         chapterCache[chapterIndex]?.let { return it }
         val ch = lazyArchive.getOrParseChapter(chapterIndex) ?: return null
         chapterCache[chapterIndex] = ch
+        progressIndex.recordTextLength(chapterIndex, ch.textLength)
         // Unified offset text: excludes image alt so charOffset matches joined text strictly!
         val joined = ch.offsetJoinedText
         chapterJoinedText[chapterIndex] = joined
@@ -621,13 +623,7 @@ private class RealBookSession(
     }
 
     private fun computeProgress(chapterIdx: Int, charOffsetCp: Int): Float {
-        if (chapterCount <= 0) return 0f
-        val safeIdx = chapterIdx.coerceIn(0, chapterCount - 1)
-        val chLen = chapterCache[safeIdx]?.textLength?.coerceAtLeast(1)
-        val inChapterFrac = if (chLen != null) {
-            (charOffsetCp.toFloat() / chLen).coerceIn(0f, 1f)
-        } else 0f
-        return ((safeIdx + inChapterFrac) / chapterCount.toFloat()).coerceIn(0f, 1f)
+        return progressIndex.progress(chapterIdx, charOffsetCp)
     }
 
     /** Extracts surrounding snippet strictly using O(log p) [CodePointIndex]. */

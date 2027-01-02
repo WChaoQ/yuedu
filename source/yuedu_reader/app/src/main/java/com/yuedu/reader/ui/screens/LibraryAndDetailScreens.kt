@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
@@ -145,7 +146,12 @@ fun LibraryScreen(
         BookFilter.READ to R.string.filter_read,
         BookFilter.NOT_DOWNLOADED to R.string.filter_not_downloaded
     )
-    Box(modifier = modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)) {
+        val bookGridCells = if (maxWidth >= 480.dp) {
+            GridCells.Adaptive(minSize = 148.dp)
+        } else {
+            GridCells.Fixed(columns)
+        }
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
@@ -209,7 +215,7 @@ fun LibraryScreen(
 
             when (val library = uiState.library) {
                 UiContentState.Loading -> LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns),
+                    columns = bookGridCells,
                     contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 96.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -230,7 +236,7 @@ fun LibraryScreen(
                     shown.isEmpty() ->
                     EmptyOrErrorState(Icons.Default.Search, stringResource(R.string.library_no_results), stringResource(R.string.library_search_hint), stringResource(R.string.clear_filters), { actions.dispatch(ReaderAction.ClearBookSearch) })
                     else -> LazyVerticalGrid(
-                        columns = GridCells.Fixed(columns),
+                        columns = bookGridCells,
                         contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 96.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
