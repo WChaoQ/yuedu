@@ -55,6 +55,10 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -64,6 +68,7 @@ import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -218,6 +223,7 @@ fun YueduAppScreen(
     readerSession: BookSession? = null
 ) {
     val state = uiState
+    val snackbarHostState = remember { SnackbarHostState() }
     YueduTheme(darkModeSetting = state.darkModeIndex, useDynamicColor = state.switches.useDynamicColor) {
         val c = MaterialTheme.colorScheme
         val canPop = state.overlay != null || state.selectedSentence != null ||
@@ -302,22 +308,44 @@ fun YueduAppScreen(
                     OverlayHost(state, actions)
 
                     val snack = state.snackbar
-                    if (snack != null) {
-                        val snackText = snack.textRes?.let { stringResource(it, *snack.formatArgs.toTypedArray()) }
-                            ?: snack.text.orEmpty()
-                        val snackActionLabel = snack.actionLabelRes?.let { stringResource(it) } ?: snack.actionLabel
-                        val bottomPad = when {
-                            showBottomBar && state.screen == Screen.LIBRARY && state.books.isNotEmpty() -> 152.dp
-                            showBottomBar -> 88.dp
-                            state.screen == Screen.DETAIL -> 104.dp
-                            else -> 32.dp
+                    val snackText = snack?.let { message ->
+                        message.textRes?.let { res ->
+                            stringResource(res, *message.formatArgs.toTypedArray())
+                        } ?: message.text.orEmpty()
+                    }
+                    val snackActionLabel = snack?.let { message ->
+                        message.actionLabelRes?.let { stringResource(it) } ?: message.actionLabel
+                    }
+                    LaunchedEffect(snack, snackText, snackActionLabel) {
+                        if (snack != null && snackText != null) {
+                            when (
+                                snackbarHostState.showSnackbar(
+                                    message = snackText,
+                                    actionLabel = snackActionLabel,
+                                    duration = SnackbarDuration.Short
+                                )
+                            ) {
+                                SnackbarResult.ActionPerformed -> actions.dispatch(ReaderAction.HandleSnackbarAction)
+                                SnackbarResult.Dismissed -> actions.dispatch(ReaderAction.DismissSnackbar)
+                            }
                         }
+                    }
+                    val bottomPad = when {
+                        showBottomBar && state.screen == Screen.LIBRARY && state.books.isNotEmpty() -> 152.dp
+                        showBottomBar -> 88.dp
+                        state.screen == Screen.DETAIL -> 104.dp
+                        else -> 32.dp
+                    }
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                            .padding(16.dp, 0.dp, 16.dp, bottomPad)
+                            .fillMaxWidth().widthIn(max = 560.dp)
+                    ) { data ->
                         Snackbar(
-                            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp, 0.dp, 16.dp, bottomPad)
-                                .fillMaxWidth().widthIn(max = 560.dp),
-                            action = snackActionLabel?.let { label ->
+                            action = data.visuals.actionLabel?.let { label ->
                                 {
-                                    TextButton(onClick = { actions.dispatch(ReaderAction.HandleSnackbarAction) }) {
+                                    TextButton(onClick = data::performAction) {
                                         Text(label, color = c.invPri, fontWeight = FontWeight.Medium)
                                     }
                                 }
@@ -327,7 +355,7 @@ fun YueduAppScreen(
                             actionContentColor = c.invPri,
                             shape = RoundedCornerShape(4.dp)
                         ) {
-                            Text(snackText, fontSize = 14.sp)
+                            Text(data.visuals.message, fontSize = 14.sp)
                         }
                     }
                 }

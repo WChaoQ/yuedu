@@ -32,6 +32,7 @@ sealed interface ReaderAction {
         val actionKey: String? = null
     ) : ReaderAction
     data object HandleSnackbarAction : ReaderAction
+    data object DismissSnackbar : ReaderAction
 
     data class SearchBooks(val query: String) : ReaderAction
     data class SetBookFilter(val filter: BookFilter, val isWide: Boolean = false) : ReaderAction

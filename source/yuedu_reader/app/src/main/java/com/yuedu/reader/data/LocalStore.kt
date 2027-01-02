@@ -76,9 +76,8 @@ sealed interface StoreLoadResult {
  *   remote sync tracking sets (`uploadedBookHashes`, `deletedRemoteBookHashes`).
  */
 class LocalStore(private val context: Context) {
-    private val writeLock = Any()
-    private val nextSeq = AtomicLong(0L)
-    private var lastAppliedSeq = -1L
+    private val writeLock = processWriteLock
+    private val nextSeq = processNextSeq
 
     private val storeFile: File
         get() = File(context.filesDir, "yuedu_state.json")
@@ -94,6 +93,11 @@ class LocalStore(private val context: Context) {
         private set
 
     fun nextWriteSeq(): Long = nextSeq.incrementAndGet()
+
+    fun updateState(transform: (PersistedAppState) -> PersistedAppState): Boolean = synchronized(writeLock) {
+        val current = (load() as? StoreLoadResult.Success)?.state ?: return false
+        save(transform(current), nextWriteSeq())
+    }
 
     fun load(): StoreLoadResult = synchronized(writeLock) {
         val file = storeFile
@@ -161,7 +165,7 @@ class LocalStore(private val context: Context) {
      */
     fun save(state: PersistedAppState, seq: Long = nextWriteSeq()): Boolean = synchronized(writeLock) {
         if (writeBlocked) return false
-        if (seq < lastAppliedSeq) return false
+        if (seq < processLastAppliedSeq) return false
         val json = serializeStateJson(state.copy(schemaVersion = PersistedAppState.CURRENT_SCHEMA_VERSION))
         val target = atomicFile
         var stream: FileOutputStream? = null
@@ -172,7 +176,7 @@ class LocalStore(private val context: Context) {
             stream = target.startWrite()
             stream.write(json.toByteArray(Charsets.UTF_8))
             target.finishWrite(stream)
-            lastAppliedSeq = seq
+            processLastAppliedSeq = seq
             true
         } catch (_: Exception) {
             if (stream != null) target.failWrite(stream)
@@ -187,6 +191,10 @@ class LocalStore(private val context: Context) {
     }.getOrNull()
 
     companion object {
+        private val processWriteLock = Any()
+        private val processNextSeq = AtomicLong(0L)
+        private var processLastAppliedSeq = -1L
+
         fun parseStateJson(raw: String): StoreLoadResult {
             return try {
                 val root = JSONObject(raw)

@@ -4,7 +4,13 @@ import kotlin.math.roundToInt
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.getWorkInfoByIdFlow
+import androidx.work.getWorkInfosForTagFlow
+import androidx.work.getWorkInfosForUniqueWorkFlow
 import com.yuedu.reader.R
 import com.yuedu.reader.data.Book
 import com.yuedu.reader.data.BookReadingStatus
@@ -41,6 +47,9 @@ import com.yuedu.reader.engine.TypefaceFactory
 import com.yuedu.reader.engine.WebDavConfig
 import com.yuedu.reader.engine.WebDavSyncEngine
 import com.yuedu.reader.engine.WebDavSyncResult
+import com.yuedu.reader.work.BookDownloadWorker
+import com.yuedu.reader.work.ReaderWork
+import com.yuedu.reader.work.SyncStateMapper
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -57,19 +66,34 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-class ReaderViewModel @JvmOverloads constructor(
+class ReaderViewModel private constructor(
     application: Application,
     private val repository: ReaderRepository = ReaderRepository(application),
     private val webDavEngine: WebDavSyncEngine = WebDavSyncEngine(),
     private val importService: ImportService = RealImportService(application),
-    private val realReaderEngine: RealReaderEngine = RealReaderEngine()
+    private val realReaderEngine: RealReaderEngine = RealReaderEngine(),
+    private val savedStateHandle: SavedStateHandle
 ) : AndroidViewModel(application) {
 
-    private var screen = Screen.LIBRARY
+    constructor(application: Application, savedStateHandle: SavedStateHandle) : this(
+        application = application,
+        repository = ReaderRepository(application),
+        webDavEngine = WebDavSyncEngine(),
+        importService = RealImportService(application),
+        realReaderEngine = RealReaderEngine(),
+        savedStateHandle = savedStateHandle
+    )
+
+    private var screen = savedStateHandle.get<String>(KEY_SCREEN)
+        ?.let { runCatching { Screen.valueOf(it) }.getOrNull() }
+        ?: Screen.LIBRARY
     private val backStack = mutableListOf<Screen>()
     private var overlay: OverlayState? = null
     private var snackbar: SnackbarMessage? = null
@@ -92,9 +116,12 @@ class ReaderViewModel @JvmOverloads constructor(
     private var libLoadState: LibraryLoadState = LibraryLoadState.Loading
     private var filter = BookFilter.ALL
     private var searchQuery = ""
-    private var selectedBookId = ""
+    private var selectedBookId = savedStateHandle.get<String>(KEY_SELECTED_BOOK_ID).orEmpty()
     private var downloadTask: DownloadTask? = null
-    private var dlJob: Job? = null
+    private var downloadWorkName: String? = null
+    private var downloadWorkId: UUID? = null
+    private var downloadMonitorJob: Job? = null
+    private var lastObservedBackgroundSyncId: UUID? = null
 
     private val notes = mutableListOf<ThoughtNote>()
     private var noteSearchOpen = false
@@ -107,7 +134,7 @@ class ReaderViewModel @JvmOverloads constructor(
     private var chapterIndex = 0
     private var currentTocFragment = ""
     private var currentCharOffset = 0
-    private var pageIndex = 0
+    private var pageIndex = savedStateHandle[KEY_PAGE_INDEX] ?: 0
     private var controlsVisible = false
     private var contentsVisible = false
     private var isNavigatingToToc = false
@@ -129,6 +156,7 @@ class ReaderViewModel @JvmOverloads constructor(
 
     private var hasAccount = false
     private var stateLoaded = false
+    private var resumeReadingAfterRestore = false
     private var syncStatus = SyncStatus.UNSET
     private var syncAtTextRes = R.string.empty_value
     private var webDavEtag: String? = null
@@ -143,7 +171,6 @@ class ReaderViewModel @JvmOverloads constructor(
     private var importCandidates = emptyList<ImportFileCandidate>()
     private var importResults = emptyList<ImportResultItem>()
 
-    private var snackJob: Job? = null
     private var persistJob: Job? = null
     private var autoSyncJob: Job? = null
     private var syncJob: Job? = null
@@ -175,6 +202,12 @@ class ReaderViewModel @JvmOverloads constructor(
             }
             applyRestoredState(loadResult, savedPassword)
             publishUiState()
+            if (resumeReadingAfterRestore) {
+                resumeReadingAfterRestore = false
+                startReading()
+            }
+            observeBackgroundSync()
+            restoreActiveDownload()
             if (hasAccount && switches.autoSync && !isReadOnlyMode) {
                 scheduleAutoSync()
             }
@@ -259,7 +292,18 @@ class ReaderViewModel @JvmOverloads constructor(
                 }
             }
         }
-        selectedBookId = books.firstOrNull()?.id.orEmpty()
+        val restoredBookId = savedStateHandle.get<String>(KEY_SELECTED_BOOK_ID)
+        selectedBookId = books.firstOrNull { it.id == restoredBookId }?.id ?: books.firstOrNull()?.id.orEmpty()
+        if (savedStateHandle.get<String>(KEY_LOCATOR_BOOK_ID) == selectedBookId) {
+            Locator.deserialize(savedStateHandle.get(KEY_READING_LOCATOR))
+                ?.let { bookLocators[selectedBookId] = it }
+        }
+        resumeReadingAfterRestore = savedStateHandle.get<String>(KEY_SCREEN) == Screen.READING.name &&
+            selectedBookId.isNotBlank() && !bookFiles[selectedBookId].isNullOrBlank()
+        if (resumeReadingAfterRestore) {
+            screen = Screen.LIBRARY
+            backStack.clear()
+        }
         stateLoaded = true
     }
 
@@ -439,6 +483,10 @@ class ReaderViewModel @JvmOverloads constructor(
                 }
             }
             ReaderAction.HandleSnackbarAction -> handleSnackAction()
+            ReaderAction.DismissSnackbar -> {
+                snackbar = null
+                publishUiState()
+            }
             is ReaderAction.SearchBooks -> searchQuery = action.query
             is ReaderAction.SetBookFilter -> setBookFilter(action.filter, action.isWide)
             is ReaderAction.SelectBook -> books.firstOrNull { it.id == action.bookId }?.let { selectedBookId = it.id }
@@ -557,6 +605,13 @@ class ReaderViewModel @JvmOverloads constructor(
                 webDavEtag = null
                 uploadedBookHashes.clear()
                 deletedRemoteBookHashes.clear()
+                ReaderWork.cancelBackgroundSync(getApplication())
+                ReaderWork.cancelDownloads(getApplication())
+                downloadMonitorJob?.cancel()
+                downloadMonitorJob = null
+                downloadWorkName = null
+                downloadWorkId = null
+                downloadTask = null
                 syncStatus = SyncStatus.UNSET
                 repository.clearWebDavPassword()
                 webDavForm = webDavForm.copy(password = "")
@@ -593,9 +648,74 @@ class ReaderViewModel @JvmOverloads constructor(
 
     fun onAppBackgrounded() {
         persistJob?.cancel()
-        persistNow()
-        if (hasAccount && switches.autoSync && !isReadOnlyMode && canRunNetworkTransfer()) {
-            syncNow()
+        if (!stateLoaded || repository.isWriteBlocked) return
+        val shouldSync = hasAccount && switches.autoSync && !isReadOnlyMode
+        if (shouldSync) {
+            autoSyncJob?.cancel()
+            syncJob?.cancel()
+            syncJob = null
+            pendingSyncAgain = false
+        }
+        val snapshot = buildPersistedSnapshot()
+        val seq = repository.nextWriteSeq()
+        persistenceScope.launch {
+            if (repository.saveState(snapshot, seq) && shouldSync && snapshot.hasAccount && snapshot.switches.autoSync) {
+                ReaderWork.enqueueBackgroundSync(getApplication(), snapshot.switches.wifiOnly)
+            }
+        }
+    }
+
+    private fun observeBackgroundSync() {
+        viewModelScope.launch {
+            WorkManager.getInstance(getApplication())
+                .getWorkInfosForUniqueWorkFlow(ReaderWork.BACKGROUND_SYNC)
+                .collect { infos ->
+                    val completed = infos.lastOrNull { it.state == WorkInfo.State.SUCCEEDED } ?: return@collect
+                    if (completed.id == lastObservedBackgroundSyncId) return@collect
+                    lastObservedBackgroundSyncId = completed.id
+                    val loaded = withContext(Dispatchers.IO) { repository.loadState() }
+                    if (loaded !is StoreLoadResult.Success || !hasAccount) return@collect
+                    val synced = loaded.state
+                    applyMergedSnapshot(SyncStateMapper.snapshot(synced))
+                    webDavEtag = synced.webDavEtag
+                    syncStatus = SyncStatus.OK
+                    syncAtTextRes = R.string.just_now
+                    uploadedBookHashes.clear()
+                    uploadedBookHashes.addAll(synced.uploadedBookHashes)
+                    deletedRemoteBookHashes.clear()
+                    deletedRemoteBookHashes.addAll(synced.deletedRemoteBookHashes)
+                    synced.books.forEach { record ->
+                        val file = record.filePath?.takeIf { File(it).isFile } ?: return@forEach
+                        val hash = record.sha256.ifBlank { record.book.sha256 }
+                        val localBook = books.firstOrNull {
+                            (bookHashes[it.id] ?: it.sha256) == hash || it.id == record.book.id
+                        } ?: return@forEach
+                        bookFiles[localBook.id] = file
+                        if (!localBook.isDownloaded) {
+                            val index = books.indexOf(localBook)
+                            books[index] = localBook.copy(isDownloaded = true)
+                        }
+                    }
+                    publishUiState()
+                }
+        }
+    }
+
+    private fun restoreActiveDownload() {
+        viewModelScope.launch {
+            val active = WorkManager.getInstance(getApplication())
+                .getWorkInfosByTagFlow(ReaderWork.DOWNLOAD_TAG)
+                .first()
+                .firstOrNull { !it.state.isFinished } ?: return@launch
+            val bookId = active.inputData.getString(BookDownloadWorker.BOOK_ID) ?: return@launch
+            if (books.none { it.id == bookId }) return@launch
+            downloadWorkName = "yuedu-download-${active.inputData.getString(BookDownloadWorker.SHA256).orEmpty()}"
+            downloadTask = DownloadTask(
+                bookId,
+                active.progress.getInt(BookDownloadWorker.PROGRESS, 0)
+            )
+            observeDownloadWork(active.id, bookId)
+            publishUiState()
         }
     }
 
@@ -706,6 +826,10 @@ class ReaderViewModel @JvmOverloads constructor(
                 currentTocFragment = position.locator.fragment
                 currentCharOffset = position.locator.charOffset
                 pageIndex = position.currentPage
+                savedStateHandle[KEY_SELECTED_BOOK_ID] = bookId
+                savedStateHandle[KEY_PAGE_INDEX] = pageIndex
+                savedStateHandle[KEY_LOCATOR_BOOK_ID] = bookId
+                savedStateHandle[KEY_READING_LOCATOR] = position.locator.serialize()
                 if (position.isUserNavigation) {
                     bookLocators[bookId] = position.locator
                     val now = System.currentTimeMillis()
@@ -825,71 +949,92 @@ class ReaderViewModel @JvmOverloads constructor(
             if (!expanded) skipBelowLevel = item.level
         }
         return ReaderUiState(
-            screen = screen,
-            backStack = backStack.toList(),
+            navigation = ReaderNavigationState(
+                screen = screen,
+                backStack = backStack.toList(),
+                fromReadingToSettings = fromReadingToSettings
+            ),
+            libraryState = LibraryUiState(
+                books = books.toList(),
+                library = libraryState,
+                filter = filter,
+                searchQuery = searchQuery,
+                selectedBookId = selectedBookId,
+                downloadTask = downloadTask,
+                filteredBooks = filteredBooks,
+                bookTitles = books.associate { it.id to it.title },
+                bookCovers = bookCovers.toMap()
+            ),
+            notesState = NotesUiState(
+                content = notesState,
+                notes = notes.toList(),
+                noteSearchOpen = noteSearchOpen,
+                noteQuery = noteQuery,
+                editingNoteId = editingNoteId,
+                editQuote = editQuote,
+                editNote = editNote,
+                filteredNotes = filteredNotes,
+                hasAnyNotes = notes.any { it.bookId in validBookIds }
+            ),
+            readingState = ReadingUiState(
+                chapterIndex = chapterIndex,
+                currentTocFragment = currentTocFragment,
+                currentCharOffset = currentCharOffset,
+                pageIndex = pageIndex,
+                controlsVisible = controlsVisible,
+                contentsVisible = contentsVisible,
+                isNavigatingToToc = isNavigatingToToc,
+                isOpeningBook = isOpeningBook,
+                showOpeningIndicator = showOpeningIndicator,
+                openingStageText = openingStageText,
+                selectedSentence = selectedSentence,
+                readerThemeIndex = readerThemeIndex,
+                fontIndex = fontIndex,
+                fontSizeSp = fontSizeSp,
+                lineHeightRatio = lineHeightRatio,
+                isVerticalScroll = isVerticalScroll,
+                currentChapterTitle = currentPosition?.chapterTitle.orEmpty(),
+                tocItems = toc,
+                tocRows = tocRows,
+                readerThemes = ReaderOptions.readerThemes
+            ),
+            settingsState = SettingsUiState(
+                hasAccount = hasAccount,
+                provider = SyncProvider.WEBDAV,
+                syncStatus = syncStatus,
+                syncAtTextRes = syncAtTextRes,
+                webDavForm = webDavForm,
+                switches = switches,
+                translateToolIndex = translateToolIndex,
+                darkModeIndex = darkModeIndex,
+                importedFontPresent = importedFonts.isNotEmpty(),
+                importedFonts = importedFonts.toList(),
+                importedFontFiles = importedFontFiles.toMap(),
+                translateTools = ReaderOptions.translateTools,
+                darkModes = ReaderOptions.darkModes
+            ),
             overlay = overlay,
             snackbar = snackbar,
             isReadOnlyMode = isReadOnlyMode,
-            books = books.toList(),
-            library = libraryState,
-            notesContent = notesState,
-            filter = filter,
-            searchQuery = searchQuery,
-            selectedBookId = selectedBookId,
-            downloadTask = downloadTask,
-            notes = notes.toList(),
-            noteSearchOpen = noteSearchOpen,
-            noteQuery = noteQuery,
-            editingNoteId = editingNoteId,
-            editQuote = editQuote,
-            editNote = editNote,
-            chapterIndex = chapterIndex,
-            currentTocFragment = currentTocFragment,
-            currentCharOffset = currentCharOffset,
-            pageIndex = pageIndex,
-            controlsVisible = controlsVisible,
-            contentsVisible = contentsVisible,
-            isNavigatingToToc = isNavigatingToToc,
-            isOpeningBook = isOpeningBook,
-            showOpeningIndicator = showOpeningIndicator,
-            openingStageText = openingStageText,
-            selectedSentence = selectedSentence,
-            readerThemeIndex = readerThemeIndex,
-            fontIndex = fontIndex,
-            fontSizeSp = fontSizeSp,
-            lineHeightRatio = lineHeightRatio,
-            isVerticalScroll = isVerticalScroll,
-            hasAccount = hasAccount,
-            provider = SyncProvider.WEBDAV,
-            syncStatus = syncStatus,
-            syncAtTextRes = syncAtTextRes,
-            fromReadingToSettings = fromReadingToSettings,
-            webDavForm = webDavForm,
-            switches = switches,
-            translateToolIndex = translateToolIndex,
-            darkModeIndex = darkModeIndex,
-            importedFontPresent = importedFonts.isNotEmpty(),
-            importedFonts = importedFonts.toList(),
-            importedFontFiles = importedFontFiles.toMap(),
             pickedFiles = pickedFiles.toSet(),
-            currentChapterTitle = currentPosition?.chapterTitle.orEmpty(),
-            tocItems = toc,
-            tocRows = tocRows,
-            readerThemes = ReaderOptions.readerThemes,
             importCandidates = importCandidates,
-            importResults = importResults,
-            translateTools = ReaderOptions.translateTools,
-            darkModes = ReaderOptions.darkModes,
-            filteredBooks = filteredBooks,
-            filteredNotes = filteredNotes,
-            hasAnyNotes = notes.any { it.bookId in validBookIds },
-            bookTitles = books.associate { it.id to it.title },
-            bookCovers = bookCovers.toMap()
+            importResults = importResults
         )
     }
 
     private fun publishUiState() {
         _uiState.value = createUiState()
+        if (stateLoaded) {
+            savedStateHandle[KEY_SCREEN] = screen.name
+            savedStateHandle[KEY_SELECTED_BOOK_ID] = selectedBookId
+            savedStateHandle[KEY_PAGE_INDEX] = pageIndex
+            savedStateHandle[KEY_LOCATOR_BOOK_ID] = selectedBookId
+            val locator = readerSession
+                ?.takeIf { it.bookId == selectedBookId }
+                ?.position?.value?.locator
+                ?: bookLocators[selectedBookId]
+            savedStateHandle[KEY_READING_LOCATOR] = locator?.serialize()
+        }
     }
 
     private fun setBookFilter(value: BookFilter, isWide: Boolean) {
@@ -986,13 +1131,8 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     private fun showSnackbarMessage(message: SnackbarMessage) {
-        snackJob?.cancel()
         snackbar = message
-        snackJob = viewModelScope.launch {
-            delay(4000)
-            snackbar = null
-            publishUiState()
-        }
+        publishUiState()
     }
 
     fun handleSnackAction() {
@@ -1069,45 +1209,98 @@ class ReaderViewModel @JvmOverloads constructor(
         if (switches.wifiOnly && !repository.isWifiConnected()) { showSnackRes(R.string.snackbar_wifi_required); return }
         if (downloadTask != null) return
         val sha = bookHashes[bookId].orEmpty().ifBlank { book.sha256 }
-        val config = WebDavConfig(webDavForm.url, webDavForm.user, webDavForm.password)
-        val targetFile = File(repository.booksDir, "$sha.epub")
+        val (uniqueName, request) = try {
+            ReaderWork.enqueueDownload(
+                context = getApplication(),
+                bookId = bookId,
+                sha256 = sha,
+                wifiOnly = switches.wifiOnly
+            )
+        } catch (error: Exception) {
+            showSnackRes(R.string.snackbar_download_failed, listOf(error.message.orEmpty()))
+            publishUiState()
+            return
+        }
+        downloadWorkName = uniqueName
+        downloadTask = DownloadTask(bookId, 0)
+        publishUiState()
 
-        dlJob = viewModelScope.launch {
-            try {
-                webDavEngine.downloadBook(config, sha, targetFile).collect { pct ->
-                    if (pct < 100) {
-                        downloadTask = DownloadTask(bookId, pct)
-                    } else {
-                        downloadTask = null
-                        bookFiles[bookId] = targetFile.absolutePath
-                        val idx = books.indexOfFirst { it.id == bookId }
-                        if (idx >= 0) books[idx] = books[idx].copy(isDownloaded = true)
-                        withContext(Dispatchers.IO) {
-                            val parsed = EpubPackageParser.parseMetadataOnly(targetFile)
-                            if (parsed is EpubPackageParser.ParseResult.Success) {
-                                saveCoverIfPresent(bookId, sha, parsed.book.metadata)
-                            }
-                        }
-                        schedulePersist()
-                        showSnackRes(R.string.snackbar_book_downloaded, listOf(book.title))
-                    }
-                    publishUiState()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                downloadTask = null
-                showSnackRes(R.string.snackbar_download_failed, listOf(e.message ?: ""))
-                publishUiState()
-            }
+        downloadMonitorJob?.cancel()
+        downloadMonitorJob = viewModelScope.launch {
+            val workManager = WorkManager.getInstance(getApplication())
+            val infos = workManager.getWorkInfosForUniqueWorkFlow(uniqueName)
+                .first { workInfos -> workInfos.any { it.id == request.id || !it.state.isFinished } }
+            val info = infos.firstOrNull { !it.state.isFinished }
+                ?: infos.firstOrNull { it.id == request.id }
+                ?: return@launch
+            observeDownloadWork(info.id, bookId)
         }
     }
 
-    fun cancelDownload() { dlJob?.cancel(); downloadTask = null; showSnackRes(R.string.snackbar_download_cancelled) }
+    private fun observeDownloadWork(id: UUID, bookId: String) {
+        if (downloadWorkId == id && downloadMonitorJob?.isActive == true) return
+        downloadWorkId = id
+        downloadMonitorJob = viewModelScope.launch {
+            WorkManager.getInstance(getApplication()).getWorkInfoByIdFlow(id)
+                .takeWhile { info ->
+                    if (info == null) return@takeWhile true
+                    if (!info.state.isFinished) {
+                        downloadTask = DownloadTask(
+                            bookId,
+                            info.progress.getInt(BookDownloadWorker.PROGRESS, 0)
+                        )
+                        publishUiState()
+                        true
+                    } else {
+                        downloadTask = null
+                        downloadWorkName = null
+                        downloadWorkId = null
+                        when (info.state) {
+                            WorkInfo.State.SUCCEEDED -> {
+                                val path = info.outputData.getString(BookDownloadWorker.FILE_PATH)
+                                if (!path.isNullOrBlank() && File(path).isFile) {
+                                    bookFiles[bookId] = path
+                                    val index = books.indexOfFirst { it.id == bookId }
+                                    if (index >= 0) books[index] = books[index].copy(isDownloaded = true)
+                                    ensureCover(bookId)
+                                    schedulePersist()
+                                    showSnackRes(
+                                        R.string.snackbar_book_downloaded,
+                                        listOf(books.getOrNull(index)?.title.orEmpty())
+                                    )
+                                }
+                            }
+                            WorkInfo.State.FAILED -> showSnackRes(
+                                R.string.snackbar_download_failed,
+                                listOf(info.outputData.getString(BookDownloadWorker.ERROR).orEmpty())
+                            )
+                            WorkInfo.State.CANCELLED -> Unit
+                            else -> Unit
+                        }
+                        publishUiState()
+                        false
+                    }
+                }
+                .collect { }
+        }
+    }
+
+    fun cancelDownload(showMessage: Boolean = true) {
+        val uniqueName = downloadWorkName
+        downloadWorkName = null
+        downloadMonitorJob?.cancel()
+        downloadMonitorJob = null
+        downloadWorkId = null
+        if (uniqueName != null) ReaderWork.cancelDownload(getApplication(), uniqueName)
+        downloadTask = null
+        if (showMessage) showSnackRes(R.string.snackbar_download_cancelled)
+        publishUiState()
+    }
 
     fun deleteCurrentBook() {
         val b = currentBook ?: return
         overlay = null
+        if (downloadTask?.bookId == b.id) cancelDownload(showMessage = false)
         if (readerSession?.bookId == b.id) closeCurrentSession()
         bookFiles.remove(b.id)?.let { path -> runCatching { File(path).delete() } }
         val hash = bookHashes.remove(b.id) ?: b.sha256
@@ -1196,6 +1389,7 @@ class ReaderViewModel @JvmOverloads constructor(
             pendingSyncAgain = true
             return
         }
+        ReaderWork.cancelBackgroundSync(getApplication())
         syncStatus = SyncStatus.SYNCING
         val config = WebDavConfig(webDavForm.url, webDavForm.user, webDavForm.password)
         val conflictTag = getApplication<Application>().getString(R.string.sync_conflict_note_tag)
@@ -1674,5 +1868,10 @@ class ReaderViewModel @JvmOverloads constructor(
     companion object {
         private const val AUTO_SYNC_THROTTLE_MS = 180_000L
         private const val REMOTE_PROGRESS_PROMPT_THRESHOLD_PCT = 5
+        private const val KEY_SCREEN = "reader.screen"
+        private const val KEY_SELECTED_BOOK_ID = "reader.selected_book"
+        private const val KEY_PAGE_INDEX = "reader.page_index"
+        private const val KEY_LOCATOR_BOOK_ID = "reader.locator_book"
+        private const val KEY_READING_LOCATOR = "reader.locator"
     }
 }
