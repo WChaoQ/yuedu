@@ -45,6 +45,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -192,19 +193,29 @@ fun OverlayHost(uiState: ReaderUiState, actions: ReaderActions) {
                     var draftFontSize by remember(uiState.fontSizeSp) { mutableIntStateOf(uiState.fontSizeSp) }
                     var draftLineHeight by remember(uiState.lineHeightRatio) { mutableFloatStateOf(uiState.lineHeightRatio) }
                     Text(stringResource(R.string.reader_font_size, draftFontSize), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.on)
+                    val fontSizeSlider = rememberSliderState(
+                        initialValue = draftFontSize.toFloat(),
+                        valueRange = ReaderOptions.FONT_SIZE_MIN_SP.toFloat()..ReaderOptions.FONT_SIZE_MAX_SP.toFloat()
+                    )
                     Slider(
-                        value = draftFontSize.toFloat(),
-                        onValueChange = { draftFontSize = it.toInt() },
-                        onValueChangeFinished = { actions.dispatch(ReaderAction.SetFontSize(draftFontSize)) },
-                        valueRange = ReaderOptions.FONT_SIZE_MIN_SP.toFloat()..ReaderOptions.FONT_SIZE_MAX_SP.toFloat(),
+                        state = fontSizeSlider,
+                        onValueChangeFinished = {
+                            draftFontSize = fontSizeSlider.value.toInt()
+                            actions.dispatch(ReaderAction.SetFontSize(draftFontSize))
+                        },
                         colors = SliderDefaults.colors(thumbColor = c.pri, activeTrackColor = c.pri)
                     )
                     Text(stringResource(R.string.reader_line_height, draftLineHeight), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.on)
+                    val lineHeightSlider = rememberSliderState(
+                        initialValue = draftLineHeight,
+                        valueRange = ReaderOptions.LINE_HEIGHT_MIN..ReaderOptions.LINE_HEIGHT_MAX
+                    )
                     Slider(
-                        value = draftLineHeight,
-                        onValueChange = { draftLineHeight = Math.round(it * 10f) / 10f },
-                        onValueChangeFinished = { actions.dispatch(ReaderAction.SetLineHeight(draftLineHeight)) },
-                        valueRange = ReaderOptions.LINE_HEIGHT_MIN..ReaderOptions.LINE_HEIGHT_MAX,
+                        state = lineHeightSlider,
+                        onValueChangeFinished = {
+                            draftLineHeight = Math.round(lineHeightSlider.value * 10f) / 10f
+                            actions.dispatch(ReaderAction.SetLineHeight(draftLineHeight))
+                        },
                         colors = SliderDefaults.colors(thumbColor = c.pri, activeTrackColor = c.pri)
                     )
                     Spacer(Modifier.height(8.dp))
