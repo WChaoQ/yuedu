@@ -40,7 +40,7 @@ jobs:
           gradle-version: "9.9.4"
           cache-read-only: false
 
-      - name: Configure release signing
+      - name: Configure and validate release signing
         if: inputs.build_type == 'release'
         shell: bash
         env:
@@ -56,13 +56,20 @@ jobs:
               exit 1
             fi
           done
+
           keystore="$RUNNER_TEMP/yuedu-release.jks"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
           test -s "$keystore"
-          echo "YUEDU_KEYSTORE_FILE=$keystore" >> "$GITHUB_ENV"
-          echo "YUEDU_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "YUEDU_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "YUEDU_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+
+          # Fail early if the keystore password or alias is incorrect.
+          keytool -list -keystore "$keystore" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+
+          {
+            echo "YUEDU_KEYSTORE_FILE=$keystore"
+            echo "YUEDU_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "YUEDU_KEY_ALIAS=$KEY_ALIAS"
+            echo "YUEDU_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
 
       - name: Verify project
         shell: bash
@@ -70,18 +77,19 @@ jobs:
           set -euo pipefail
           test -f source/yuedu_reader/settings.gradle.kts
           test -f source/yuedu_reader/app/build.gradle.kts
+          gradle --version
 
       - name: Run unit tests
-        run: gradle --no-daemon -p source/yuedu_reader testDebugUnitTest
+        run: gradle --no-daemon --build-cache -p source/yuedu_reader testDebugUnitTest
 
       - name: Build APK
         shell: bash
         run: |
           set -euo pipefail
           if [ "${{ inputs.build_type }}" = "release" ]; then
-            gradle --no-daemon -p source/yuedu_reader assembleRelease
+            gradle --no-daemon --build-cache -p source/yuedu_reader :app:assembleRelease
           else
-            gradle --no-daemon -p source/yuedu_reader assembleDebug
+            gradle --no-daemon --build-cache -p source/yuedu_reader :app:assembleDebug
           fi
 
       - name: Verify release APK is signed
@@ -89,9 +97,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          apk="$(find source/yuedu_reader/app/build/outputs/apk/release -type f -name '*.apk' | head -n 1)"
-          test -n "$apk"
-          jarsigner -verify "$apk" >/dev/null
+          mapfile -t apks < <(find source/yuedu_reader/app/build/outputs/apk/release -type f -name '*.apk' | sort)
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one release APK, found ${#apks[@]}"
+            exit 1
+          fi
+          jarsigner -verify "${apks[0]}" >/dev/null
+          sha256sum "${apks[0]}" | tee "$RUNNER_TEMP/apk-sha256.txt"
+          {
+            echo "## Release APK"
+            echo
+            echo "- File: `$(basename "${apks[0]}")`"
+            echo "- SHA-256: `$(cut -d ' ' -f 1 "$RUNNER_TEMP/apk-sha256.txt")`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
