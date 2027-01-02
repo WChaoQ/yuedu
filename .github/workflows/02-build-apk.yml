@@ -1,29 +1,32 @@
-name: 2 - Build Android source and publish APK
+name: Android build
 
 on:
   workflow_dispatch:
+    inputs:
+      build_type:
+        description: Build variant
+        required: true
+        default: release
+        type: choice
+        options:
+          - release
+          - debug
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: android-build-${{ github.ref }}-${{ inputs.build_type }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout current branch source
+      - name: Checkout source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
-          fetch-depth: 0
-
-      - name: Verify committed project source
-        shell: bash
-        run: |
-          set -euo pipefail
-          project_dir="source/yuedu_reader"
-          test -f "$project_dir/settings.gradle.kts"
-          test -f "$project_dir/app/build.gradle.kts"
-          echo "Building source committed on ${GITHUB_REF_NAME}"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
@@ -31,79 +34,69 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Gradle 9.9.4
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "9.9.4"
+          cache-read-only: false
+
+      - name: Configure release signing
+        if: inputs.build_type == 'release'
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.YUEDU_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.YUEDU_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.YUEDU_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.YUEDU_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required Actions secret: ${name}"
+              exit 1
+            fi
+          done
+          keystore="$RUNNER_TEMP/yuedu-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          test -s "$keystore"
+          echo "YUEDU_KEYSTORE_FILE=$keystore" >> "$GITHUB_ENV"
+          echo "YUEDU_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "YUEDU_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "YUEDU_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Verify project
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f source/yuedu_reader/settings.gradle.kts
+          test -f source/yuedu_reader/app/build.gradle.kts
 
       - name: Run unit tests
+        run: gradle --no-daemon -p source/yuedu_reader testDebugUnitTest
+
+      - name: Build APK
         shell: bash
         run: |
           set -euo pipefail
-          project_dir="source/yuedu_reader"
-          if [ -x "$project_dir/gradlew" ]; then
-            (cd "$project_dir" && ./gradlew --no-daemon testDebugUnitTest)
+          if [ "${{ inputs.build_type }}" = "release" ]; then
+            gradle --no-daemon -p source/yuedu_reader assembleRelease
           else
-            gradle --no-daemon -p "$project_dir" testDebugUnitTest
+            gradle --no-daemon -p source/yuedu_reader assembleDebug
           fi
 
-      - name: Report unit test failures
-        if: failure()
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import glob
-          import xml.etree.ElementTree as ET
-
-          for path in glob.glob("source/yuedu_reader/app/build/test-results/testDebugUnitTest/TEST-*.xml"):
-              root = ET.parse(path).getroot()
-              for case in root.findall(".//testcase"):
-                  for failure in list(case.findall("failure")) + list(case.findall("error")):
-                      print(f"{case.get('classname')}.{case.get('name')}: {failure.get('message', '')}")
-                      print(failure.text or "")
-          PY
-
-      - name: Build Debug APK
+      - name: Verify release APK is signed
+        if: inputs.build_type == 'release'
         shell: bash
         run: |
           set -euo pipefail
-          project_dir="source/yuedu_reader"
-          if [ -x "$project_dir/gradlew" ]; then
-            (cd "$project_dir" && ./gradlew --no-daemon assembleDebug)
-          else
-            gradle --no-daemon -p "$project_dir" assembleDebug
-          fi
-
-      - name: Copy APK into apk/
-        shell: bash
-        run: |
-          set -euo pipefail
-          apk="$(find source/yuedu_reader/app/build/outputs/apk -type f -name '*.apk' | sort | head -n 1)"
+          apk="$(find source/yuedu_reader/app/build/outputs/apk/release -type f -name '*.apk' | head -n 1)"
           test -n "$apk"
-          mkdir -p apk
-          cp "$apk" apk/yuedu-debug.apk
-          ls -lh apk/yuedu-debug.apk
+          jarsigner -verify "$apk" >/dev/null
 
-      - name: Commit APK to the current branch
-        shell: bash
-        run: |
-          set -euo pipefail
-          branch="$GITHUB_REF_NAME"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apk/yuedu-debug.apk
-          if ! git diff --cached --quiet; then
-            git commit -m "Publish Android debug APK"
-            # Rebase once if the source-export workflow committed concurrently.
-            git pull --rebase origin "$branch"
-            git push origin "HEAD:$branch"
-          else
-            echo "APK is already up to date."
-          fi
-
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: yuedu-debug-apk
-          path: apk/yuedu-debug.apk
+          name: yuedu-${{ inputs.build_type }}-apk
+          path: source/yuedu_reader/app/build/outputs/apk/${{ inputs.build_type }}/*.apk
           if-no-files-found: error
+          retention-days: 14
