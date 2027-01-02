@@ -6,27 +6,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.createSavedStateHandle
-import androidx.lifecycle.viewmodel.CreationExtras
 import com.yuedu.reader.ui.ReaderViewModel
 import com.yuedu.reader.ui.YueduApp
 
 class MainActivity : ComponentActivity() {
-    private val viewModel: ReaderViewModel by viewModels {
-        object : ViewModelProvider.Factory {
-            override fun <T : ViewModel> create(
-                modelClass: Class<T>,
-                extras: CreationExtras
-            ): T {
-                require(modelClass.isAssignableFrom(ReaderViewModel::class.java))
-                return modelClass.cast(
-                    ReaderViewModel(application, extras.createSavedStateHandle())
-                )
-            }
-        }
-    }
+    private val viewModel: ReaderViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
