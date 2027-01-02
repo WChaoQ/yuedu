@@ -281,8 +281,6 @@ private class RealBookSession(
     @Volatile
     private var pendingLocatorAfter: String = ""
     @Volatile
-    private var pendingLocatorProgression: Float = 0f
-    @Volatile
     private var pendingGoToLastPage: Boolean = false
 
     // Real viewport flag: do NOT run pagination/jumping with a fabricated default size.
@@ -316,6 +314,7 @@ private class RealBookSession(
     private val chapterBlocksById = ConcurrentHashMap<String, EpubBlock>()
     private val chapterBlockIds = ConcurrentHashMap<Int, List<String>>()
     private val progressIndex = ReadingProgressIndex(lazyArchive.spineEntrySizes)
+    private val locatorResolver = ReadingLocatorResolver()
 
     private val chapterCount: Int get() = lazyArchive.spinePaths.size
 
@@ -593,33 +592,18 @@ private class RealBookSession(
         val ch = chapterCache[chapterIdx] ?: return
         val joined = chapterJoinedText[chapterIdx].orEmpty()
         val codePointIndex = chapterCodePointIndex[chapterIdx]
-        val currentUtf16 = codePointIndex?.codePointToUtf16(anchorOffsetCp)
-            ?: ChineseTextLayout.codePointToUtf16Index(joined, anchorOffsetCp)
-        val savedAfter = pendingLocatorAfter
-        var snippetMatched = savedAfter.isNotBlank() && joined.startsWith(savedAfter, currentUtf16)
-
-        // Keep the exact saved offset when its following text still matches. If the
-        // edition changed, use the closest occurrence before falling back to an anchor.
-        if (savedAfter.isNotBlank() && !snippetMatched) {
-            val matchedUtf16 = findClosestIndex(joined, savedAfter, currentUtf16)
-            if (matchedUtf16 >= 0) {
-                anchorOffsetCp = codePointIndex?.utf16ToCodePoint(matchedUtf16)
-                    ?: ChineseTextLayout.utf16ToCodePointIndex(joined, matchedUtf16)
-                snippetMatched = true
-            }
-        }
-        if (anchorFragment.isNotBlank() &&
-            (anchorOffsetCp <= 0 && !snippetMatched || savedAfter.isNotBlank() && !snippetMatched)
-        ) {
-            val block = ch.blocks.firstOrNull { anchorFragment in it.anchorIds }
-            if (block != null) {
-                anchorOffsetCp = block.charOffset
-            }
-        }
-
-        anchorOffsetCp = anchorOffsetCp.coerceIn(0, ch.textLength.coerceAtLeast(0))
+        val fragmentOffset = if (anchorFragment.isNotBlank()) {
+            ch.blocks.firstOrNull { anchorFragment in it.anchorIds }?.charOffset
+        } else null
+        anchorOffsetCp = locatorResolver.resolveOffset(
+            text = joined,
+            codePointIndex = codePointIndex,
+            currentOffset = anchorOffsetCp,
+            textLength = ch.textLength,
+            savedAfter = pendingLocatorAfter,
+            fragmentOffset = fragmentOffset
+        )
         pendingLocatorAfter = ""
-        pendingLocatorProgression = 0f
     }
 
     private fun computeProgress(chapterIdx: Int, charOffsetCp: Int): Float {
@@ -629,17 +613,7 @@ private class RealBookSession(
     /** Extracts surrounding snippet strictly using O(log p) [CodePointIndex]. */
     private fun extractBeforeAfterCp(chapterIdx: Int, codePointOffset: Int): Pair<String, String> {
         val joined = chapterJoinedText[chapterIdx].orEmpty()
-        if (joined.isEmpty()) return "" to ""
-        val cpIdx = chapterCodePointIndex[chapterIdx]
-        val utf16Idx = cpIdx?.codePointToUtf16(codePointOffset)
-            ?: ChineseTextLayout.codePointToUtf16Index(joined, codePointOffset)
-        val beforeStartCp = (codePointOffset - 32).coerceAtLeast(0)
-        val beforeStartUtf16 = cpIdx?.codePointToUtf16(beforeStartCp)
-            ?: ChineseTextLayout.codePointToUtf16Index(joined, beforeStartCp)
-        val afterEndCp = codePointOffset + 32
-        val afterEndUtf16 = cpIdx?.codePointToUtf16(afterEndCp)
-            ?: ChineseTextLayout.codePointToUtf16Index(joined, afterEndCp)
-        return joined.substring(beforeStartUtf16, utf16Idx) to joined.substring(utf16Idx, afterEndUtf16)
+        return locatorResolver.extractBeforeAfter(joined, chapterCodePointIndex[chapterIdx], codePointOffset)
     }
 
     private fun findSliceForOffset(chapterIdx: Int, codePointOffset: Int): Int {
@@ -879,7 +853,6 @@ private class RealBookSession(
         anchorBefore = locator.before
         anchorAfter = locator.after
         pendingLocatorAfter = locator.after
-        pendingLocatorProgression = locator.progression
 
         if (!hasViewport) {
             publishPosition(chapter, 0, isUserNavigation = userInitiated)
@@ -928,7 +901,6 @@ private class RealBookSession(
         anchorBefore = target.before
         anchorAfter = target.after
         pendingLocatorAfter = target.after
-        pendingLocatorProgression = target.progression
 
         if (!hasViewport) {
             publishPosition(chapter, 0, isUserNavigation = true)
@@ -1378,23 +1350,6 @@ private class RealBookSession(
             }
             null
         }
-
-    /** Finds the occurrence of [probe] in [haystack] closest to [targetOffset] (Section 6). */
-    private fun findClosestIndex(haystack: String, probe: String, targetOffset: Int): Int {
-        if (probe.isEmpty() || haystack.isEmpty()) return -1
-        var bestIdx = -1
-        var bestDist = Int.MAX_VALUE
-        var idx = haystack.indexOf(probe)
-        while (idx >= 0) {
-            val dist = kotlin.math.abs(idx - targetOffset)
-            if (dist < bestDist) {
-                bestDist = dist
-                bestIdx = idx
-            }
-            idx = haystack.indexOf(probe, idx + 1)
-        }
-        return bestIdx
-    }
 
     /** Retains only chapters within [windowRadius] of [centerChapter] to bound memory growth. */
     fun pruneCachesAround(centerChapter: Int, windowRadius: Int = 2) {
