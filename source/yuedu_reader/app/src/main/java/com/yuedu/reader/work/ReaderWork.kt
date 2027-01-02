@@ -35,6 +35,8 @@ import kotlinx.coroutines.withContext
 object ReaderWork {
     const val BACKGROUND_SYNC = "yuedu-background-sync"
     const val DOWNLOAD_TAG = "yuedu-book-download"
+    const val DOWNLOAD_BOOK_TAG = "yuedu-download-book:"
+    const val DOWNLOAD_SHA_TAG = "yuedu-download-sha:"
 
     fun enqueueBackgroundSync(context: Context, wifiOnly: Boolean) {
         val request = OneTimeWorkRequestBuilder<BackgroundSyncWorker>()
@@ -65,6 +67,8 @@ object ReaderWork {
             )
             .setConstraints(networkConstraints(wifiOnly))
             .addTag(DOWNLOAD_TAG)
+            .addTag("$DOWNLOAD_BOOK_TAG$bookId")
+            .addTag("$DOWNLOAD_SHA_TAG$sha256")
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(uniqueName, ExistingWorkPolicy.KEEP, request)
@@ -157,7 +161,7 @@ internal object SyncStateMapper {
             )
             PersistedBookRecord(
                 book = book,
-                filePath = localPath?.absolutePath,
+                filePath = localPath,
                 sha256 = hash,
                 locator = remote.locator,
                 addedAt = addedAt,
@@ -192,7 +196,7 @@ class BackgroundSyncWorker(context: Context, params: WorkerParameters) : Corouti
         val config = WebDavConfig(storedState.webDavUrl, storedState.webDavUser, password)
         val engine = WebDavSyncEngine()
         val conflictTag = applicationContext.getString(R.string.sync_conflict_note_tag)
-        when (val result = engine.syncSnapshot(config, SyncStateMapper.snapshot(storedState), storedState.webDavEtag, conflictTag)) {
+        return when (val result = engine.syncSnapshot(config, SyncStateMapper.snapshot(storedState), storedState.webDavEtag, conflictTag)) {
             is WebDavSyncResult.Success -> {
                 var failedBookOperations = false
                 val latestLoad = repository.loadState()
@@ -305,7 +309,7 @@ class BookDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
         val config = WebDavConfig(state.webDavUrl, state.webDavUser, password)
         val target = File(repository.booksDir, "$sha256.epub")
 
-        try {
+        return try {
             if (!target.isFile) {
                 WebDavSyncEngine().downloadBook(config, sha256, target).collect { progress ->
                     setProgress(workDataOf(PROGRESS to progress))

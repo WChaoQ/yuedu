@@ -4,13 +4,11 @@ import kotlin.math.roundToInt
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.Observer
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import androidx.work.getWorkInfoByIdFlow
-import androidx.work.getWorkInfosForTagFlow
-import androidx.work.getWorkInfosForUniqueWorkFlow
 import com.yuedu.reader.R
 import com.yuedu.reader.data.Book
 import com.yuedu.reader.data.BookReadingStatus
@@ -59,17 +57,46 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun WorkManager.observeUniqueWork(name: String): Flow<List<WorkInfo>?> = callbackFlow<List<WorkInfo>?> {
+    val liveData = getWorkInfosForUniqueWorkLiveData(name)
+    val observer = Observer<List<WorkInfo>?> { trySend(it) }
+    liveData.observeForever(observer)
+    awaitClose { liveData.removeObserver(observer) }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun WorkManager.observeWorkByTag(tag: String): Flow<List<WorkInfo>?> = callbackFlow<List<WorkInfo>?> {
+    val liveData = getWorkInfosByTagLiveData(tag)
+    val observer = Observer<List<WorkInfo>?> { trySend(it) }
+    liveData.observeForever(observer)
+    awaitClose { liveData.removeObserver(observer) }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun WorkManager.observeWork(id: UUID): Flow<WorkInfo?> = callbackFlow<WorkInfo?> {
+    val liveData = getWorkInfoByIdLiveData(id)
+    val observer = Observer<WorkInfo?> { trySend(it) }
+    liveData.observeForever(observer)
+    awaitClose { liveData.removeObserver(observer) }
+}
 
 private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -668,7 +695,8 @@ class ReaderViewModel private constructor(
     private fun observeBackgroundSync() {
         viewModelScope.launch {
             WorkManager.getInstance(getApplication())
-                .getWorkInfosForUniqueWorkFlow(ReaderWork.BACKGROUND_SYNC)
+                .observeUniqueWork(ReaderWork.BACKGROUND_SYNC)
+                .filterNotNull()
                 .collect { infos ->
                     val completed = infos.lastOrNull { it.state == WorkInfo.State.SUCCEEDED } ?: return@collect
                     if (completed.id == lastObservedBackgroundSyncId) return@collect
@@ -704,12 +732,20 @@ class ReaderViewModel private constructor(
     private fun restoreActiveDownload() {
         viewModelScope.launch {
             val active = WorkManager.getInstance(getApplication())
-                .getWorkInfosByTagFlow(ReaderWork.DOWNLOAD_TAG)
+                .observeWorkByTag(ReaderWork.DOWNLOAD_TAG)
+                .filterNotNull()
                 .first()
                 .firstOrNull { !it.state.isFinished } ?: return@launch
-            val bookId = active.inputData.getString(BookDownloadWorker.BOOK_ID) ?: return@launch
+            val bookId = active.tags.firstNotNullOfOrNull { tag ->
+                tag.takeIf { it.startsWith(ReaderWork.DOWNLOAD_BOOK_TAG) }
+                    ?.removePrefix(ReaderWork.DOWNLOAD_BOOK_TAG)
+            } ?: return@launch
+            val sha = active.tags.firstNotNullOfOrNull { tag ->
+                tag.takeIf { it.startsWith(ReaderWork.DOWNLOAD_SHA_TAG) }
+                    ?.removePrefix(ReaderWork.DOWNLOAD_SHA_TAG)
+            } ?: return@launch
             if (books.none { it.id == bookId }) return@launch
-            downloadWorkName = "yuedu-download-${active.inputData.getString(BookDownloadWorker.SHA256).orEmpty()}"
+            downloadWorkName = "yuedu-download-$sha"
             downloadTask = DownloadTask(
                 bookId,
                 active.progress.getInt(BookDownloadWorker.PROGRESS, 0)
@@ -1228,7 +1264,8 @@ class ReaderViewModel private constructor(
         downloadMonitorJob?.cancel()
         downloadMonitorJob = viewModelScope.launch {
             val workManager = WorkManager.getInstance(getApplication())
-            val infos = workManager.getWorkInfosForUniqueWorkFlow(uniqueName)
+            val infos = workManager.observeUniqueWork(uniqueName)
+                .filterNotNull()
                 .first { workInfos -> workInfos.any { it.id == request.id || !it.state.isFinished } }
             val info = infos.firstOrNull { !it.state.isFinished }
                 ?: infos.firstOrNull { it.id == request.id }
@@ -1241,7 +1278,7 @@ class ReaderViewModel private constructor(
         if (downloadWorkId == id && downloadMonitorJob?.isActive == true) return
         downloadWorkId = id
         downloadMonitorJob = viewModelScope.launch {
-            WorkManager.getInstance(getApplication()).getWorkInfoByIdFlow(id)
+            WorkManager.getInstance(getApplication()).observeWork(id)
                 .takeWhile { info ->
                     if (info == null) return@takeWhile true
                     if (!info.state.isFinished) {
