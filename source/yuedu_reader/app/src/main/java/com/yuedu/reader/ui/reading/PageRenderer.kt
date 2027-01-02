@@ -283,6 +283,7 @@ fun ReaderPageView(
             ) {
                 LazyColumn(
                     state = listState,
+                    userScrollEnabled = selection == null && !controlsVisible,
                     modifier = Modifier
                         .fillMaxHeight()
                         .widthIn(max = outerColumnWidthDp.dp)
