@@ -231,7 +231,7 @@ private class RealBookSession(
     private var closed = false
     @Volatile private var currentBookContext: BookContext = BookContext()
     @Volatile private var baselineComputed = false
-    @Volatile private var layoutThreadId: Long = -1L
+    @Volatile private var layoutThread: Thread? = null
 
     // A true dedicated thread is required because cache ownership is thread-confined.
     // limitedParallelism(1) serializes tasks but may resume them on different pool threads.
@@ -347,18 +347,19 @@ private class RealBookSession(
     }
 
     private fun markLayoutThread() {
-        val current = Thread.currentThread().id
-        if (layoutThreadId == -1L) {
-            layoutThreadId = current
+        val current = Thread.currentThread()
+        val owner = layoutThread
+        if (owner == null) {
+            layoutThread = current
         } else {
-            check(current == layoutThreadId) {
+            check(current === owner) {
                 "layoutDispatcher resumed on a different thread"
             }
         }
     }
 
     private fun checkLayoutThread() {
-        check(layoutThreadId != -1L && Thread.currentThread().id == layoutThreadId) {
+        check(layoutThread != null && Thread.currentThread() === layoutThread) {
             "loadChapter/cache mutation must run on the dedicated layout thread"
         }
     }
